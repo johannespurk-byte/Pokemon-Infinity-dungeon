@@ -5,7 +5,7 @@
 | Taste | Wirkung |
 | --- | --- |
 | Steuerkreuz | Laufen, in Menüs auswählen und ändern |
-| A | Spezialattacke A, bestätigen |
+| A | Spezialattacke A, bestätigen, am Rastplatz Kecleons Laden öffnen |
 | B | Spezialattacke B von Hand auslösen, in Menüs zurück |
 | START | Pause |
 | SELECT (in der Pause) | Versuch beenden |
@@ -21,6 +21,7 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 | Fortsetzen | Weiter am letzten Rastplatz. Erscheint, sobald einer gespeichert ist |
 | Neues Spiel | Ein zufälliger Starter für jeden Typ |
 | Challenge | Starter aus nur einem Typ oder einer Region |
+| Sternenshop | Dauerhafte Verbesserungen für Sternenstaub |
 | Rekorde | Deine höchsten Etagen |
 | Optionen | Schwierigkeit, Ton und Anzeige |
 
@@ -49,7 +50,7 @@ Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen 
 
 Die Tabelle zeigt deine höchste Etage für jeden Typ und jede Region. „Alle Typen“ und „Alle“ zusammen ist das normale Spiel. Mit dem Steuerkreuz blätterst du, mit A wechselst du die Schwierigkeit.
 
-Rekorde und Optionen bleiben gespeichert, auch wenn du das Spiel ausschaltest.
+Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel ausschaltest.
 
 ## Optionen
 
@@ -68,7 +69,7 @@ Rekorde und Optionen bleiben gespeichert, auch wenn du das Spiel ausschaltest.
 
 ## Ablauf
 
-1. Wähle einen von 18 Startern, einen für jeden Typ. Sie werden bei jedem Versuch neu ausgewürfelt. Du beginnst auf Level 5.
+1. Wähle einen von 18 Startern, einen für jeden Typ. Sie werden bei jedem Versuch neu ausgewürfelt. Du beginnst auf Level 5, mit Verbesserungen höher.
 2. Besiege auf jeder Etage **alle Gegner** und erfülle das **Ziel**. Erst dann öffnet sich das Portal.
 3. Folge dem Stern zum Portal. Beim Durchgehen bekommst du ein Viertel deiner KP zurück.
 
@@ -169,12 +170,48 @@ Die Boni gelten bis zum Ende des Versuchs.
 - Was seit dem letzten Rastplatz passiert ist, geht verloren.
 - Verlierst du vor dem ersten Rastplatz, kommst du zurück zur Starterwahl.
 
+## Sternenstaub
+
+Jeder besiegte Gegner bringt Sternenstaub, auf höheren Etagen mehr. Totem-, Mega- und legendäre Pokémon geben das Achtfache, Bosse das Dreißigfache. Du behältst ihn **auch nach einer Niederlage**. Wie viel du hast, siehst du in der Pause, am Rastplatz und im Hauptmenü.
+
+### Kecleons Laden
+
+![Kecleons Laden](images/laden.png)
+
+An jedem Rastplatz steht links ein Kecleon. Stell dich daneben und drücke A. Ab Level 10 verkauft es immer eine neue Wahl für Attacke B, dazu zufällige Items:
+
+| Ware | Preis |
+|---|---|
+| Neue Attacke B | 40 |
+| Protein, Eisen, KP-Plus | 30, jedes weitere 30 mehr |
+| Carbon | 40, jedes weitere 40 mehr |
+| Beleber | 80, jeder weitere 80 mehr |
+| Sonderbonbon | 20 und das Doppelte deines Levels |
+
+Gekauftes gilt bis zum Ende des Versuchs und bleibt beim Fortsetzen erhalten.
+
+### Sternenshop
+
+![Sternenshop](images/sternenshop.png)
+
+Im Hauptmenü kaufst du Verbesserungen, die **für immer** gelten, auch in Challenges. Stufe 1 kostet 100, Stufe 2 kostet 200 und so weiter.
+
+| Verbesserung | Je Stufe | Stufen |
+|---|---|---|
+| Ausdauer | Maximale KP +5 % | 5 |
+| Kraft | Schaden +5 %, auch für Helfer | 5 |
+| Schutz | Verteidigung +5 % | 5 |
+| Lerneifer | Erfahrung +10 % | 5 |
+| Sammler | Sternenstaub +20 % | 5 |
+| Startlevel | Starter beginnen ein Level höher | 5 |
+| Zweiter Helfer | Am Rastplatz kommen zwei Helfer mit, kostet 1000 | 1 |
+
 ## Team
 
 ![Rettung](images/rettung.png)
 
 - **Retten:** Berühre einen Käfig, um das Pokémon zu befreien. Bis zu vier warten danach am nächsten Rastplatz auf dich.
-- **Helfer wählen:** Am Rastplatz entscheidest du dich für ein Pokémon. Zur Wahl stehen deine Begleiter und alle geretteten. Es hilft dir bis zum nächsten Rastplatz, die anderen bleiben zurück. Gibt es nur eins, kommt es von selbst mit.
+- **Helfer wählen:** Am Rastplatz entscheidest du dich für ein Pokémon. Zur Wahl stehen deine Begleiter und alle geretteten. Es hilft dir bis zum nächsten Rastplatz, die anderen bleiben zurück. Gibt es nur eins, kommt es von selbst mit. Mit der Verbesserung „Zweiter Helfer“ wählst du zwei.
 - **Fangen:** Manchmal taucht ein seltenes Pokémon auf und läuft weg. Hol es ein, dann hilft es dir zusätzlich bis zum nächsten Rastplatz.
 - **Kämpfen:** Begleiter laufen neben und hinter dir und greifen von selbst an. Mehr als drei passen nicht ins Team.
 

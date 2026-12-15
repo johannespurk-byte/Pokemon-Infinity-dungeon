@@ -69,7 +69,7 @@ Die Positionen der Werte stehen oben im Skript und passen zur pokeemerald-expans
 
 ## Spielstand
 
-Rekorde, Optionen und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0.
+Rekorde, Optionen, Sternenstaub, Verbesserungen und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0.
 
 ## Grafik und Musik ändern
 
@@ -90,6 +90,10 @@ Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.
 - **Speicher:** EWRAM ist zu etwa 95 % und IWRAM zu etwa 94 % belegt. Größere Daten gehören in den Heap (`struct Dungeon`) oder ins ROM.
 - **Tempo:** Die Leisten werden getrennt vom Rest der Anzeige neu gezeichnet (`redrawBars`). Wird jedes Mal alles gezeichnet, ruckelt das Spiel.
 - **Sprites:** Gegner haben nur in der Nähe des Bildschirms ein Sprite, weil es weniger Sprites als Gegner geben kann.
+
+## Sternenstaub und Preise
+
+Wie viel ein Gegner bringt, steht in `GainStardust`. Die Preise im Laden kommen aus `GetShopPrice`, die Verbesserungen mit Preis und Stufen aus `sUpgrades`. Was am Rastplatz gekauft wird, trägt `BuyOffer` auch in den gespeicherten Versuch ein.
 
 ## Check auf GitHub
 

@@ -57,6 +57,8 @@
  *  - After each block there is a rest area. It saves the run, see SaveRun. The allies and
  *    the captives freed in the dungeon line up there, and the player picks one of them as
  *    the helper until the next rest area.
+ *  - Defeated enemies also give stardust, which is kept after a defeat. It buys items in the
+ *    shop of each rest area (see OpenShop) and permanent upgrades in the main menu.
  *  - Rare Pokémon flee. When they are caught, they come along until the next rest area.
  *  - Allies walk beside and behind the player and attack by themselves. They cannot be hurt.
  *  - Losing ends the run. It can be continued from its last rest area in the main menu.
@@ -79,8 +81,14 @@
 #define SHARD_COUNT       3
 #define MAX_ALLIES        3
 #define HELPER_COLUMNS    2
+#define MENU_ITEMS_SHOWN  5  // The menu scrolls if there are more
 #define MAX_RESCUED       4
-#define MAX_NPCS          (MAX_ALLIES + MAX_RESCUED) // All of them line up in the rest area
+#define SHOP_NPC          (MAX_ALLIES + MAX_RESCUED) // The others line up in the rest area
+#define MAX_NPCS          (SHOP_NPC + 1)
+#define SHOP_OFFERS       4
+#define MAX_STARDUST      50000
+#define MAX_BOOSTS        20
+#define MAX_SPEED_BOOSTS  8
 #define TRAIL_LENGTH      64
 #define TRAIL_SPACING     16
 #define ALLY_DISTANCE     26
@@ -179,6 +187,7 @@ enum {
     PHASE_QUIT,
     PHASE_CHOICE, // Picking an attack
     PHASE_HELPER, // Picking the helper in the rest area
+    PHASE_SHOP,
 };
 
 enum {
@@ -225,6 +234,7 @@ enum {
     ITEM_CONTINUE, // Only there if a run is saved
     ITEM_NEW_GAME,
     ITEM_CHALLENGE,
+    ITEM_UPGRADES,
     ITEM_RECORDS,
     ITEM_OPTIONS,
     MENU_ITEM_COUNT
@@ -269,6 +279,7 @@ enum {
     NPC_CAPTIVE,    // In a cage. Touch to free
     NPC_RARE,       // Runs away. Touch to catch
     NPC_RESCUED,    // Waits in the rest area
+    NPC_SHOP,       // Press A to open its shop
 };
 
 enum {
@@ -279,7 +290,20 @@ enum {
     CHEST_SPEED_BOOST,
     CHEST_HP_BOOST,
     CHEST_REVIVE,
-    CHEST_ITEM_COUNT
+    CHEST_ITEM_COUNT,
+    SHOP_ATTACK_B = CHEST_ITEM_COUNT, // Only in the shop: another choice for attack B
+};
+
+// Bought with stardust in the main menu. They count in every run.
+enum {
+    UPGRADE_HP,
+    UPGRADE_ATTACK,
+    UPGRADE_DEFENSE,
+    UPGRADE_EXP,
+    UPGRADE_STARDUST,
+    UPGRADE_LEVEL,
+    UPGRADE_HELPER,
+    UPGRADE_COUNT
 };
 
 enum {
@@ -315,6 +339,14 @@ struct MenuItem
     const u8 *name;
     const u8 *help;
     u16 species;    // Its icon is shown on the item
+};
+
+struct Upgrade
+{
+    const u8 *name;
+    const u8 *help;
+    u16 price;      // Of the first level. The second one costs twice as much, and so on
+    u8 maxLevel;
 };
 
 struct Option
@@ -442,6 +474,7 @@ struct Dungeon
     bool8 facingRight;
     u8 walkAngle;   // Where the player is heading. Turns slowly, so that the allies walk around them
     bool8 chooseHelper;
+    bool8 shopPrompt;   // The banner of the shop is open
     u8 trailPos;
     struct Pickup pickups[MAX_PICKUPS];
     struct Npc npcs[MAX_NPCS];
@@ -465,6 +498,8 @@ struct Dungeon
     u8 menuDelay;   // Ignores buttons at first, as the player may still be fighting
     u8 choiceCount;
     u16 choices[ATTACK_CHOICES];    // Moves
+    u8 offers[SHOP_OFFERS];         // One of CHEST_* or SHOP_ATTACK_B
+    u8 offerCount;
 };
 
 struct Run
@@ -500,7 +535,9 @@ struct SaveData
     u16 bestFloors[DIFFICULTY_COUNT][TYPE_CHOICES][REGION_COUNT];
     bool8 hasRun;
     u8 runDifficulty;
-    struct Run run; // As it was on entering the last rest area
+    struct Run run; // As it was on entering the last rest area, plus what was bought there
+    u16 stardust;
+    u8 upgrades[UPGRADE_COUNT];
 };
 
 
@@ -509,6 +546,8 @@ static EWRAM_DATA struct Run sRun = {0};
 static EWRAM_DATA u8 sCursorPos = 0;
 static EWRAM_DATA u8 sChallengeRow = 0;
 static EWRAM_DATA u8 sMenuRow = 0;
+static EWRAM_DATA u8 sMenuTop = 0; // The first item in view
+static EWRAM_DATA u8 sUpgradeRow = 0;
 static EWRAM_DATA u8 sCursorSpriteId = 0;
 static EWRAM_DATA u8 sStarterSpriteIds[MAX_STARTERS] = {0};
 static EWRAM_DATA u16 sStarters[MAX_STARTERS] = {0};
@@ -534,6 +573,8 @@ static void CB2_InitOptions(void);
 static void CB2_Options(void);
 static void CB2_InitRecords(void);
 static void CB2_Records(void);
+static void CB2_InitUpgrades(void);
+static void CB2_Upgrades(void);
 static bool32 IsSpecialSpecies(u16 species);
 static void CB2_InitFloor(void);
 static void MoveAllies(bool32 atOnce);
@@ -619,6 +660,32 @@ static const u8 sMenu_NewGame[] = _("Neues Spiel");
 static const u8 sMenu_NewGameHelp[] = _("Zufällige Starter, einer für jeden Typ");
 static const u8 sMenu_Challenge[] = _("Challenge");
 static const u8 sMenu_ChallengeHelp[] = _("Starter aus nur einem Typ oder einer Region");
+static const u8 sMenu_Upgrades[] = _("Sternenshop");
+static const u8 sMenu_UpgradesHelp[] = _("Dauerhafte Verbesserungen für Sternenstaub");
+static const u8 sText_Stardust[] = _("Sternenstaub ");
+static const u8 sText_StardustShort[] = _("Staub ");
+static const u8 sText_PressAToGoOn[] = _("   A: Weiter");
+static const u8 sText_Buy[] = _("Kaufen");
+static const u8 sText_Full[] = _("voll");
+static const u8 sText_BuyHelp[] = _("A: Kaufen  B: Zurück");
+static const u8 sText_ShopName[] = _("Kecleons Laden");
+static const u8 sText_ShopPrompt[] = _("A: Sternenstaub ausgeben");
+static const u8 sText_AttackB[] = _("Neue Attacke B");
+static const u8 sText_AttackBHelp[] = _("Wähle sie neu aus");
+static const u8 sUpgrade_Hp[] = _("Ausdauer");
+static const u8 sUpgrade_HpHelp[] = _("Maximale KP +5% je Stufe");
+static const u8 sUpgrade_Attack[] = _("Kraft");
+static const u8 sUpgrade_AttackHelp[] = _("Schaden +5% je Stufe, auch für Helfer");
+static const u8 sUpgrade_Defense[] = _("Schutz");
+static const u8 sUpgrade_DefenseHelp[] = _("Verteidigung +5% je Stufe");
+static const u8 sUpgrade_Exp[] = _("Lerneifer");
+static const u8 sUpgrade_ExpHelp[] = _("Erfahrung +10% je Stufe");
+static const u8 sUpgrade_Stardust[] = _("Sammler");
+static const u8 sUpgrade_StardustHelp[] = _("Sternenstaub +20% je Stufe");
+static const u8 sUpgrade_Level[] = _("Startlevel");
+static const u8 sUpgrade_LevelHelp[] = _("Starter beginnen ein Level höher je Stufe");
+static const u8 sUpgrade_Helper[] = _("Zweiter Helfer");
+static const u8 sUpgrade_HelperHelp[] = _("Am Rastplatz kommen zwei Helfer mit");
 static const u8 sMenu_Records[] = _("Rekorde");
 static const u8 sMenu_RecordsHelp[] = _("Deine höchsten Etagen");
 static const u8 sText_AllTypes[] = _("Alle Typen");
@@ -700,10 +767,9 @@ static const u8 sText_LevelUp[] = _("Levelaufstieg!");
 static const u8 sText_NewAttackA[] = _("Neue Attacke: A");
 static const u8 sText_NewAttack[] = _("Neue Attacke: B");
 static const u8 sText_Evolved[] = _("Entwicklung!");
-static const u8 sText_Pause[] = _("Pause");
+static const u8 sText_PauseStardust[] = _("Pause, Sternenstaub ");
 static const u8 sText_PauseHelp[] = _("START: Weiter   SELECT: Aufgeben");
 static const u8 sText_Defeated[] = _("Besiegt auf Etage ");
-static const u8 sText_PressA[] = _("A: Neuer Versuch");
 static const u8 sText_FromLevelShort[] = _("Ab Lv10"); // SPECIAL_B_LEVEL
 static const u8 sText_FromLevel[] = _("Ab Lv10 frei wählbar");
 static const u8 sText_ChooseAttack[] = _("Wähle deine Attacke für B!");
@@ -839,11 +905,23 @@ static const u8 sEnemyHpFactors[DIFFICULTY_COUNT] = {7, 10, 13};
 static const u8 sEnemyAttackFactors[DIFFICULTY_COUNT] = {6, 10, 14};
 static const u16 sMusicVolumes[MUSIC_LEVEL_COUNT] = {0, 72, 144, 256};
 
+static const struct Upgrade sUpgrades[UPGRADE_COUNT] =
+{
+    [UPGRADE_HP] =       {sUpgrade_Hp,       sUpgrade_HpHelp,       100, 5},
+    [UPGRADE_ATTACK] =   {sUpgrade_Attack,   sUpgrade_AttackHelp,   100, 5},
+    [UPGRADE_DEFENSE] =  {sUpgrade_Defense,  sUpgrade_DefenseHelp,  100, 5},
+    [UPGRADE_EXP] =      {sUpgrade_Exp,      sUpgrade_ExpHelp,      100, 5},
+    [UPGRADE_STARDUST] = {sUpgrade_Stardust, sUpgrade_StardustHelp, 100, 5},
+    [UPGRADE_LEVEL] =    {sUpgrade_Level,    sUpgrade_LevelHelp,    100, 5},
+    [UPGRADE_HELPER] =   {sUpgrade_Helper,   sUpgrade_HelperHelp,   1000, 1},
+};
+
 static const struct MenuItem sMenuItems[MENU_ITEM_COUNT] =
 {
     [ITEM_CONTINUE] =  {sMenu_Continue,  NULL,                MON_NONE}, // Shows the saved run
     [ITEM_NEW_GAME] =  {sMenu_NewGame,   sMenu_NewGameHelp,   MON_JIRACHI},
     [ITEM_CHALLENGE] = {sMenu_Challenge, sMenu_ChallengeHelp, MON_METAGROSS},
+    [ITEM_UPGRADES] =  {sMenu_Upgrades,  sMenu_UpgradesHelp,  MON_KECLEON},
     [ITEM_RECORDS] =   {sMenu_Records,   sMenu_RecordsHelp,   MON_DEOXYS},
     [ITEM_OPTIONS] =   {sMenu_Options,   sMenu_OptionsHelp,   MON_PORYGON},
 };
@@ -1051,36 +1129,6 @@ static const struct WindowTemplate sStarterWindows[] =
 };
 
 static const struct WindowTemplate sMenuWindows[] =
-{
-    [WIN_TOP] = {
-        .bg = 0, .tilemapLeft = 0, .tilemapTop = 0, .width = 30, .height = 2,
-        .paletteNum = PAL_TEXT, .baseBlock = 1,
-    },
-    [WIN_BOTTOM] = {
-        .bg = 0, .tilemapLeft = 0, .tilemapTop = 15, .width = 30, .height = 5,
-        .paletteNum = PAL_TEXT, .baseBlock = 61,
-    },
-    [WIN_MENU_ITEMS + 0] = {
-        .bg = 0, .tilemapLeft = 4, .tilemapTop = 2, .width = 22, .height = 3,
-        .paletteNum = PAL_TEXT, .baseBlock = 211,
-    },
-    [WIN_MENU_ITEMS + 1] = {
-        .bg = 0, .tilemapLeft = 4, .tilemapTop = 5, .width = 22, .height = 3,
-        .paletteNum = PAL_TEXT, .baseBlock = 277,
-    },
-    [WIN_MENU_ITEMS + 2] = {
-        .bg = 0, .tilemapLeft = 4, .tilemapTop = 8, .width = 22, .height = 3,
-        .paletteNum = PAL_TEXT, .baseBlock = 343,
-    },
-    [WIN_MENU_ITEMS + 3] = {
-        .bg = 0, .tilemapLeft = 4, .tilemapTop = 11, .width = 22, .height = 3,
-        .paletteNum = PAL_TEXT, .baseBlock = 409,
-    },
-    DUMMY_WIN_TEMPLATE,
-};
-
-// With a saved run there is one more item, so the window at the bottom is smaller.
-static const struct WindowTemplate sMenuWindowsContinue[] =
 {
     [WIN_TOP] = {
         .bg = 0, .tilemapLeft = 0, .tilemapTop = 0, .width = 30, .height = 2,
@@ -1775,13 +1823,21 @@ static void ContinueRun(void)
     SeedRng(Random() ^ gMain.vblankCounter1);
 }
 
+// Also keeps the stardust that was found since the last rest area.
 static void RecordFloor(void)
 {
-    if (sRun.floor > *GetBestFloor())
-    {
-        *GetBestFloor() = sRun.floor;
-        WriteSave();
-    }
+    *GetBestFloor() = max(*GetBestFloor(), sRun.floor);
+    WriteSave();
+}
+
+static u32 GetHelperCount(void)
+{
+    return 1 + sSave.upgrades[UPGRADE_HELPER];
+}
+
+static u8 *StringCopyStardust(const u8 *text)
+{
+    return ConvertIntToDecimalStringN(StringCopy(gStringVar4, text), sSave.stardust, STR_CONV_MODE_LEFT_ALIGN, 5);
 }
 
 static void PrintBestFloor(u8 windowId, u8 x, u8 y)
@@ -1883,7 +1939,8 @@ static void StartRun(void)
     sRun.species = sRun.starter;
     sRun.evolutionSeed = sEvolutionSeed;
     FindStarterMoves(sRun.starter, sKits[sRun.kit].type, sRun.evolutionSeed, &sRun.moves);
-    sRun.level = START_LEVEL;
+    sRun.level = START_LEVEL + sSave.upgrades[UPGRADE_LEVEL];
+    sRun.canChooseAttack = sRun.level >= SPECIAL_B_LEVEL;
     sRun.floor = 1; // HP are filled up when the first floor loads
 }
 
@@ -2291,6 +2348,115 @@ static void CB2_Records(void)
 }
 
 // ---------------------------------------------------------------------------
+// Upgrades
+// ---------------------------------------------------------------------------
+
+static u32 GetUpgradePrice(u32 upgrade)
+{
+    return sUpgrades[upgrade].price * (sSave.upgrades[upgrade] + 1);
+}
+
+static void DrawUpgrades(void)
+{
+    const struct Upgrade *upgrade;
+    const u8 *color;
+    u32 i, y, level;
+    u8 *str;
+
+    CopyToWindowPixelBuffer(WIN_OPTIONS, sHudOptionsGfx, sizeof(sHudOptionsGfx), 0);
+    for (i = 0; i < UPGRADE_COUNT; i++)
+    {
+        upgrade = &sUpgrades[i];
+        level = sSave.upgrades[i];
+        y = 4 + i * 12;
+        if (sUpgradeRow == i)
+            Print(WIN_OPTIONS, 8, y, sTextYellow, sText_Cursor);
+        Print(WIN_OPTIONS, 20, y, sTextWhite, upgrade->name);
+        str = ConvertIntToDecimalStringN(gStringVar4, level, STR_CONV_MODE_LEFT_ALIGN, 1);
+        str = StringCopy(str, sText_Slash);
+        ConvertIntToDecimalStringN(str, upgrade->maxLevel, STR_CONV_MODE_LEFT_ALIGN, 1);
+        Print(WIN_OPTIONS, 116, y, level != 0 ? sTextGreen : sTextGray, gStringVar4);
+        if (level < upgrade->maxLevel)
+        {
+            ConvertIntToDecimalStringN(gStringVar4, GetUpgradePrice(i), STR_CONV_MODE_LEFT_ALIGN, 5);
+            color = GetUpgradePrice(i) <= sSave.stardust ? sTextYellow : sTextGray;
+        }
+        else
+        {
+            StringCopy(gStringVar4, sText_Full);
+            color = sTextGreen;
+        }
+        Print(WIN_OPTIONS, 192 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), y, color, gStringVar4);
+    }
+    CopyWindowToVram(WIN_OPTIONS, COPYWIN_GFX);
+
+    DrawHeader(sMenu_Upgrades);
+    StringCopyStardust(sText_Stardust);
+    Print(WIN_TOP, 232 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), 1, sTextYellow, gStringVar4);
+    CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
+
+    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, 30 * 4 * TILE_SIZE_4BPP, 0);
+    Print(WIN_BOTTOM, 6, 3, sTextWhite, sUpgrades[sUpgradeRow].help);
+    DrawButtonHelp(18, sText_Buy, sTextWhite, sText_Back);
+    CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
+}
+
+static void CB2_InitUpgrades(void)
+{
+    SetUpScreen(THEME_CRYSTAL, sOptionWindows, TRUE);
+    sNextScreen = NULL;
+    sUpgradeRow = 0;
+    DrawUpgrades();
+    PutWindowTilemap(WIN_TOP);
+    PutWindowTilemap(WIN_BOTTOM);
+    PutWindowTilemap(WIN_OPTIONS);
+    CopyBgTilemapBufferToVram(0);
+    ShowScreen(CB2_Upgrades);
+}
+
+static void CB2_Upgrades(void)
+{
+    SetGpuReg(REG_OFFSET_BG2HOFS, gMain.vblankCounter1 >> 3);
+    SetGpuReg(REG_OFFSET_BG2VOFS, 66);
+    if (!gPaletteFade.active)
+    {
+        if (sNextScreen != NULL)
+        {
+            WriteSave();
+            SetMainCallback2(sNextScreen);
+            return;
+        }
+
+        if (JOY_NEW(DPAD_UP | DPAD_DOWN))
+        {
+            sUpgradeRow = (sUpgradeRow + (JOY_NEW(DPAD_UP) ? UPGRADE_COUNT - 1 : 1)) % UPGRADE_COUNT;
+            PlayInfinitySE(SE_SELECT);
+            DrawUpgrades();
+        }
+        else if (JOY_NEW(A_BUTTON))
+        {
+            if (sSave.upgrades[sUpgradeRow] < sUpgrades[sUpgradeRow].maxLevel && GetUpgradePrice(sUpgradeRow) <= sSave.stardust)
+            {
+                sSave.stardust -= GetUpgradePrice(sUpgradeRow);
+                sSave.upgrades[sUpgradeRow]++;
+                PlayInfinitySE(SE_SUCCESS);
+                DrawUpgrades();
+            }
+            else
+            {
+                PlayInfinitySE(SE_FAILURE);
+            }
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            PlayInfinitySE(SE_SELECT);
+            LeaveScreenTo(CB2_InitInfinityMenu);
+        }
+    }
+    RunScreen();
+}
+
+// ---------------------------------------------------------------------------
 // Main menu
 // ---------------------------------------------------------------------------
 
@@ -2301,7 +2467,7 @@ static u32 GetFirstMenuItem(void)
 
 static void DrawMenuItem(u32 item)
 {
-    u32 windowId = WIN_MENU_ITEMS + item - GetFirstMenuItem();
+    u32 windowId = WIN_MENU_ITEMS + item - sMenuTop;
     bool32 selected = sMenuRow == item;
 
     CopyToWindowPixelBuffer(windowId, sHudItemGfx, sizeof(sHudItemGfx), 0);
@@ -2319,10 +2485,9 @@ static void DrawMenuItem(u32 item)
 static void DrawMenuHelp(void)
 {
     const struct Run *run = &sSave.run;
-    u32 rows = sSave.hasRun ? 3 : 5;
     u8 *str;
 
-    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, 30 * rows * TILE_SIZE_4BPP, 0);
+    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, 30 * 3 * TILE_SIZE_4BPP, 0);
     if (sMenuRow == ITEM_CONTINUE)
     {
         str = StringCopy(gStringVar4, gInfinityMons[run->species].name);
@@ -2337,31 +2502,57 @@ static void DrawMenuHelp(void)
     {
         StringCopy(gStringVar4, sMenuItems[sMenuRow].help);
     }
-    Print(WIN_BOTTOM, 6, rows == 3 ? 0 : 5, sTextWhite, gStringVar4);
-    DrawButtonHelp(rows == 3 ? 11 : 26, sText_Select, sTextWhite, sText_TitleScreen);
+    Print(WIN_BOTTOM, 6, 0, sTextWhite, gStringVar4);
+    DrawButtonHelp(11, sText_Select, sTextWhite, sText_TitleScreen);
+    StringCopyStardust(sText_Stardust);
+    Print(WIN_BOTTOM, 216 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), 11, sTextYellow, gStringVar4);
+    if (sMenuTop != GetFirstMenuItem())
+        Print(WIN_BOTTOM, 222, 11, sTextYellow, sText_ArrowUp);
+    if (sMenuTop + MENU_ITEMS_SHOWN < MENU_ITEM_COUNT)
+        Print(WIN_BOTTOM, 230, 11, sTextYellow, sText_ArrowDown);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
+}
+
+// Scrolls to the selected item and draws everything that depends on it.
+static void DrawMenu(void)
+{
+    u32 i;
+    struct Sprite *sprite;
+
+    sMenuTop = max(sMenuTop, GetFirstMenuItem());
+    if (sMenuRow < sMenuTop)
+        sMenuTop = sMenuRow;
+    if (sMenuRow >= sMenuTop + MENU_ITEMS_SHOWN)
+        sMenuTop = sMenuRow - MENU_ITEMS_SHOWN + 1;
+    for (i = GetFirstMenuItem(); i < MENU_ITEM_COUNT; i++)
+    {
+        sprite = &gSprites[sStarterSpriteIds[i]];
+        sprite->invisible = i < sMenuTop || i >= sMenuTop + MENU_ITEMS_SHOWN;
+        sprite->y = 24 + (s32)(i - sMenuTop) * 24;
+        if (!sprite->invisible)
+            DrawMenuItem(i);
+    }
+    DrawMenuHelp();
 }
 
 void CB2_InitInfinityMenu(void)
 {
-    u32 i, y;
-    u32 first = GetFirstMenuItem();
+    u32 i;
 
-    SetUpScreen(THEME_CRYSTAL, sSave.hasRun ? sMenuWindowsContinue : sMenuWindows, TRUE);
+    SetUpScreen(THEME_CRYSTAL, sMenuWindows, TRUE);
     sNextScreen = NULL;
-    sMenuRow = max(sMenuRow, first);
-    for (i = first; i < MENU_ITEM_COUNT; i++)
+    sMenuRow = max(sMenuRow, GetFirstMenuItem());
+    for (i = GetFirstMenuItem(); i < MENU_ITEM_COUNT; i++)
     {
-        y = 24 + (i - first) * 24;
         sStarterSpriteIds[i] = CreateInfinityMonIcon(i == ITEM_CONTINUE ? sSave.run.species : sMenuItems[i].species,
-                                                     SpriteCallbackDummy, 184, y, 1);
+                                                     SpriteCallbackDummy, 184, 0, 1);
         gSprites[sStarterSpriteIds[i]].oam.priority = 0; // In front of the window
-        DrawMenuItem(i);
-        PutWindowTilemap(WIN_MENU_ITEMS + i - first);
     }
+    DrawMenu();
+    for (i = 0; i < MENU_ITEMS_SHOWN; i++)
+        PutWindowTilemap(WIN_MENU_ITEMS + i);
     DrawHeader(sText_GameName);
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
-    DrawMenuHelp();
     PutWindowTilemap(WIN_TOP);
     PutWindowTilemap(WIN_BOTTOM);
     CopyBgTilemapBufferToVram(0);
@@ -2395,6 +2586,9 @@ static void SelectMenuItem(void)
         sChallengeRow = 0;
         LeaveScreenTo(CB2_InitChallengeSelect);
         break;
+    case ITEM_UPGRADES:
+        LeaveScreenTo(CB2_InitUpgrades);
+        break;
     case ITEM_RECORDS:
         LeaveScreenTo(CB2_InitRecords);
         break;
@@ -2426,9 +2620,7 @@ static void CB2_Menu(void)
         if (sMenuRow != oldRow)
         {
             PlayInfinitySE(SE_SELECT);
-            DrawMenuItem(oldRow);
-            DrawMenuItem(sMenuRow);
-            DrawMenuHelp();
+            DrawMenu();
         }
         else if (JOY_NEW(A_BUTTON | START_BUTTON))
         {
@@ -2706,7 +2898,8 @@ static u32 CalcMaxHp(u16 species, u32 level)
 // Fights last many hits here, so the player has more HP than a Pokémon of that level.
 static u32 CalcPlayerMaxHp(void)
 {
-    return CalcMaxHp(sRun.species, sRun.level) * 2 * (10 + sRun.boosts[CHEST_HP_BOOST]) / 10;
+    return CalcMaxHp(sRun.species, sRun.level) * 2 * (10 + sRun.boosts[CHEST_HP_BOOST]) / 10
+         * (20 + sSave.upgrades[UPGRADE_HP]) / 20;
 }
 
 static u32 CalcDamage(u16 attacker, u32 attackerLevel, u16 defender, u32 defenderLevel, u32 power, u8 type, u32 *modifier)
@@ -2912,7 +3105,12 @@ static void DrawBottomWindow(void)
         PrintShort(WIN_BOTTOM, 103, 0, 71, sDungeon->cooldownB == 0 ? sTextWhite : sTextGray, gInfinityAttacks[sRun.attackB].name);
     }
     DrawCooldownBars();
-    if (sDungeon->portalOpen)
+    if (sRun.area == AREA_REST)
+    {
+        StringCopyStardust(sText_StardustShort);
+        Print(WIN_BOTTOM, 176, 0, sTextYellow, gStringVar4);
+    }
+    else if (sDungeon->portalOpen)
     {
         Print(WIN_BOTTOM, 176, 0, sTextYellow, sRun.area == AREA_SPACE ? sText_CaveAhead : sText_PortalOpenShort);
     }
@@ -2944,6 +3142,7 @@ static void DrawGoalWindow(void)
 static void HideBanner(void)
 {
     sDungeon->bannerTimer = 0;
+    sDungeon->shopPrompt = FALSE;
     ClearWindowTilemap(WIN_BANNER);
     CopyBgTilemapBufferToVram(0);
 }
@@ -2958,6 +3157,7 @@ static void ShowBanner(const u8 *line1, const u8 *line2, u16 duration)
     CopyWindowToVram(WIN_BANNER, COPYWIN_GFX);
     CopyBgTilemapBufferToVram(0);
     sDungeon->bannerTimer = duration;
+    sDungeon->shopPrompt = FALSE;
 }
 
 // ---------------------------------------------------------------------------
@@ -3392,7 +3592,7 @@ static void DestroyAllySprites(void)
 }
 
 // If the team is full, the member that has been in it the longest leaves.
-// If the team is full, the one that joined first after the helper leaves.
+// If the team is full, the one that joined first after the helpers leaves.
 static void AddAlly(u16 species, s32 x, s32 y)
 {
     u32 i;
@@ -3401,7 +3601,7 @@ static void AddAlly(u16 species, s32 x, s32 y)
     DestroyAllySprites();
     if (sRun.allyCount == MAX_ALLIES)
     {
-        for (i = 2; i < MAX_ALLIES; i++)
+        for (i = GetHelperCount() + 1; i < MAX_ALLIES; i++)
         {
             sRun.allies[i - 1] = sRun.allies[i];
             sDungeon->allies[i - 1] = sDungeon->allies[i];
@@ -3416,18 +3616,38 @@ static void AddAlly(u16 species, s32 x, s32 y)
     CreateAllySprites();
 }
 
+// Another attack for B, and some of the items from the chests.
+static void ChooseOffers(void)
+{
+    u8 items[CHEST_ITEM_COUNT];
+    u32 i, pick;
+    u32 count = 0;
+
+    sDungeon->offerCount = 0;
+    if (sRun.level >= SPECIAL_B_LEVEL)
+        sDungeon->offers[sDungeon->offerCount++] = SHOP_ATTACK_B;
+    for (i = CHEST_LEVEL_CANDY; i < CHEST_ITEM_COUNT; i++)
+        items[count++] = i;
+    while (sDungeon->offerCount < SHOP_OFFERS)
+    {
+        pick = Random() % count;
+        sDungeon->offers[sDungeon->offerCount++] = items[pick];
+        items[pick] = items[--count];
+    }
+}
+
 static void SetUpRestArea(void)
 {
     u32 i;
-
     u32 count = sRun.allyCount + sRun.rescuedCount;
     struct Npc *npc;
 
-    if (count == 1 && sRun.rescuedCount == 1)
+    if (count <= GetHelperCount())
     {
-        AddAlly(sRun.rescued[0], sDungeon->playerX, sDungeon->playerY);
+        for (i = 0; i < sRun.rescuedCount; i++)
+            AddAlly(sRun.rescued[i], sDungeon->playerX, sDungeon->playerY);
     }
-    else if (count > 1) // Only one of them can come along
+    else // Not all of them can come along
     {
         DestroyAllySprites();
         for (i = 0; i < count; i++)
@@ -3443,6 +3663,8 @@ static void SetUpRestArea(void)
     }
     sRun.rescuedCount = 0;
     SpawnPickup(PICKUP_CHEST, 20 * 16 + 8, 17 * 16 + 8, 0);
+    SpawnNpc(SHOP_NPC, NPC_SHOP, MON_KECLEON, 17 * MAP_SIZE + 11);
+    ChooseOffers();
     sRun.hp = sDungeon->maxHp;
     sDungeon->portalOpen = TRUE;
 }
@@ -3787,7 +4009,7 @@ static void HealPlayer(u32 divisor)
 static void DropExpOrbs(struct Enemy *enemy)
 {
     u32 orbs = enemy->big ? 5 : enemy->kind == KIND_HORDE ? 1 : 2;
-    u32 value = (sRun.floor + 5) * sEnemyKinds[enemy->kind].exp / 10 / orbs + 1;
+    u32 value = (sRun.floor + 5) * sEnemyKinds[enemy->kind].exp * (10 + sSave.upgrades[UPGRADE_EXP]) / 100 / orbs + 1;
 
     for (; orbs != 0; orbs--)
     {
@@ -3817,11 +4039,20 @@ static void OpenChest(void)
         GainExp(ExpToNextLevel() - sRun.exp);
         break;
     default:
-        if (sRun.boosts[item] < 20)
+        if (sRun.boosts[item] < MAX_BOOSTS)
             sRun.boosts[item]++;
         UpdateMaxHp();
         break;
     }
+}
+
+static void GainStardust(struct Enemy *enemy)
+{
+    u32 amount = enemy->kind == KIND_BOSS ? 30 : enemy->big ? 8 : 1;
+
+    amount *= (10 + sRun.floor) * (5 + sSave.upgrades[UPGRADE_STARDUST]);
+    amount = (amount + Random() % 50) / 50; // The rest counts as a chance for one more
+    sSave.stardust = min(sSave.stardust + amount, MAX_STARDUST);
 }
 
 static void DefeatEnemy(struct Enemy *enemy)
@@ -3829,6 +4060,7 @@ static void DefeatEnemy(struct Enemy *enemy)
     enemy->dying = 20;
     PlayInfinitySE(SE_FAINT);
     sRun.defeated++;
+    GainStardust(enemy);
     sDungeon->enemiesLeft--;
     sDungeon->redrawBottom = TRUE;
     if (enemy->big && enemy->kind != KIND_BOSS // There is always a chest on boss floors
@@ -3855,7 +4087,7 @@ static void HurtEnemy(u32 index, struct Projectile *shot)
     damage = CalcDamage(attacker, sRun.level, enemy->species, enemy->level, shot->power, shot->type, &modifier);
     if (shot->owner == 0 && shot->type == sKits[sRun.kit].type)
         damage = damage * 3 / 2;
-    damage = damage * (10 + sRun.boosts[CHEST_ATTACK_BOOST]) / 10;
+    damage = damage * (10 + sRun.boosts[CHEST_ATTACK_BOOST]) * (20 + sSave.upgrades[UPGRADE_ATTACK]) / 200;
     ShowDamage(PX(enemy->x), PX(enemy->y), damage, modifier > 10 ? DIGITS_YELLOW : DIGITS_WHITE);
     PlayInfinitySE(modifier > 10 ? SE_SUPER_EFFECTIVE : modifier < 10 ? SE_NOT_EFFECTIVE : SE_EFFECTIVE);
     enemy->alerted = TRUE;
@@ -3878,6 +4110,7 @@ static void HurtPlayer(struct Enemy *enemy, u32 power)
     damage = CalcDamage(enemy->species, enemy->level, sRun.species, sRun.level, power,
                         gInfinityMons[enemy->species].types[0], &modifier);
     damage = damage * sEnemyKinds[enemy->kind].attack / (10 + sRun.boosts[CHEST_DEFENSE_BOOST]);
+    damage = damage * 20 / (20 + sSave.upgrades[UPGRADE_DEFENSE]);
     damage = damage * sEnemyAttackFactors[GetSetting(OPTION_DIFFICULTY)] / 10;
     if (damage == 0)
         damage = 1;
@@ -4131,7 +4364,7 @@ static void UpdatePlayer(void)
     s8 turn;
     s32 dx = 0;
     s32 dy = 0;
-    s32 speed = CalcPlayerSpeed(sRun.species) * (20 + min(sRun.boosts[CHEST_SPEED_BOOST], 8)) / 20;
+    s32 speed = CalcPlayerSpeed(sRun.species) * (20 + min(sRun.boosts[CHEST_SPEED_BOOST], MAX_SPEED_BOOSTS)) / 20;
 
     if (JOY_HELD(DPAD_LEFT))
         dx = -speed;
@@ -4504,6 +4737,151 @@ static void UpdateRareNpc(struct Npc *npc, u32 distance)
         npc->angle += 64 + Random() % 128;
 }
 
+// The price of a bonus rises with the number the player already has.
+static u32 GetShopPrice(u32 item)
+{
+    switch (item)
+    {
+    case SHOP_ATTACK_B:
+        return 40;
+    case CHEST_LEVEL_CANDY:
+        return 20 + sRun.level * 2;
+    case CHEST_REVIVE:
+        return 80 * (sRun.boosts[item] + 1);
+    case CHEST_SPEED_BOOST:
+        return 40 * (sRun.boosts[item] + 1);
+    default:
+        return 30 * (sRun.boosts[item] + 1);
+    }
+}
+
+static bool32 IsSoldOut(u32 item)
+{
+    switch (item)
+    {
+    case SHOP_ATTACK_B:
+        return FALSE;
+    case CHEST_LEVEL_CANDY:
+        return sRun.level >= MAX_LEVEL;
+    case CHEST_SPEED_BOOST:
+        return sRun.boosts[item] >= MAX_SPEED_BOOSTS;
+    default:
+        return sRun.boosts[item] >= MAX_BOOSTS;
+    }
+}
+
+static void DrawShop(void)
+{
+    u32 i, y, item;
+    const u8 *color;
+
+    CopyToWindowPixelBuffer(WIN_HELPERS, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
+    Print(WIN_HELPERS, 8, 2, sTextYellow, sText_ShopName);
+    StringCopyStardust(sText_Stardust);
+    Print(WIN_HELPERS, 200 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), 2, sTextYellow, gStringVar4);
+    for (i = 0; i < sDungeon->offerCount; i++)
+    {
+        item = sDungeon->offers[i];
+        y = 15 + i * 12;
+        color = i == sDungeon->menuPos ? sTextWhite : sTextGray;
+        if (i == sDungeon->menuPos)
+            Print(WIN_HELPERS, 6, y, sTextYellow, sText_Cursor);
+        Print(WIN_HELPERS, 16, y, color, item == SHOP_ATTACK_B ? sText_AttackB : sChestItems[item].name);
+        if (IsSoldOut(item))
+            StringCopy(gStringVar4, sText_Full);
+        else
+            ConvertIntToDecimalStringN(gStringVar4, GetShopPrice(item), STR_CONV_MODE_LEFT_ALIGN, 5);
+        Print(WIN_HELPERS, 200 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), y,
+              !IsSoldOut(item) && GetShopPrice(item) <= sSave.stardust ? sTextYellow : sTextGray, gStringVar4);
+    }
+    FillWindowPixelRect(WIN_HELPERS, PIXEL_FILL(COL_GLOW), 8, 64, 192, 1);
+    item = sDungeon->offers[sDungeon->menuPos];
+    Print(WIN_HELPERS, 8, 65, sTextWhite, item == SHOP_ATTACK_B ? sText_AttackBHelp : sChestItems[item].description);
+    Print(WIN_HELPERS, 200 - GetStringWidth(FONT_SMALL_NARROW, sText_BuyHelp, 0), 65, sTextWhite, sText_BuyHelp);
+    CopyWindowToVram(WIN_HELPERS, COPYWIN_GFX);
+}
+
+static void OpenShop(void)
+{
+    HideBanner();
+    sDungeon->menuPos = 0;
+    sDungeon->phase = PHASE_SHOP;
+    DrawShop();
+    PutWindowTilemap(WIN_HELPERS);
+    CopyBgTilemapBufferToVram(0);
+    PlayInfinityCry(MON_KECLEON);
+}
+
+static void CloseShop(void)
+{
+    ClearWindowTilemap(WIN_HELPERS);
+    CopyBgTilemapBufferToVram(0);
+    sDungeon->phase = PHASE_PLAY;
+    sDungeon->redrawBottom = TRUE;
+}
+
+// The saved run gets the item as well. Otherwise the stardust would be gone without it
+// when the player continues from this rest area.
+static void BuyOffer(void)
+{
+    struct Run *saved = &sSave.run;
+    u32 item = sDungeon->offers[sDungeon->menuPos];
+
+    if (IsSoldOut(item) || GetShopPrice(item) > sSave.stardust)
+    {
+        PlayInfinitySE(SE_FAILURE);
+        return;
+    }
+
+    sSave.stardust -= GetShopPrice(item);
+    sDungeon->redrawBottom = TRUE;
+    PlayInfinitySE(SE_SUCCESS);
+    switch (item)
+    {
+    case SHOP_ATTACK_B:
+        saved->canChooseAttack = TRUE;
+        sRun.canChooseAttack = TRUE;
+        CloseShop(); // The choice opens right away
+        break;
+    case CHEST_LEVEL_CANDY:
+        GainExp(ExpToNextLevel() - sRun.exp);
+        saved->level = sRun.level;
+        saved->exp = 0;
+        saved->canChooseAttack |= sRun.canChooseAttack;
+        break;
+    default:
+        sRun.boosts[item]++;
+        saved->boosts[item]++;
+        UpdateMaxHp();
+        ShowBanner(sChestItems[item].name, sChestItems[item].description, 90);
+        break;
+    }
+    WriteSave();
+    if (sDungeon->phase == PHASE_SHOP)
+        DrawShop();
+}
+
+static void UpdateShop(void)
+{
+    struct Dungeon *d = sDungeon;
+
+    if (JOY_NEW(DPAD_UP | DPAD_DOWN))
+    {
+        d->menuPos = (d->menuPos + (JOY_NEW(DPAD_DOWN) ? 1 : d->offerCount - 1)) % d->offerCount;
+        PlayInfinitySE(SE_SELECT);
+        DrawShop();
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        BuyOffer();
+    }
+    else if (JOY_NEW(B_BUTTON | START_BUTTON))
+    {
+        PlayInfinitySE(SE_SELECT);
+        CloseShop();
+    }
+}
+
 static void UpdateNpcs(void)
 {
     u32 i, distance;
@@ -4534,6 +4912,22 @@ static void UpdateNpcs(void)
             else
             {
                 UpdateRareNpc(npc, distance);
+            }
+            break;
+        case NPC_SHOP:
+            if (distance >= 26 * 26)
+            {
+                if (sDungeon->shopPrompt)
+                    HideBanner();
+            }
+            else if (JOY_NEW(A_BUTTON))
+            {
+                OpenShop();
+            }
+            else if (sDungeon->bannerTimer == 0 && !sDungeon->shopPrompt)
+            {
+                ShowBanner(sText_ShopName, sText_ShopPrompt, 0);
+                sDungeon->shopPrompt = TRUE;
             }
             break;
         }
@@ -4689,7 +5083,9 @@ static void UpdateSpritePositions(void)
         if (npc->kind != NPC_RESCUED || (d->phase == PHASE_HELPER && i == d->menuPos))
             UpdateMonIconFrame(sprite);
         PlaceSprite(&gSprites[npc->extraSpriteId], PX(npc->x), PX(npc->y) - (npc->kind == NPC_CAPTIVE ? 8 : 30));
-        if (npc->kind == NPC_RESCUED ? d->phase != PHASE_HELPER || i != d->menuPos : npc->kind == NPC_RARE && d->frame % 32 >= 22)
+        if (npc->kind == NPC_RESCUED || (npc->kind == NPC_SHOP && d->phase == PHASE_HELPER))
+            gSprites[npc->extraSpriteId].invisible = d->phase != PHASE_HELPER || i != d->menuPos;
+        else if (npc->kind != NPC_CAPTIVE && d->frame % 32 >= 22)
             gSprites[npc->extraSpriteId].invisible = TRUE;
     }
     for (i = 0; i < sRun.allyCount; i++)
@@ -4914,6 +5310,7 @@ static void UpdateHelperMenu(void)
 {
     struct Dungeon *d = sDungeon;
     struct Npc *npc;
+    u16 species;
     s32 pos = d->menuPos;
 
     if (d->menuDelay != 0)
@@ -4939,13 +5336,23 @@ static void UpdateHelperMenu(void)
     }
     else if (JOY_NEW(A_BUTTON))
     {
+        npc = &d->npcs[pos];
+        species = npc->species;
+        RemoveNpc(npc);
+        AddAlly(species, npc->x, npc->y);
+        PlayInfinityCry(species);
+        if (sRun.allyCount < GetHelperCount()) // There is room for another one
+        {
+            for (d->choiceCount--; pos < d->choiceCount; pos++)
+                d->npcs[pos] = d->npcs[pos + 1];
+            d->npcs[pos].kind = NPC_NONE;
+            d->menuPos = 0;
+            DrawHelperMenu();
+            return;
+        }
         ClearWindowTilemap(WIN_HELPERS);
         CopyBgTilemapBufferToVram(0);
-        npc = &d->npcs[d->menuPos];
-        RemoveNpc(npc);
-        AddAlly(npc->species, npc->x, npc->y);
-        PlayInfinityCry(npc->species);
-        ShowBanner(gInfinityMons[npc->species].name, sText_Joined, 120);
+        ShowBanner(gInfinityMons[species].name, sText_Joined, 120);
         d->chooseHelper = FALSE;
         d->phase = PHASE_PLAY;
     }
@@ -4978,6 +5385,8 @@ static void UpdateGameplay(void)
     UpdateProjectiles();
     UpdatePickups();
     UpdateNpcs();
+    if (sDungeon->phase == PHASE_SHOP)
+        return;
 
     if (sDungeon->bannerTimer != 0 && --sDungeon->bannerTimer == 0)
     {
@@ -5004,7 +5413,8 @@ static void UpdateGameplay(void)
     else if (JOY_NEW(START_BUTTON))
     {
         PlayInfinitySE(SE_SELECT);
-        ShowBanner(sText_Pause, sText_PauseHelp, 0);
+        StringCopyStardust(sText_PauseStardust);
+        ShowBanner(gStringVar4, sText_PauseHelp, 0);
         sDungeon->phase = PHASE_PAUSE;
     }
     else if (sRun.canChooseAttack && sDungeon->bannerTimer == 0)
@@ -5060,6 +5470,9 @@ static void CB2_Dungeon(void)
     case PHASE_HELPER:
         UpdateHelperMenu();
         break;
+    case PHASE_SHOP:
+        UpdateShop();
+        break;
     case PHASE_PAUSE:
         if (JOY_NEW(START_BUTTON))
         {
@@ -5085,9 +5498,10 @@ static void CB2_Dungeon(void)
         if (--sDungeon->timer == 0)
         {
             RecordFloor();
-            str = StringCopy(gStringVar4, sText_Defeated);
+            str = StringCopy(gStringVar1, sText_Defeated);
             ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
-            ShowBanner(gStringVar4, sText_PressA, 0);
+            StringCopy(StringCopyStardust(sText_Stardust), sText_PressAToGoOn);
+            ShowBanner(gStringVar1, gStringVar4, 0);
             sCurrentSong = MUS_DUMMY;
             sDungeon->phase = PHASE_RESULT;
         }
