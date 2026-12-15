@@ -54,12 +54,14 @@
  *    level. The attack for A is replaced by a stronger one at the levels in sLevelsA.
  *  - Defeated enemies drop experience orbs and sometimes a berry. Chests hold items
  *    whose bonuses last for the whole run.
- *  - After each block there is a rest area. Captives freed in the dungeon wait
- *    there and can be recruited. Rare Pokémon flee, and join when they are caught.
- *  - Allies follow the player and attack by themselves. They cannot be hurt.
- *  - Losing ends the run and returns to the starter select.
+ *  - After each block there is a rest area. It saves the run, see SaveRun. The allies and
+ *    the captives freed in the dungeon line up there, and the player picks one of them as
+ *    the helper until the next rest area.
+ *  - Rare Pokémon flee. When they are caught, they come along until the next rest area.
+ *  - Allies walk beside and behind the player and attack by themselves. They cannot be hurt.
+ *  - Losing ends the run. It can be continued from its last rest area in the main menu.
  *  - The settings and records are saved in the sector that Emerald uses for the recorded
- *    battle. Runs are not saved.
+ *    battle.
  *  - The main menu replaces the original one, which is still used for the Emerald story.
  *  - A challenge limits the starters to one type, one region or both. Evolutions, allies
  *    and enemies are the same as without it. See IsAllowedStarter.
@@ -75,13 +77,18 @@
 #define MAX_PROJECTILES   20
 #define MAX_PICKUPS       14
 #define SHARD_COUNT       3
-#define MAX_NPCS          4
 #define MAX_ALLIES        3
+#define HELPER_COLUMNS    2
 #define MAX_RESCUED       4
+#define MAX_NPCS          (MAX_ALLIES + MAX_RESCUED) // All of them line up in the rest area
 #define TRAIL_LENGTH      64
 #define TRAIL_SPACING     16
+#define ALLY_DISTANCE     26
+#define ALLY_DISTANCE_FAR 46
+#define ALLY_TURN_SPEED   6
+#define ALLY_MAX_SPEED    0x380 // Faster than any player
 #define MAX_DIGITS        12
-#define SAVE_VERSION      2  // Change it whenever struct SaveData changes
+#define SAVE_VERSION      2  // See struct SaveData
 #define MAX_STARTERS      18 // One per type
 #define TYPE_CHOICES      (MAX_STARTERS + 1) // In a challenge, 0 is any type
 #define FLOORS_PER_BLOCK  5
@@ -171,6 +178,7 @@ enum {
     PHASE_RESULT,
     PHASE_QUIT,
     PHASE_CHOICE, // Picking an attack
+    PHASE_HELPER, // Picking the helper in the rest area
 };
 
 enum {
@@ -179,6 +187,7 @@ enum {
     WIN_BANNER,
     WIN_GOAL,
     WIN_MENU,
+    WIN_HELPERS,
     WIN_CHALLENGE = WIN_BANNER, // Only the challenge screen has it
     WIN_MENU_ITEMS = WIN_BANNER, // Only the main menu has them, one per item
     WIN_OPTIONS = WIN_BANNER,    // Only the options and the records have it
@@ -213,6 +222,7 @@ enum {
 };
 
 enum {
+    ITEM_CONTINUE, // Only there if a run is saved
     ITEM_NEW_GAME,
     ITEM_CHALLENGE,
     ITEM_RECORDS,
@@ -258,7 +268,7 @@ enum {
     NPC_NONE,
     NPC_CAPTIVE,    // In a cage. Touch to free
     NPC_RARE,       // Runs away. Touch to catch
-    NPC_RESCUED,    // In the rest area. Press A to recruit
+    NPC_RESCUED,    // Waits in the rest area
 };
 
 enum {
@@ -314,14 +324,6 @@ struct Option
     const u8 *const *values;
     u8 valueCount;
     u8 defaultValue;
-};
-
-// What stays after the game is turned off
-struct SaveData
-{
-    u16 version;
-    u8 settings[SETTING_COUNT];
-    u16 bestFloors[DIFFICULTY_COUNT][TYPE_CHOICES][REGION_COUNT];
 };
 
 struct StarterMoves
@@ -396,11 +398,12 @@ struct Npc
 
 struct Ally
 {
+    s32 x;
+    s32 y;
     u8 spriteId;
     u8 timer;
+    u8 place; // Index in sAllyPlaces
     bool8 facingRight;
-    s16 x;
-    s16 y;
 };
 
 struct Dungeon
@@ -437,7 +440,8 @@ struct Dungeon
     bool8 redrawBottom;
     bool8 redrawBars;   // Only the bars that change all the time. Much faster than the rest
     bool8 facingRight;
-    u8 promptNpc;   // Index + 1 of the Pokémon that can be recruited right now
+    u8 walkAngle;   // Where the player is heading. Turns slowly, so that the allies walk around them
+    bool8 chooseHelper;
     u8 trailPos;
     struct Pickup pickups[MAX_PICKUPS];
     struct Npc npcs[MAX_NPCS];
@@ -487,6 +491,18 @@ struct Run
     struct StarterMoves moves;
 };
 
+// What stays after the game is turned off. Changes to it or struct Run need a new SAVE_VERSION,
+// except for new fields at the end, which are 0 in older saves.
+struct SaveData
+{
+    u16 version;
+    u8 settings[SETTING_COUNT];
+    u16 bestFloors[DIFFICULTY_COUNT][TYPE_CHOICES][REGION_COUNT];
+    bool8 hasRun;
+    u8 runDifficulty;
+    struct Run run; // As it was on entering the last rest area
+};
+
 
 static EWRAM_DATA struct Dungeon *sDungeon = NULL;
 static EWRAM_DATA struct Run sRun = {0};
@@ -520,6 +536,7 @@ static void CB2_InitRecords(void);
 static void CB2_Records(void);
 static bool32 IsSpecialSpecies(u16 species);
 static void CB2_InitFloor(void);
+static void MoveAllies(bool32 atOnce);
 static void CB2_Dungeon(void);
 static void SpriteCB_Digit(struct Sprite *sprite);
 
@@ -595,6 +612,9 @@ static const u8 *const sThemeNames[THEME_COUNT] = {sText_Moon, sText_Asteroid, s
 
 static const u8 sText_ChooseStarter[] = _("Wähle deinen Starter!");
 static const u8 sText_GameName[] = _("Pokémon Infinity Dungeon");
+static const u8 sText_SavedLevel[] = _(", Lv");
+static const u8 sText_SavedFloor[] = _(", Rastplatz nach Etage ");
+static const u8 sMenu_Continue[] = _("Fortsetzen");
 static const u8 sMenu_NewGame[] = _("Neues Spiel");
 static const u8 sMenu_NewGameHelp[] = _("Zufällige Starter, einer für jeden Typ");
 static const u8 sMenu_Challenge[] = _("Challenge");
@@ -688,6 +708,7 @@ static const u8 sText_FromLevelShort[] = _("Ab Lv10"); // SPECIAL_B_LEVEL
 static const u8 sText_FromLevel[] = _("Ab Lv10 frei wählbar");
 static const u8 sText_ChooseAttack[] = _("Wähle deine Attacke für B!");
 static const u8 sText_Cursor[] = _("▶");
+static const u8 sText_AttackStat[] = _("Angriff ");
 static const u8 sText_Current[] = _("bisher");
 static const u8 sPattern_Ring[] = _("Schüsse in alle Richtungen");
 static const u8 sPattern_Fan[] = _("Breiter Fächer auf den Gegner");
@@ -731,13 +752,13 @@ static const u8 sText_Space[] = _("Weltraum");
 static const u8 sText_CaveCleared[] = _("Höhle geschafft!");
 static const u8 sText_NextGoal[] = _("Nächstes Ziel: ");
 static const u8 sText_RestArea[] = _("Rastplatz");
-static const u8 sText_RestAreaHelp[] = _("Alle KP wurden aufgefüllt.");
-static const u8 sText_Recruit[] = _("A: Ins Team aufnehmen");
-static const u8 sText_Joined[] = _("Kämpft jetzt in deinem Team!");
+static const u8 sText_RestAreaHelp[] = _("Gespeichert! Alle KP aufgefüllt.");
+static const u8 sText_ChooseHelper[] = _("Wer hilft dir bis zum nächsten Rastplatz?");
+static const u8 sText_Joined[] = _("Hilft dir bis zum nächsten Rastplatz.");
 static const u8 sText_Rescued[] = _("Gerettet! Wartet am Rastplatz.");
 static const u8 sText_Rare[] = _("Ein seltenes Pokémon!");
 static const u8 sText_RareHelp[] = _("Lauf ihm nach und fang es!");
-static const u8 sText_Caught[] = _("Gefangen! Es kämpft jetzt mit.");
+static const u8 sText_Caught[] = _("Gefangen! Hilft bis zum Rastplatz.");
 static const u8 sText_Revived[] = _("Der Beleber rettet dich!");
 
 static const u8 sItem_Potion[] = _("Top-Trank");
@@ -820,6 +841,7 @@ static const u16 sMusicVolumes[MUSIC_LEVEL_COUNT] = {0, 72, 144, 256};
 
 static const struct MenuItem sMenuItems[MENU_ITEM_COUNT] =
 {
+    [ITEM_CONTINUE] =  {sMenu_Continue,  NULL,                MON_NONE}, // Shows the saved run
     [ITEM_NEW_GAME] =  {sMenu_NewGame,   sMenu_NewGameHelp,   MON_JIRACHI},
     [ITEM_CHALLENGE] = {sMenu_Challenge, sMenu_ChallengeHelp, MON_METAGROSS},
     [ITEM_RECORDS] =   {sMenu_Records,   sMenu_RecordsHelp,   MON_DEOXYS},
@@ -1008,6 +1030,10 @@ static const struct WindowTemplate sDungeonWindows[] =
         .bg = 0, .tilemapLeft = 2, .tilemapTop = 4, .width = 26, .height = 10,
         .paletteNum = PAL_TEXT, .baseBlock = 227,
     },
+    [WIN_HELPERS] = { // Lower, so that the Pokémon above it can be seen. Never open together with WIN_MENU
+        .bg = 0, .tilemapLeft = 2, .tilemapTop = 8, .width = 26, .height = 10,
+        .paletteNum = PAL_TEXT, .baseBlock = 227,
+    },
     DUMMY_WIN_TEMPLATE,
 };
 
@@ -1034,21 +1060,55 @@ static const struct WindowTemplate sMenuWindows[] =
         .bg = 0, .tilemapLeft = 0, .tilemapTop = 15, .width = 30, .height = 5,
         .paletteNum = PAL_TEXT, .baseBlock = 61,
     },
-    [WIN_MENU_ITEMS + ITEM_NEW_GAME] = {
+    [WIN_MENU_ITEMS + 0] = {
         .bg = 0, .tilemapLeft = 4, .tilemapTop = 2, .width = 22, .height = 3,
         .paletteNum = PAL_TEXT, .baseBlock = 211,
     },
-    [WIN_MENU_ITEMS + ITEM_CHALLENGE] = {
+    [WIN_MENU_ITEMS + 1] = {
         .bg = 0, .tilemapLeft = 4, .tilemapTop = 5, .width = 22, .height = 3,
         .paletteNum = PAL_TEXT, .baseBlock = 277,
     },
-    [WIN_MENU_ITEMS + ITEM_RECORDS] = {
+    [WIN_MENU_ITEMS + 2] = {
         .bg = 0, .tilemapLeft = 4, .tilemapTop = 8, .width = 22, .height = 3,
         .paletteNum = PAL_TEXT, .baseBlock = 343,
     },
-    [WIN_MENU_ITEMS + ITEM_OPTIONS] = {
+    [WIN_MENU_ITEMS + 3] = {
         .bg = 0, .tilemapLeft = 4, .tilemapTop = 11, .width = 22, .height = 3,
         .paletteNum = PAL_TEXT, .baseBlock = 409,
+    },
+    DUMMY_WIN_TEMPLATE,
+};
+
+// With a saved run there is one more item, so the window at the bottom is smaller.
+static const struct WindowTemplate sMenuWindowsContinue[] =
+{
+    [WIN_TOP] = {
+        .bg = 0, .tilemapLeft = 0, .tilemapTop = 0, .width = 30, .height = 2,
+        .paletteNum = PAL_TEXT, .baseBlock = 1,
+    },
+    [WIN_BOTTOM] = {
+        .bg = 0, .tilemapLeft = 0, .tilemapTop = 17, .width = 30, .height = 3,
+        .paletteNum = PAL_TEXT, .baseBlock = 61,
+    },
+    [WIN_MENU_ITEMS + 0] = {
+        .bg = 0, .tilemapLeft = 4, .tilemapTop = 2, .width = 22, .height = 3,
+        .paletteNum = PAL_TEXT, .baseBlock = 151,
+    },
+    [WIN_MENU_ITEMS + 1] = {
+        .bg = 0, .tilemapLeft = 4, .tilemapTop = 5, .width = 22, .height = 3,
+        .paletteNum = PAL_TEXT, .baseBlock = 217,
+    },
+    [WIN_MENU_ITEMS + 2] = {
+        .bg = 0, .tilemapLeft = 4, .tilemapTop = 8, .width = 22, .height = 3,
+        .paletteNum = PAL_TEXT, .baseBlock = 283,
+    },
+    [WIN_MENU_ITEMS + 3] = {
+        .bg = 0, .tilemapLeft = 4, .tilemapTop = 11, .width = 22, .height = 3,
+        .paletteNum = PAL_TEXT, .baseBlock = 349,
+    },
+    [WIN_MENU_ITEMS + 4] = {
+        .bg = 0, .tilemapLeft = 4, .tilemapTop = 14, .width = 22, .height = 3,
+        .paletteNum = PAL_TEXT, .baseBlock = 415,
     },
     DUMMY_WIN_TEMPLATE,
 };
@@ -1698,6 +1758,23 @@ static u16 *GetBestFloor(void)
     return &sSave.bestFloors[GetSetting(OPTION_DIFFICULTY)][sRun.challengeType][sRun.challengeRegion];
 }
 
+// Every rest area is a save point. It stays after a defeat, until the next one is reached.
+static void SaveRun(void)
+{
+    sSave.run = sRun;
+    sSave.runDifficulty = GetSetting(OPTION_DIFFICULTY);
+    sSave.hasRun = TRUE;
+    *GetBestFloor() = max(*GetBestFloor(), sRun.floor);
+    WriteSave();
+}
+
+static void ContinueRun(void)
+{
+    sRun = sSave.run;
+    sSave.settings[OPTION_DIFFICULTY] = sSave.runDifficulty;
+    SeedRng(Random() ^ gMain.vblankCounter1);
+}
+
 static void RecordFloor(void)
 {
     if (sRun.floor > *GetBestFloor())
@@ -2217,9 +2294,14 @@ static void CB2_Records(void)
 // Main menu
 // ---------------------------------------------------------------------------
 
+static u32 GetFirstMenuItem(void)
+{
+    return sSave.hasRun ? ITEM_CONTINUE : ITEM_NEW_GAME;
+}
+
 static void DrawMenuItem(u32 item)
 {
-    u32 windowId = WIN_MENU_ITEMS + item;
+    u32 windowId = WIN_MENU_ITEMS + item - GetFirstMenuItem();
     bool32 selected = sMenuRow == item;
 
     CopyToWindowPixelBuffer(windowId, sHudItemGfx, sizeof(sHudItemGfx), 0);
@@ -2236,24 +2318,46 @@ static void DrawMenuItem(u32 item)
 
 static void DrawMenuHelp(void)
 {
-    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, sizeof(sHudInfoGfx), 0);
-    Print(WIN_BOTTOM, 6, 5, sTextWhite, sMenuItems[sMenuRow].help);
-    DrawButtonHelp(26, sText_Select, sTextWhite, sText_TitleScreen);
+    const struct Run *run = &sSave.run;
+    u32 rows = sSave.hasRun ? 3 : 5;
+    u8 *str;
+
+    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, 30 * rows * TILE_SIZE_4BPP, 0);
+    if (sMenuRow == ITEM_CONTINUE)
+    {
+        str = StringCopy(gStringVar4, gInfinityMons[run->species].name);
+        str = StringCopy(str, sText_SavedLevel);
+        str = ConvertIntToDecimalStringN(str, run->level, STR_CONV_MODE_LEFT_ALIGN, 3);
+        str = StringCopy(str, sText_SavedFloor);
+        str = ConvertIntToDecimalStringN(str, run->floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+        str = StringCopy(str, sText_Comma);
+        StringCopy(str, sDifficulties[sSave.runDifficulty]);
+    }
+    else
+    {
+        StringCopy(gStringVar4, sMenuItems[sMenuRow].help);
+    }
+    Print(WIN_BOTTOM, 6, rows == 3 ? 0 : 5, sTextWhite, gStringVar4);
+    DrawButtonHelp(rows == 3 ? 11 : 26, sText_Select, sTextWhite, sText_TitleScreen);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
 
 void CB2_InitInfinityMenu(void)
 {
-    u32 i;
+    u32 i, y;
+    u32 first = GetFirstMenuItem();
 
-    SetUpScreen(THEME_CRYSTAL, sMenuWindows, TRUE);
+    SetUpScreen(THEME_CRYSTAL, sSave.hasRun ? sMenuWindowsContinue : sMenuWindows, TRUE);
     sNextScreen = NULL;
-    for (i = 0; i < MENU_ITEM_COUNT; i++)
+    sMenuRow = max(sMenuRow, first);
+    for (i = first; i < MENU_ITEM_COUNT; i++)
     {
-        sStarterSpriteIds[i] = CreateInfinityMonIcon(sMenuItems[i].species, SpriteCallbackDummy, 184, 24 + i * 24, 1);
+        y = 24 + (i - first) * 24;
+        sStarterSpriteIds[i] = CreateInfinityMonIcon(i == ITEM_CONTINUE ? sSave.run.species : sMenuItems[i].species,
+                                                     SpriteCallbackDummy, 184, y, 1);
         gSprites[sStarterSpriteIds[i]].oam.priority = 0; // In front of the window
         DrawMenuItem(i);
-        PutWindowTilemap(WIN_MENU_ITEMS + i);
+        PutWindowTilemap(WIN_MENU_ITEMS + i - first);
     }
     DrawHeader(sText_GameName);
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
@@ -2279,6 +2383,10 @@ static void SelectMenuItem(void)
     sKeepStarters = FALSE;
     switch (sMenuRow)
     {
+    case ITEM_CONTINUE:
+        ContinueRun();
+        LeaveScreenTo(CB2_InitFloor);
+        break;
     case ITEM_NEW_GAME:
         LeaveScreenTo(CB2_InitStarterSelect);
         break;
@@ -2311,9 +2419,9 @@ static void CB2_Menu(void)
         }
 
         if (JOY_NEW(DPAD_UP))
-            sMenuRow = (sMenuRow + MENU_ITEM_COUNT - 1) % MENU_ITEM_COUNT;
+            sMenuRow = sMenuRow == GetFirstMenuItem() ? MENU_ITEM_COUNT - 1 : sMenuRow - 1;
         else if (JOY_NEW(DPAD_DOWN))
-            sMenuRow = (sMenuRow + 1) % MENU_ITEM_COUNT;
+            sMenuRow = sMenuRow == MENU_ITEM_COUNT - 1 ? GetFirstMenuItem() : sMenuRow + 1;
 
         if (sMenuRow != oldRow)
         {
@@ -2836,7 +2944,6 @@ static void DrawGoalWindow(void)
 static void HideBanner(void)
 {
     sDungeon->bannerTimer = 0;
-    sDungeon->promptNpc = 0;
     ClearWindowTilemap(WIN_BANNER);
     CopyBgTilemapBufferToVram(0);
 }
@@ -2851,7 +2958,6 @@ static void ShowBanner(const u8 *line1, const u8 *line2, u16 duration)
     CopyWindowToVram(WIN_BANNER, COPYWIN_GFX);
     CopyBgTilemapBufferToVram(0);
     sDungeon->bannerTimer = duration;
-    sDungeon->promptNpc = 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -3261,17 +3367,6 @@ static void SpawnFinds(void)
     sDungeon->announceGoal = TRUE;
 }
 
-static void SetUpRestArea(void)
-{
-    u32 i;
-
-    for (i = 0; i < sRun.rescuedCount; i++)
-        SpawnNpc(i, NPC_RESCUED, sRun.rescued[i], 14 * MAP_SIZE + 11 + i * 3);
-    SpawnPickup(PICKUP_CHEST, 20 * 16 + 8, 17 * 16 + 8, 0);
-    sRun.hp = sDungeon->maxHp;
-    sDungeon->portalOpen = TRUE;
-}
-
 static void SetUpSpace(void)
 {
     SpawnPickup(PICKUP_CHEST, 5 * 16 + 8, 9 * 16 + 8, 0);
@@ -3297,19 +3392,59 @@ static void DestroyAllySprites(void)
 }
 
 // If the team is full, the member that has been in it the longest leaves.
-static void AddAlly(u16 species)
+// If the team is full, the one that joined first after the helper leaves.
+static void AddAlly(u16 species, s32 x, s32 y)
 {
     u32 i;
+    struct Ally *ally;
 
     DestroyAllySprites();
     if (sRun.allyCount == MAX_ALLIES)
     {
-        for (i = 1; i < MAX_ALLIES; i++)
+        for (i = 2; i < MAX_ALLIES; i++)
+        {
             sRun.allies[i - 1] = sRun.allies[i];
+            sDungeon->allies[i - 1] = sDungeon->allies[i];
+        }
         sRun.allyCount--;
     }
+    ally = &sDungeon->allies[sRun.allyCount];
+    ally->x = x;
+    ally->y = y;
+    ally->place = sRun.allyCount;
     sRun.allies[sRun.allyCount++] = species;
     CreateAllySprites();
+}
+
+static void SetUpRestArea(void)
+{
+    u32 i;
+
+    u32 count = sRun.allyCount + sRun.rescuedCount;
+    struct Npc *npc;
+
+    if (count == 1 && sRun.rescuedCount == 1)
+    {
+        AddAlly(sRun.rescued[0], sDungeon->playerX, sDungeon->playerY);
+    }
+    else if (count > 1) // Only one of them can come along
+    {
+        DestroyAllySprites();
+        for (i = 0; i < count; i++)
+        {
+            SpawnNpc(i, NPC_RESCUED, i < sRun.allyCount ? sRun.allies[i] : sRun.rescued[i - sRun.allyCount], 0);
+            npc = &sDungeon->npcs[i];
+            npc->x = Q_8(MAP_SIZE * 8 - (count - 1) * 13 + i * 26);
+            npc->y = Q_8(15 * 16 + 14);
+        }
+        sRun.allyCount = 0;
+        sDungeon->choiceCount = count;
+        sDungeon->chooseHelper = TRUE;
+    }
+    sRun.rescuedCount = 0;
+    SpawnPickup(PICKUP_CHEST, 20 * 16 + 8, 17 * 16 + 8, 0);
+    sRun.hp = sDungeon->maxHp;
+    sDungeon->portalOpen = TRUE;
 }
 
 static void UpdateCamera(void)
@@ -3362,6 +3497,8 @@ static void CB2_InitFloor(void)
     u8 *str;
 
     SetUpScreen(theme, sDungeonWindows, sRun.area == AREA_SPACE);
+    if (sRun.area == AREA_REST)
+        SaveRun();
     sDungeon = AllocZeroed(sizeof(*sDungeon));
     sDungeon->theme = theme;
 
@@ -3395,6 +3532,8 @@ static void CB2_InitFloor(void)
         sRun.hp = sDungeon->maxHp;
     CreatePlayerSprite();
     CreateAllySprites();
+    sDungeon->walkAngle = 192; // Up
+    MoveAllies(TRUE);
     sDungeon->portalSpriteId = CreateSprite(&sPortalTemplate, 0, 0, 250);
     sDungeon->markerSpriteId = CreateSprite(&sMarkerTemplate, 0, 0, 0);
     if (sRun.area == AREA_SPACE)
@@ -3790,6 +3929,90 @@ static struct Enemy *FindTarget(void)
     return target;
 }
 
+// Angles to the direction the player walks in: beside them, behind them and, if there is no
+// room, in front of them. The first MAX_ALLIES are the usual ones. All of them exist twice,
+// the second time farther away. That helps in corners.
+static const u8 sAllyPlaces[] = {80, 176, 128, 104, 152, 56, 200, 32, 224, 16, 240, 0};
+
+#define ALLY_PLACE_COUNT (ARRAY_COUNT(sAllyPlaces) * 2)
+
+static bool32 GetAllyPlace(u32 place, s32 *x, s32 *y)
+{
+    u8 angle = sDungeon->walkAngle + sAllyPlaces[place % ARRAY_COUNT(sAllyPlaces)];
+    s32 distance = Q_8(place < ARRAY_COUNT(sAllyPlaces) ? ALLY_DISTANCE : ALLY_DISTANCE_FAR);
+    s32 playerX = PX(sDungeon->playerX);
+    s32 playerY = PX(sDungeon->playerY);
+
+    *x = sDungeon->playerX + Cos(angle, distance);
+    *y = sDungeon->playerY + Sin(angle, distance);
+    return CanStandAt(PX(*x), PX(*y)) && HasLineOfSight(playerX, playerY, PX(*x), PX(*y));
+}
+
+static bool32 IsAllyPlaceFree(u32 self, u32 place)
+{
+    u32 i, other;
+    s8 gap;
+
+    for (i = 0; i < sRun.allyCount; i++)
+    {
+        other = sDungeon->allies[i].place;
+        if (i == self || other / ARRAY_COUNT(sAllyPlaces) != place / ARRAY_COUNT(sAllyPlaces))
+            continue;
+        gap = sAllyPlaces[other % ARRAY_COUNT(sAllyPlaces)] - sAllyPlaces[place % ARRAY_COUNT(sAllyPlaces)];
+        if (abs(gap) < 28)
+            return FALSE;
+    }
+    return TRUE;
+}
+
+// The allies walk beside and behind the player. Where nothing fits, they follow in a line.
+static void MoveAllies(bool32 atOnce)
+{
+    u32 i, j, trail;
+    s32 x, y, dx, dy;
+    struct Dungeon *d = sDungeon;
+    struct Ally *ally;
+
+    for (i = 0; i < sRun.allyCount && atOnce; i++)
+        d->allies[i].place = i;
+    for (i = 0; i < sRun.allyCount; i++)
+    {
+        ally = &d->allies[i];
+        // Returns to the usual place only now and then, as walls would make it change all the time
+        if (d->frame % 32 == i && ally->place != i && IsAllyPlaceFree(i, i) && GetAllyPlace(i, &x, &y))
+            ally->place = i;
+        if (ally->place >= ALLY_PLACE_COUNT || !GetAllyPlace(ally->place, &x, &y))
+        {
+            for (j = 0; j < ALLY_PLACE_COUNT; j++)
+            {
+                if (IsAllyPlaceFree(i, j) && GetAllyPlace(j, &x, &y))
+                    break;
+            }
+            ally->place = j;
+            if (j == ALLY_PLACE_COUNT)
+            {
+                trail = (d->trailPos + TRAIL_LENGTH - (i + 1) * TRAIL_SPACING) % TRAIL_LENGTH;
+                x = Q_8(d->trailX[trail]);
+                y = Q_8(d->trailY[trail]);
+            }
+        }
+
+        dx = (x - ally->x) / 4;
+        dy = (y - ally->y) / 4;
+        if (atOnce)
+        {
+            ally->x = x;
+            ally->y = y;
+        }
+        else
+        {
+            ally->x += max(-ALLY_MAX_SPEED, min(dx, ALLY_MAX_SPEED));
+            ally->y += max(-ALLY_MAX_SPEED, min(dy, ALLY_MAX_SPEED));
+        }
+        ally->facingRight = abs(dx) > 0x60 && !atOnce ? dx > 0 : d->facingRight;
+    }
+}
+
 static void UpdateAllies(struct Enemy *target)
 {
     u32 i;
@@ -3802,9 +4025,9 @@ static void UpdateAllies(struct Enemy *target)
         {
             ally->timer--;
         }
-        else if (target != NULL && HasLineOfSight(ally->x, ally->y, PX(target->x), PX(target->y)))
+        else if (target != NULL && HasLineOfSight(PX(ally->x), PX(ally->y), PX(target->x), PX(target->y)))
         {
-            ShootProjectile(Q_8(ally->x), Q_8(ally->y), AngleTo(ally->x, ally->y, PX(target->x), PX(target->y)), 0x300,
+            ShootProjectile(ally->x, ally->y, AngleTo(PX(ally->x), PX(ally->y), PX(target->x), PX(target->y)), 0x300,
                             POWER_AUTO, gInfinityMons[sRun.allies[i]].types[0], 40, TRUE, FALSE, i + 1);
             ally->timer = COOLDOWN_ALLY + i * 5;
         }
@@ -3905,6 +4128,7 @@ static void UpdatePlayer(void)
     const struct TypeKit *kit = &sKits[sRun.kit];
     struct Dungeon *d = sDungeon;
     struct Enemy *target;
+    s8 turn;
     s32 dx = 0;
     s32 dy = 0;
     s32 speed = CalcPlayerSpeed(sRun.species) * (20 + min(sRun.boosts[CHEST_SPEED_BOOST], 8)) / 20;
@@ -3926,6 +4150,8 @@ static void UpdatePlayer(void)
     {
         MoveActor(&d->playerX, &d->playerY, dx, dy);
         d->aimAngle = AngleTo(0, 0, dx, dy);
+        turn = d->aimAngle - d->walkAngle;
+        d->walkAngle += max(-ALLY_TURN_SPEED, min(turn, ALLY_TURN_SPEED));
         if (dx != 0)
             d->facingRight = dx > 0;
         d->trailPos = (d->trailPos + 1) % TRAIL_LENGTH;
@@ -3933,7 +4159,8 @@ static void UpdatePlayer(void)
         d->trailY[d->trailPos] = PX(d->playerY);
     }
 
-    if (sRun.area != AREA_DUNGEON) // Nothing to fight, and A recruits Pokémon in the rest area
+    MoveAllies(FALSE);
+    if (sRun.area != AREA_DUNGEON) // Nothing to fight
         return;
     target = FindTarget();
     UpdateAllies(target);
@@ -4256,28 +4483,6 @@ static void RescueCaptive(struct Npc *npc)
     AdvanceGoal(GOAL_RESCUE);
 }
 
-static void RecruitRescued(u32 index)
-{
-    struct Npc *npc = &sDungeon->npcs[index];
-    u16 species = npc->species;
-    u32 i;
-
-    for (i = 0; i < sRun.rescuedCount; i++)
-    {
-        if (sRun.rescued[i] == species)
-        {
-            for (; i + 1 < sRun.rescuedCount; i++)
-                sRun.rescued[i] = sRun.rescued[i + 1];
-            sRun.rescuedCount--;
-            break;
-        }
-    }
-    RemoveNpc(npc);
-    AddAlly(species);
-    PlayInfinityCry(species);
-    ShowBanner(gInfinityMons[species].name, sText_Joined, 120);
-}
-
 static void UpdateRareNpc(struct Npc *npc, u32 distance)
 {
     s32 oldX = npc->x;
@@ -4302,7 +4507,6 @@ static void UpdateRareNpc(struct Npc *npc, u32 distance)
 static void UpdateNpcs(void)
 {
     u32 i, distance;
-    u32 prompt = 0;
     u16 species;
     struct Npc *npc;
 
@@ -4323,7 +4527,7 @@ static void UpdateNpcs(void)
             {
                 species = npc->species;
                 RemoveNpc(npc);
-                AddAlly(species);
+                AddAlly(species, npc->x, npc->y);
                 PlayInfinitySE(SE_SUCCESS);
                 ShowBanner(gInfinityMons[species].name, sText_Caught, 150);
             }
@@ -4332,24 +4536,7 @@ static void UpdateNpcs(void)
                 UpdateRareNpc(npc, distance);
             }
             break;
-        case NPC_RESCUED:
-            if (distance < 22 * 22)
-                prompt = i + 1;
-            break;
         }
-    }
-
-    if (prompt != 0 && JOY_NEW(A_BUTTON))
-    {
-        RecruitRescued(prompt - 1);
-    }
-    else if (prompt != sDungeon->promptNpc && (prompt == 0 || sDungeon->bannerTimer == 0))
-    {
-        if (prompt == 0)
-            HideBanner();
-        else
-            ShowBanner(gInfinityMons[sDungeon->npcs[prompt - 1].species].name, sText_Recruit, 0);
-        sDungeon->promptNpc = prompt;
     }
 }
 
@@ -4359,6 +4546,8 @@ static bool32 GetMarkerTarget(s32 *x, s32 *y)
     u32 i;
     struct Pickup *pickup;
 
+    if (sDungeon->phase == PHASE_HELPER) // Another star shows the choice
+        return FALSE;
     if (sDungeon->portalOpen)
     {
         *x = sDungeon->portalX;
@@ -4459,7 +4648,7 @@ static void UpdateEnemySprites(u32 index)
 
 static void UpdateSpritePositions(void)
 {
-    u32 i, trail;
+    u32 i;
     struct Npc *npc;
     struct Ally *ally;
     struct Dungeon *d = sDungeon;
@@ -4497,21 +4686,17 @@ static void UpdateSpritePositions(void)
         sprite = &gSprites[npc->spriteId];
         PlaceSprite(sprite, PX(npc->x), PX(npc->y) - 8);
         SetActorDepth(sprite);
-        UpdateMonIconFrame(sprite);
+        if (npc->kind != NPC_RESCUED || (d->phase == PHASE_HELPER && i == d->menuPos))
+            UpdateMonIconFrame(sprite);
         PlaceSprite(&gSprites[npc->extraSpriteId], PX(npc->x), PX(npc->y) - (npc->kind == NPC_CAPTIVE ? 8 : 30));
-        if (npc->kind != NPC_CAPTIVE && d->frame % 32 >= 22)
+        if (npc->kind == NPC_RESCUED ? d->phase != PHASE_HELPER || i != d->menuPos : npc->kind == NPC_RARE && d->frame % 32 >= 22)
             gSprites[npc->extraSpriteId].invisible = TRUE;
     }
     for (i = 0; i < sRun.allyCount; i++)
     {
         ally = &d->allies[i];
-        trail = (d->trailPos + TRAIL_LENGTH - (i + 1) * TRAIL_SPACING) % TRAIL_LENGTH;
-        if (ally->x != d->trailX[trail])
-            ally->facingRight = d->trailX[trail] > ally->x;
-        ally->x = d->trailX[trail];
-        ally->y = d->trailY[trail];
         sprite = &gSprites[ally->spriteId];
-        PlaceSprite(sprite, ally->x, ally->y - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(sRun.allies[i]) ? GetHoverHeight(i + 12) : 0));
+        PlaceSprite(sprite, PX(ally->x), PX(ally->y) - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(sRun.allies[i]) ? GetHoverHeight(i + 12) : 0));
         SetActorDepth(sprite);
         SetSpriteFacing(sprite, ally->facingRight);
         UpdateMonIconFrame(sprite);
@@ -4680,9 +4865,102 @@ static void UpdateAttackMenu(void)
     }
 }
 
+static void DrawHelperMenu(void)
+{
+    u32 i, x, y;
+    const u8 *color;
+    const struct InfinityMon *mon = &gInfinityMons[sDungeon->npcs[sDungeon->menuPos].species];
+    u8 *str;
+
+    CopyToWindowPixelBuffer(WIN_HELPERS, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
+    Print(WIN_HELPERS, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, sText_ChooseHelper, 26 * 8), 2, sTextYellow, sText_ChooseHelper);
+    for (i = 0; i < sDungeon->choiceCount; i++)
+    {
+        x = 8 + i % HELPER_COLUMNS * 96;
+        y = 15 + i / HELPER_COLUMNS * 12;
+        color = i == sDungeon->menuPos ? sTextWhite : sTextGray;
+        if (i == sDungeon->menuPos)
+            Print(WIN_HELPERS, x, y, sTextYellow, sText_Cursor);
+        Print(WIN_HELPERS, x + 10, y, color, gInfinityMons[sDungeon->npcs[i].species].name);
+    }
+    FillWindowPixelRect(WIN_HELPERS, PIXEL_FILL(COL_GLOW), 8, 64, 192, 1);
+    str = StringCopy(gStringVar4, GetKitOfType(mon->types[0])->name);
+    if (mon->types[1] != mon->types[0])
+    {
+        str = StringCopy(str, sText_Comma);
+        StringCopy(str, GetKitOfType(mon->types[1])->name);
+    }
+    Print(WIN_HELPERS, 8, 65, sTextWhite, gStringVar4);
+    str = StringCopy(gStringVar4, sText_AttackStat);
+    ConvertIntToDecimalStringN(str, max(mon->baseAttack, mon->baseSpAttack), STR_CONV_MODE_LEFT_ALIGN, 3);
+    Print(WIN_HELPERS, 114, 65, sTextWhite, gStringVar4);
+    CopyWindowToVram(WIN_HELPERS, COPYWIN_GFX);
+}
+
+// Everybody who walked with the player or was rescued lines up, and one of them comes along.
+static void OpenHelperMenu(void)
+{
+    HideBanner();
+    sDungeon->menuPos = 0;
+    sDungeon->menuDelay = 25;
+    sDungeon->phase = PHASE_HELPER;
+    DrawHelperMenu();
+    PutWindowTilemap(WIN_HELPERS);
+    CopyBgTilemapBufferToVram(0);
+    PlayInfinitySE(SE_SUCCESS);
+}
+
+static void UpdateHelperMenu(void)
+{
+    struct Dungeon *d = sDungeon;
+    struct Npc *npc;
+    s32 pos = d->menuPos;
+
+    if (d->menuDelay != 0)
+    {
+        d->menuDelay--;
+        return;
+    }
+
+    if (JOY_NEW(DPAD_LEFT))
+        pos--;
+    else if (JOY_NEW(DPAD_RIGHT))
+        pos++;
+    else if (JOY_NEW(DPAD_UP))
+        pos -= HELPER_COLUMNS;
+    else if (JOY_NEW(DPAD_DOWN))
+        pos += HELPER_COLUMNS;
+
+    if (pos != d->menuPos && pos >= 0 && pos < d->choiceCount)
+    {
+        d->menuPos = pos;
+        PlayInfinitySE(SE_SELECT);
+        DrawHelperMenu();
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        ClearWindowTilemap(WIN_HELPERS);
+        CopyBgTilemapBufferToVram(0);
+        npc = &d->npcs[d->menuPos];
+        RemoveNpc(npc);
+        AddAlly(npc->species, npc->x, npc->y);
+        PlayInfinityCry(npc->species);
+        ShowBanner(gInfinityMons[npc->species].name, sText_Joined, 120);
+        d->chooseHelper = FALSE;
+        d->phase = PHASE_PLAY;
+    }
+}
+
 static void UpdateGameplay(void)
 {
     u32 i, cell;
+
+    if (sDungeon->chooseHelper) // Nobody moves until the choice is made
+    {
+        if (--sDungeon->bannerTimer < 50)
+            OpenHelperMenu();
+        return;
+    }
 
     cell = (PX(sDungeon->playerY) >> 4) * MAP_SIZE + (PX(sDungeon->playerX) >> 4);
     if (cell != sDungeon->distCell && sDungeon->frame % 8 == 0)
@@ -4779,6 +5057,9 @@ static void CB2_Dungeon(void)
     case PHASE_CHOICE:
         UpdateAttackMenu();
         break;
+    case PHASE_HELPER:
+        UpdateHelperMenu();
+        break;
     case PHASE_PAUSE:
         if (JOY_NEW(START_BUTTON))
         {
@@ -4818,7 +5099,15 @@ static void CB2_Dungeon(void)
     case PHASE_QUIT:
         if (!gPaletteFade.active)
         {
-            SetMainCallback2(CB2_InitStarterSelect);
+            if (sRun.floor > FLOORS_PER_BLOCK || sRun.area == AREA_REST) // This run was saved
+            {
+                sMenuRow = ITEM_CONTINUE;
+                SetMainCallback2(CB2_InitInfinityMenu);
+            }
+            else
+            {
+                SetMainCallback2(CB2_InitStarterSelect);
+            }
             return;
         }
         break;

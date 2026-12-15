@@ -5,17 +5,20 @@
 | Taste | Wirkung |
 | --- | --- |
 | Steuerkreuz | Laufen, in Menüs auswählen und ändern |
-| A | Spezialattacke A, Pokémon am Rastplatz aufnehmen, bestätigen |
+| A | Spezialattacke A, bestätigen |
 | B | Spezialattacke B von Hand auslösen, in Menüs zurück |
 | START | Pause |
-| SELECT (in der Pause) | Aufgeben und zurück zur Starterwahl |
+| SELECT (in der Pause) | Versuch beenden |
 
 Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 
 ## Hauptmenü
 
+![Hauptmenü](images/hauptmenue.png)
+
 | Punkt | Inhalt |
 | --- | --- |
+| Fortsetzen | Weiter am letzten Rastplatz. Erscheint, sobald einer gespeichert ist |
 | Neues Spiel | Ein zufälliger Starter für jeden Typ |
 | Challenge | Starter aus nur einem Typ oder einer Region |
 | Rekorde | Deine höchsten Etagen |
@@ -38,7 +41,7 @@ Im Hauptmenü steht unter „Neues Spiel“ der Punkt **Challenge**. Dort legst 
 
 Beides lässt sich verbinden, zum Beispiel Feuer und Hoenn. Nur Hisui mit Fee geht nicht, dort gibt es kein passendes Pokémon. Bei seltenen Verbindungen können auch stärkere Starter dabei sein.
 
-Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im normalen Spiel. Jede Challenge hat ihren eigenen Rekord. Nach einer Niederlage geht es mit denselben Regeln weiter, mit B kommst du zurück und kannst sie ändern.
+Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im normalen Spiel. Jede Challenge hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
 
 ## Rekorde
 
@@ -75,7 +78,7 @@ Mögliche Ziele sind: drei Sternsplitter sammeln, alle Schatztruhen öffnen oder
 
 | Etage | Was passiert |
 | --- | --- |
-| alle 5 | Danach kommt ein Rastplatz: volle KP, eine Truhe und deine geretteten Pokémon |
+| alle 5 | Danach kommt ein Rastplatz: Das Spiel speichert, du bekommst volle KP und eine Truhe und wählst deinen Helfer |
 | alle 10 | Bosskampf mit Helfern |
 | alle 25 | Die Höhle ist geschafft. Du fliegst durch den Weltraum zur nächsten |
 
@@ -158,22 +161,29 @@ Besiegte Gegner lassen Erfahrungskugeln fallen und manchmal eine Beere, die ein 
 
 Die Boni gelten bis zum Ende des Versuchs.
 
+## Speichern
+
+**Jeder Rastplatz ist ein Speicherpunkt.** Das Spiel speichert dort von selbst. Nach einer Niederlage, beim Aufgeben oder nach dem Ausschalten machst du im Hauptmenü mit „Fortsetzen“ an diesem Rastplatz weiter, mit Level, Attacken, Items und Schwierigkeit von damals.
+
+- Es gibt einen Speicherplatz. Der nächste Rastplatz überschreibt ihn, auch in einem neuen Spiel.
+- Was seit dem letzten Rastplatz passiert ist, geht verloren.
+- Verlierst du vor dem ersten Rastplatz, kommst du zurück zur Starterwahl.
+
 ## Team
 
 ![Rettung](images/rettung.png)
 
 - **Retten:** Berühre einen Käfig, um das Pokémon zu befreien. Bis zu vier warten danach am nächsten Rastplatz auf dich.
-- **Rekrutieren:** Stell dich am Rastplatz neben ein gerettetes Pokémon und drücke A.
-- **Fangen:** Manchmal taucht ein seltenes Pokémon auf und läuft weg. Hol es ein, dann kommt es sofort ins Team.
-- **Kämpfen:** Bis zu drei Begleiter folgen dir und greifen mit an. Beim vierten geht der, der am längsten dabei ist.
+- **Helfer wählen:** Am Rastplatz entscheidest du dich für ein Pokémon. Zur Wahl stehen deine Begleiter und alle geretteten. Es hilft dir bis zum nächsten Rastplatz, die anderen bleiben zurück. Gibt es nur eins, kommt es von selbst mit.
+- **Fangen:** Manchmal taucht ein seltenes Pokémon auf und läuft weg. Hol es ein, dann hilft es dir zusätzlich bis zum nächsten Rastplatz.
+- **Kämpfen:** Begleiter laufen neben und hinter dir und greifen von selbst an. Mehr als drei passen nicht ins Team.
 
 Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst einen Stein oder Tausch braucht, entwickelt sich auf Level 32, bei Freundschaft auf Level 18. Eine zweite Entwicklung dieser Art kommt frühestens 8 Level nach der ersten, spätestens auf Level 50. Bei mehreren Möglichkeiten entscheidet der Zufall.
 
-![Rastplatz](images/rastplatz.png)
+![Helfer wählen am Rastplatz](images/rastplatz.png)
 
 ## Gut zu wissen
 
-- Ein laufender Versuch wird **nicht gespeichert**, nur Rekorde und Optionen. Nutze für Pausen die Speicherstände deines Emulators.
 - Die Namen der Pokémon und Attacken sind noch englisch.
 - Im Intro überspringen A, B, START und SELECT zum Titelbild.
 

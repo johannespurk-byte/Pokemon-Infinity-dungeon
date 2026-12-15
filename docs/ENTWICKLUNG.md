@@ -69,7 +69,7 @@ Die Positionen der Werte stehen oben im Skript und passen zur pokeemerald-expans
 
 ## Spielstand
 
-Rekorde und Optionen stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur, muss `SAVE_VERSION` erhöht werden. Alte Rekorde gehen dann verloren.
+Rekorde, Optionen und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0.
 
 ## Grafik und Musik ändern
 
@@ -97,6 +97,5 @@ Der Check in `.github/workflows/build.yml` baut die ROM. Er startet nur von Hand
 
 ## Noch offen
 
-- Laufenden Versuch speichern und fortsetzen
 - Deutsche Namen für Pokémon und Attacken
 - Schwierigkeit in den hohen Etagen ausgiebig testen
