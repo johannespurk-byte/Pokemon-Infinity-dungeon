@@ -76,12 +76,21 @@ struct InfinityMon
     const struct InfinityEvolution *evolutions;  // Ends with MON_NONE
 };
 
+struct InfinityMegaIcon
+{
+    u16 mon;
+    u16 palette;
+    const u32 *icon;
+};
+
 extern const struct InfinityMon gInfinityMons[MON_COUNT];
 extern const struct InfinityAttack gInfinityAttacks[ATTACK_COUNT];
 
 u32 GetInfinityTypeModifier(u8 attackType, u16 defender);
 void LoadInfinityMonPalettes(void);
 u8 CreateInfinityMonIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority);
+u8 CreateInfinityMegaIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority);
+u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette);
 void PlayInfinityMonCry(u16 mon);
 
 #endif // GUARD_INFINITY_MONS_H

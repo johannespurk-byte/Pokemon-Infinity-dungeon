@@ -137,7 +137,7 @@ def load_mons(rom, source, chars):
     for name, value in species.items():
         species_names.setdefault(value, name[len("SPECIES_"):])
     base = rom.symbols["gSpeciesInfo"]
-    mons, forms, megas, seen = [], [], set(), set()
+    mons, forms, megas, seen = [], [], {}, set()
     for number in range(1, species["SPECIES_EGG"]):
         address = base + number * SPECIES_SIZE
         dex_number = rom.u16(address + OFF_DEX)
@@ -145,7 +145,8 @@ def load_mons(rom, source, chars):
         if not 1 <= dex_number <= DEX_COUNT:
             continue
         if flags & FLAG_MEGA:
-            megas.add(dex_number)
+            # The first one is used if there are several
+            megas.setdefault(dex_number, (rom.u32(address + OFF_ICON), rom.data[address + OFF_ICON_PAL - ROM_BASE] & 7))
             continue
         mon = Mon()
         mon.source, mon.address, mon.dex, mon.flags = number, address, dex_number, flags
@@ -172,7 +173,7 @@ def load_mons(rom, source, chars):
         mon.icon = rom.u32(mon.address + OFF_ICON)
         mon.icon_pal = rom.data[mon.address + OFF_ICON_PAL - ROM_BASE] & 7
         mon.cry = rom.read(mon.address + OFF_CRY, "H")[0]
-        mon.mega = mon.dex in megas and i < DEX_COUNT
+        mon.mega = megas.get(mon.dex) if i < DEX_COUNT else None
         mon.special = bool(mon.flags & FLAG_SPECIAL)
         mon.pre_evolution = None
         mon.evolutions = []
@@ -269,15 +270,22 @@ def write_icons(rom, mons):
         with open(os.path.join(ROOT, folder, f"palette_{i}.pal"), "w", newline="\r\n") as f:
             f.write("JASC-PAL\n0100\n16\n" + "".join("%d %d %d\n" % c for c in palettes[i]))
         text += f'static const u16 sMonPalette{i}[] = INCGFX_U16("{folder}/palette_{i}.pal", ".gbapal");\n'
-    for mon in mons:
-        tiles = rom.data[mon.icon - ROM_BASE:mon.icon - ROM_BASE + 1024]
+    icons = [(mon.const, mon.icon, mon.icon_pal) for mon in mons]
+    icons += [(mon.const + "_MEGA", *mon.mega) for mon in mons if mon.mega is not None]
+    for const, icon, icon_pal in icons:
+        tiles = rom.data[icon - ROM_BASE:icon - ROM_BASE + 1024]
         rows = [[0] * 32 for _ in range(64)]
         for i, byte in enumerate(tiles):
             tile, row, column = i // 32, i % 32 // 4, i % 4 * 2
             x, y = tile % 4 * 8 + column, tile // 4 * 8 + row
             rows[y][x], rows[y][x + 1] = byte & 15, byte >> 4
-        write_png(os.path.join(ROOT, folder, mon.const.lower() + ".png"), 32, rows, palettes[mon.icon_pal])
-        text += f'static const u32 sMonIcon_{camel(mon.const)}[] = INCGFX_U32("{folder}/{mon.const.lower()}.png", ".4bpp");\n'
+        write_png(os.path.join(ROOT, folder, const.lower() + ".png"), 32, rows, palettes[icon_pal])
+        text += f'static const u32 sMonIcon_{camel(const)}[] = INCGFX_U32("{folder}/{const.lower()}.png", ".4bpp");\n'
+    text += "\nstatic const struct InfinityMegaIcon sMegaIcons[] =\n{\n"
+    for mon in mons:
+        if mon.mega is not None:
+            text += f"    {{MON_{mon.const}, {mon.mega[1]}, sMonIcon_{camel(mon.const + '_MEGA')}}},\n"
+    text += "};\n"
     write("src/data/infinity_mons/icons.h", text)
 
 
@@ -333,6 +341,15 @@ static const u8 sTypeChart[INFINITY_TYPE_COUNT][INFINITY_TYPE_COUNT] =
     return rows
 
 
+def translate(items):
+    """Replaces the English names with the ones in infinity_dungeon_names_de.txt."""
+    path = os.path.join(ROOT, "dev_scripts/infinity_dungeon_names_de.txt")
+    lines = [l.rstrip("\n") for l in open(path, encoding="utf-8") if "=" in l and l[0] != "#"]
+    names = dict(l.split("=", 1) for l in lines if not l.startswith("#"))
+    for item in items:
+        item.name = names.get(item.name, item.name)
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -348,6 +365,8 @@ def main():
     attacks = [a for a in attacks.values() if a.number in used]
     for i, a in enumerate(attacks):
         a.id = i + 1
+
+    translate(mons + attacks)
 
     text = "#ifndef GUARD_CONSTANTS_INFINITY_MONS_H\n#define GUARD_CONSTANTS_INFINITY_MONS_H\n\n"
     text += "// Up to MON_%s the numbers are those of the National Pokédex. The regional forms follow.\n" % mons[DEX_COUNT - 1].const
@@ -384,7 +403,7 @@ def main():
     for m in mons:
         c = camel(m.const)
         flags = [f for f, on in (("MON_FLAG_HOVERS", m.levitates or "TYPE_FLYING" in (type_names[t] for t in m.types)),
-                                 ("MON_FLAG_SPECIAL", m.special), ("MON_FLAG_MEGA", m.mega)) if on]
+                                 ("MON_FLAG_SPECIAL", m.special), ("MON_FLAG_MEGA", m.mega is not None)) if on]
         text += (f'    [MON_{m.const}] = {{_("{m.name}"), {", ".join(map(str, m.stats))}, '
                  f'{{{type_names[m.types[0]]}, {type_names[m.types[1]]}}}, REGION_{m.region}, {" | ".join(flags) or 0}, {m.icon_pal}, '
                  f'MON_{m.pre_evolution or "NONE"}, '
@@ -398,7 +417,7 @@ def main():
     print(len(mons), "Pokémon,", len(mons) - DEX_COUNT, "regional forms,", len(attacks), "attacks,", len(samples), "new cries")
     print("forms:", *[m.const for m in mons[DEX_COUNT:]])
     print("special:", *[m.const for m in mons if m.special])
-    print("mega:", sum(m.mega for m in mons))
+    print("mega:", sum(m.mega is not None for m in mons))
     print("cries with another name:", *[f"{m.const}={m.cry_label}" for m in mons if hasattr(m, "cry_label")
                                         and m.cry_label[4:].lower() != m.const.replace("_", "").lower()][:80])
     line = {}

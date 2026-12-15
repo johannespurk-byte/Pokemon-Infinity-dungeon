@@ -1,6 +1,7 @@
 #include "global.h"
 #include "infinity_mons.h"
 #include "m4a.h"
+#include "palette.h"
 #include "pokemon_icon.h"
 #include "sound.h"
 #include "constants/pokemon_icon.h"
@@ -48,6 +49,44 @@ u8 CreateInfinityMonIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 
 
     return CreateMonIconFromTiles((const u8 *)info->icon, POKE_ICON_BASE_PAL_TAG + info->iconPalette,
                                   callback, x, y, subpriority);
+}
+
+// All Pokémon with MON_FLAG_MEGA have one.
+u8 CreateInfinityMegaIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sMegaIcons); i++)
+    {
+        if (sMegaIcons[i].mon == mon)
+            return CreateMonIconFromTiles((const u8 *)sMegaIcons[i].icon, POKE_ICON_BASE_PAL_TAG + sMegaIcons[i].palette,
+                                          callback, x, y, subpriority);
+    }
+    return CreateInfinityMonIcon(mon, callback, x, y, subpriority);
+}
+
+// The icons have no shiny colors of their own, so this swaps red, green and blue. Gray stays gray.
+// Returns the number of the palette.
+u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette)
+{
+    u16 colors[16];
+    struct SpritePalette palette;
+    u32 i, color;
+    u8 index = IndexOfSpritePaletteTag(tag);
+
+    for (i = 0; i < ARRAY_COUNT(colors); i++)
+    {
+        color = sMonPalettes[iconPalette][i];
+        colors[i] = ((color & 0x3FF) << 5) | (color >> 10 & 31);
+    }
+    if (index != 0xFF)
+    {
+        LoadPalette(colors, OBJ_PLTT_ID(index), PLTT_SIZE_4BPP);
+        return index;
+    }
+    palette.data = colors;
+    palette.tag = tag;
+    return LoadSpritePalette(&palette);
 }
 
 void PlayInfinityMonCry(u16 mon)

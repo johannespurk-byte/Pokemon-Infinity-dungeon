@@ -359,6 +359,16 @@ UI = hexpal("000000 101018 f8f8f8 48d060 f0c830 e84038 383848 98a0b0 58c8f8 2878
 DIGITS = ["111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001",
           "111100111001111", "111100111101111", "111001010010010", "111101111101111", "111101111001111"]
 
+# Burned, slowed down, paralyzed, poisoned, in the team, shiny. The digits are colors of UI.
+STATUS_ICONS = [
+    "...1.... ..151... ..1551.. .155151. .1545551 .1544551 ..14441. ...111..",
+    "...11... .118811. .182281. 18222281 18222281 .182281. .118811. ...11...",
+    "...1111. ..1441.. .1441... .144441. ..11441. ..1441.. .1411... .111....",
+    "..1111.. .1bbbb1. 1b2bb2b1 1b2bb2b1 1bbbbbb1 .1b22b1. .1bbbb1. ..1111..",
+    "...11... ..1dd1.. 111dd111 14dddd41 .14dd41. .144441. 1441.441 .11...1.",
+    "...22... ...22... ..2dd2.. 22dddd22 22dddd22 ..2dd2.. ...22... ...22...",
+]
+
 
 def make_ui():
     bars = grid(16, 8 * 15)
@@ -370,8 +380,8 @@ def make_ui():
                 bars[8 * n + y][x] = 1 if edge else col if x <= n else 6
     save("hp_bars", 16, 120, bars, UI)
 
-    digits = grid(8, 8 * 30)  # white, yellow, red
-    for c, col in enumerate((2, 4, 5)):
+    digits = grid(8, 8 * 40)  # white, yellow, red, green
+    for c, col in enumerate((2, 4, 5, 3)):
         for d, bits in enumerate(DIGITS):
             oy = 8 * (c * 10 + d)
             cells = [(x, y) for y in range(5) for x in range(3) if bits[y * 3 + x] == "1"]
@@ -381,7 +391,14 @@ def make_ui():
                         digits[oy + y + py][x + ox + 1] = 1
             for x, y in cells:
                 digits[oy + y + 1][x + 2] = col
-    save("digits", 8, 240, digits, UI)
+    save("digits", 8, 320, digits, UI)
+
+    status = grid(8, 8 * len(STATUS_ICONS))
+    for n, rows in enumerate(STATUS_ICONS):
+        for y, row in enumerate(rows.split()):
+            for x, c in enumerate(row):
+                status[8 * n + y][x] = 0 if c == "." else int(c, 16)
+    save("status", 8, len(status), status, UI)
 
     berry = grid(16, 16)
     marker = grid(16, 16)

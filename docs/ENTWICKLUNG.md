@@ -4,10 +4,11 @@
 
 | Datei | Inhalt |
 | --- | --- |
-| `src/infinity_dungeon.c` | Das ganze Spiel: Hauptmenü, Starterwahl, Challenge, Rekorde, Optionen, Etagen, Kampf, Items, Team, Anzeige |
+| `src/infinity_dungeon.c` | Das ganze Spiel: Hauptmenü, Starterwahl, Challenge, Pokédex, Erfolge, Rekorde, Optionen, Etagen, Kampf, Items, Team, Anzeige |
 | `src/infinity_mons.c`, `include/infinity_mons.h` | Zugriff auf die Pokémon: Werte, Icons, Rufe, Typentabelle |
 | `src/data/infinity_mons/`, `include/constants/infinity_mons.h`, `sound/infinity_cries.inc` | Erzeugte Daten aller Pokémon und Attacken. Nicht von Hand ändern |
 | `dev_scripts/infinity_dungeon_mons.py` | Erzeugt diese Daten aus einem anderen Projekt |
+| `dev_scripts/infinity_dungeon_names_de.txt` | Deutsche Namen der Pokémon und Attacken, die das Skript einsetzt |
 | `src/infinity_intro.c` | Intro und Titelbild |
 | `include/infinity_dungeon.h` | Schalter `INFINITY_DUNGEON_MODE` und gemeinsame Funktionen |
 | `dev_scripts/infinity_dungeon_gfx.py` | Erzeugt alle Bilder in `graphics/infinity_dungeon/` |
@@ -42,7 +43,13 @@ Alles steht in `src/infinity_dungeon.c`:
 | Anzahl und Level der Gegner | `SpawnEnemies` |
 | Horden, Totems, Megas und Legendäre | `SpawnSpecials`, `sEnemyKinds` |
 | Wie starke Arten auf welcher Etage vorkommen | `sEnemyStatTotals` |
-| Bosse | `sBossSpecies` |
+| Bosse und ihre beiden Angriffe | `sBosses` |
+| Ablauf der Boss-Angriffe | `UpdateBossAttack`, Pause dazwischen in `UpdateBoss` |
+| Statuseffekte: Chance, Dauer, Schaden | `sStatuses` |
+| Rollen der Begleiter | `sTypeRoles`, `sRoles`, `HEAL_INTERVAL` |
+| Erfolge | `sAchievements`, ausgelöst mit `UnlockAchievement` |
+| Preis der Starter im Pokédex | `GetDexPrice` |
+| Farben der Minikarte | `MAP_COLOR_FLOOR` und die Werte daneben |
 | Inhalt der Truhen | `sChestItems` |
 | Auswahl der Starter | `GenerateStarters`, `sStarterStatTotals` |
 | Regeln der Challenge | `IsAllowedStarter`, `sMonoTypeLimits` |
@@ -67,9 +74,13 @@ make -j$(nproc)
 
 Die Positionen der Werte stehen oben im Skript und passen zur pokeemerald-expansion 1.17.2. Bei einer anderen Version müssen sie vielleicht angepasst werden.
 
+Die deutschen Namen stehen in `dev_scripts/infinity_dungeon_names_de.txt`, je Zeile `Englisch=Deutsch`. Ein Pokémon-Name darf höchstens 12 Zeichen haben, eine Attacke 16. Nach einer Änderung muss das Skript neu laufen.
+
+Schillernde Pokémon haben keine eigenen Bilder: `LoadInfinityShinyPalette` vertauscht die Farben ihrer Palette. Mehr als 16 Sprite-Paletten gibt es nicht, deshalb benutzt ein schillernder Gegner die Palette der Totem-Aura. Beide kommen nie auf derselben Etage vor.
+
 ## Spielstand
 
-Rekorde, Optionen, Sternenstaub, Verbesserungen und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0.
+Rekorde, Optionen, Sternenstaub, Verbesserungen, Pokédex, Erfolge und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0. Neue Erfolge gehören ans Ende der Liste, neue Optionen hinter `OPTION_MAP`.
 
 ## Grafik und Musik ändern
 
@@ -101,5 +112,4 @@ Der Check in `.github/workflows/build.yml` baut die ROM. Er startet nur von Hand
 
 ## Noch offen
 
-- Deutsche Namen für Pokémon und Attacken
 - Schwierigkeit in den hohen Etagen ausgiebig testen

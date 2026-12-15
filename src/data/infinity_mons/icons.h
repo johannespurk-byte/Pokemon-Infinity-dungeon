@@ -1087,3 +1087,181 @@ static const u32 sMonIcon_TaurosPaldeaCombat[] = INCGFX_U32("graphics/infinity_d
 static const u32 sMonIcon_TaurosPaldeaBlaze[] = INCGFX_U32("graphics/infinity_dungeon/mons/tauros_paldea_blaze.png", ".4bpp");
 static const u32 sMonIcon_TaurosPaldeaAqua[] = INCGFX_U32("graphics/infinity_dungeon/mons/tauros_paldea_aqua.png", ".4bpp");
 static const u32 sMonIcon_WooperPaldea[] = INCGFX_U32("graphics/infinity_dungeon/mons/wooper_paldea.png", ".4bpp");
+static const u32 sMonIcon_VenusaurMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/venusaur_mega.png", ".4bpp");
+static const u32 sMonIcon_CharizardMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/charizard_mega.png", ".4bpp");
+static const u32 sMonIcon_BlastoiseMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/blastoise_mega.png", ".4bpp");
+static const u32 sMonIcon_BeedrillMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/beedrill_mega.png", ".4bpp");
+static const u32 sMonIcon_PidgeotMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/pidgeot_mega.png", ".4bpp");
+static const u32 sMonIcon_RaichuMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/raichu_mega.png", ".4bpp");
+static const u32 sMonIcon_ClefableMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/clefable_mega.png", ".4bpp");
+static const u32 sMonIcon_AlakazamMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/alakazam_mega.png", ".4bpp");
+static const u32 sMonIcon_VictreebelMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/victreebel_mega.png", ".4bpp");
+static const u32 sMonIcon_SlowbroMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/slowbro_mega.png", ".4bpp");
+static const u32 sMonIcon_GengarMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/gengar_mega.png", ".4bpp");
+static const u32 sMonIcon_KangaskhanMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/kangaskhan_mega.png", ".4bpp");
+static const u32 sMonIcon_StarmieMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/starmie_mega.png", ".4bpp");
+static const u32 sMonIcon_PinsirMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/pinsir_mega.png", ".4bpp");
+static const u32 sMonIcon_GyaradosMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/gyarados_mega.png", ".4bpp");
+static const u32 sMonIcon_AerodactylMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/aerodactyl_mega.png", ".4bpp");
+static const u32 sMonIcon_DragoniteMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/dragonite_mega.png", ".4bpp");
+static const u32 sMonIcon_MewtwoMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/mewtwo_mega.png", ".4bpp");
+static const u32 sMonIcon_MeganiumMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/meganium_mega.png", ".4bpp");
+static const u32 sMonIcon_FeraligatrMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/feraligatr_mega.png", ".4bpp");
+static const u32 sMonIcon_AmpharosMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/ampharos_mega.png", ".4bpp");
+static const u32 sMonIcon_SteelixMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/steelix_mega.png", ".4bpp");
+static const u32 sMonIcon_ScizorMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/scizor_mega.png", ".4bpp");
+static const u32 sMonIcon_HeracrossMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/heracross_mega.png", ".4bpp");
+static const u32 sMonIcon_SkarmoryMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/skarmory_mega.png", ".4bpp");
+static const u32 sMonIcon_HoundoomMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/houndoom_mega.png", ".4bpp");
+static const u32 sMonIcon_TyranitarMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/tyranitar_mega.png", ".4bpp");
+static const u32 sMonIcon_SceptileMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/sceptile_mega.png", ".4bpp");
+static const u32 sMonIcon_BlazikenMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/blaziken_mega.png", ".4bpp");
+static const u32 sMonIcon_SwampertMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/swampert_mega.png", ".4bpp");
+static const u32 sMonIcon_GardevoirMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/gardevoir_mega.png", ".4bpp");
+static const u32 sMonIcon_SableyeMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/sableye_mega.png", ".4bpp");
+static const u32 sMonIcon_MawileMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/mawile_mega.png", ".4bpp");
+static const u32 sMonIcon_AggronMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/aggron_mega.png", ".4bpp");
+static const u32 sMonIcon_MedichamMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/medicham_mega.png", ".4bpp");
+static const u32 sMonIcon_ManectricMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/manectric_mega.png", ".4bpp");
+static const u32 sMonIcon_SharpedoMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/sharpedo_mega.png", ".4bpp");
+static const u32 sMonIcon_CameruptMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/camerupt_mega.png", ".4bpp");
+static const u32 sMonIcon_AltariaMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/altaria_mega.png", ".4bpp");
+static const u32 sMonIcon_BanetteMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/banette_mega.png", ".4bpp");
+static const u32 sMonIcon_ChimechoMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/chimecho_mega.png", ".4bpp");
+static const u32 sMonIcon_AbsolMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/absol_mega.png", ".4bpp");
+static const u32 sMonIcon_GlalieMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/glalie_mega.png", ".4bpp");
+static const u32 sMonIcon_SalamenceMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/salamence_mega.png", ".4bpp");
+static const u32 sMonIcon_MetagrossMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/metagross_mega.png", ".4bpp");
+static const u32 sMonIcon_LatiasMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/latias_mega.png", ".4bpp");
+static const u32 sMonIcon_LatiosMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/latios_mega.png", ".4bpp");
+static const u32 sMonIcon_RayquazaMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/rayquaza_mega.png", ".4bpp");
+static const u32 sMonIcon_StaraptorMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/staraptor_mega.png", ".4bpp");
+static const u32 sMonIcon_LopunnyMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/lopunny_mega.png", ".4bpp");
+static const u32 sMonIcon_GarchompMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/garchomp_mega.png", ".4bpp");
+static const u32 sMonIcon_LucarioMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/lucario_mega.png", ".4bpp");
+static const u32 sMonIcon_AbomasnowMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/abomasnow_mega.png", ".4bpp");
+static const u32 sMonIcon_GalladeMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/gallade_mega.png", ".4bpp");
+static const u32 sMonIcon_FroslassMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/froslass_mega.png", ".4bpp");
+static const u32 sMonIcon_HeatranMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/heatran_mega.png", ".4bpp");
+static const u32 sMonIcon_DarkraiMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/darkrai_mega.png", ".4bpp");
+static const u32 sMonIcon_EmboarMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/emboar_mega.png", ".4bpp");
+static const u32 sMonIcon_ExcadrillMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/excadrill_mega.png", ".4bpp");
+static const u32 sMonIcon_AudinoMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/audino_mega.png", ".4bpp");
+static const u32 sMonIcon_ScolipedeMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/scolipede_mega.png", ".4bpp");
+static const u32 sMonIcon_ScraftyMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/scrafty_mega.png", ".4bpp");
+static const u32 sMonIcon_EelektrossMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/eelektross_mega.png", ".4bpp");
+static const u32 sMonIcon_ChandelureMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/chandelure_mega.png", ".4bpp");
+static const u32 sMonIcon_GolurkMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/golurk_mega.png", ".4bpp");
+static const u32 sMonIcon_ChesnaughtMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/chesnaught_mega.png", ".4bpp");
+static const u32 sMonIcon_DelphoxMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/delphox_mega.png", ".4bpp");
+static const u32 sMonIcon_GreninjaMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/greninja_mega.png", ".4bpp");
+static const u32 sMonIcon_PyroarMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/pyroar_mega.png", ".4bpp");
+static const u32 sMonIcon_FloetteMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/floette_mega.png", ".4bpp");
+static const u32 sMonIcon_MeowsticMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/meowstic_mega.png", ".4bpp");
+static const u32 sMonIcon_MalamarMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/malamar_mega.png", ".4bpp");
+static const u32 sMonIcon_BarbaracleMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/barbaracle_mega.png", ".4bpp");
+static const u32 sMonIcon_DragalgeMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/dragalge_mega.png", ".4bpp");
+static const u32 sMonIcon_HawluchaMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/hawlucha_mega.png", ".4bpp");
+static const u32 sMonIcon_ZygardeMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/zygarde_mega.png", ".4bpp");
+static const u32 sMonIcon_DiancieMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/diancie_mega.png", ".4bpp");
+static const u32 sMonIcon_CrabominableMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/crabominable_mega.png", ".4bpp");
+static const u32 sMonIcon_GolisopodMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/golisopod_mega.png", ".4bpp");
+static const u32 sMonIcon_DrampaMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/drampa_mega.png", ".4bpp");
+static const u32 sMonIcon_MagearnaMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/magearna_mega.png", ".4bpp");
+static const u32 sMonIcon_ZeraoraMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/zeraora_mega.png", ".4bpp");
+static const u32 sMonIcon_FalinksMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/falinks_mega.png", ".4bpp");
+static const u32 sMonIcon_ScovillainMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/scovillain_mega.png", ".4bpp");
+static const u32 sMonIcon_GlimmoraMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/glimmora_mega.png", ".4bpp");
+static const u32 sMonIcon_TatsugiriMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/tatsugiri_mega.png", ".4bpp");
+static const u32 sMonIcon_BaxcaliburMega[] = INCGFX_U32("graphics/infinity_dungeon/mons/baxcalibur_mega.png", ".4bpp");
+
+static const struct InfinityMegaIcon sMegaIcons[] =
+{
+    {MON_VENUSAUR, 4, sMonIcon_VenusaurMega},
+    {MON_CHARIZARD, 0, sMonIcon_CharizardMega},
+    {MON_BLASTOISE, 2, sMonIcon_BlastoiseMega},
+    {MON_BEEDRILL, 2, sMonIcon_BeedrillMega},
+    {MON_PIDGEOT, 0, sMonIcon_PidgeotMega},
+    {MON_RAICHU, 0, sMonIcon_RaichuMega},
+    {MON_CLEFABLE, 0, sMonIcon_ClefableMega},
+    {MON_ALAKAZAM, 2, sMonIcon_AlakazamMega},
+    {MON_VICTREEBEL, 1, sMonIcon_VictreebelMega},
+    {MON_SLOWBRO, 0, sMonIcon_SlowbroMega},
+    {MON_GENGAR, 2, sMonIcon_GengarMega},
+    {MON_KANGASKHAN, 2, sMonIcon_KangaskhanMega},
+    {MON_STARMIE, 2, sMonIcon_StarmieMega},
+    {MON_PINSIR, 2, sMonIcon_PinsirMega},
+    {MON_GYARADOS, 0, sMonIcon_GyaradosMega},
+    {MON_AERODACTYL, 2, sMonIcon_AerodactylMega},
+    {MON_DRAGONITE, 2, sMonIcon_DragoniteMega},
+    {MON_MEWTWO, 2, sMonIcon_MewtwoMega},
+    {MON_MEGANIUM, 1, sMonIcon_MeganiumMega},
+    {MON_FERALIGATR, 0, sMonIcon_FeraligatrMega},
+    {MON_AMPHAROS, 0, sMonIcon_AmpharosMega},
+    {MON_STEELIX, 0, sMonIcon_SteelixMega},
+    {MON_SCIZOR, 0, sMonIcon_ScizorMega},
+    {MON_HERACROSS, 0, sMonIcon_HeracrossMega},
+    {MON_SKARMORY, 0, sMonIcon_SkarmoryMega},
+    {MON_HOUNDOOM, 0, sMonIcon_HoundoomMega},
+    {MON_TYRANITAR, 1, sMonIcon_TyranitarMega},
+    {MON_SCEPTILE, 1, sMonIcon_SceptileMega},
+    {MON_BLAZIKEN, 0, sMonIcon_BlazikenMega},
+    {MON_SWAMPERT, 0, sMonIcon_SwampertMega},
+    {MON_GARDEVOIR, 1, sMonIcon_GardevoirMega},
+    {MON_SABLEYE, 2, sMonIcon_SableyeMega},
+    {MON_MAWILE, 0, sMonIcon_MawileMega},
+    {MON_AGGRON, 2, sMonIcon_AggronMega},
+    {MON_MEDICHAM, 0, sMonIcon_MedichamMega},
+    {MON_MANECTRIC, 0, sMonIcon_ManectricMega},
+    {MON_SHARPEDO, 0, sMonIcon_SharpedoMega},
+    {MON_CAMERUPT, 0, sMonIcon_CameruptMega},
+    {MON_ALTARIA, 0, sMonIcon_AltariaMega},
+    {MON_BANETTE, 0, sMonIcon_BanetteMega},
+    {MON_CHIMECHO, 0, sMonIcon_ChimechoMega},
+    {MON_ABSOL, 0, sMonIcon_AbsolMega},
+    {MON_GLALIE, 0, sMonIcon_GlalieMega},
+    {MON_SALAMENCE, 0, sMonIcon_SalamenceMega},
+    {MON_METAGROSS, 0, sMonIcon_MetagrossMega},
+    {MON_LATIAS, 2, sMonIcon_LatiasMega},
+    {MON_LATIOS, 2, sMonIcon_LatiosMega},
+    {MON_RAYQUAZA, 1, sMonIcon_RayquazaMega},
+    {MON_STARAPTOR, 0, sMonIcon_StaraptorMega},
+    {MON_LOPUNNY, 2, sMonIcon_LopunnyMega},
+    {MON_GARCHOMP, 0, sMonIcon_GarchompMega},
+    {MON_LUCARIO, 2, sMonIcon_LucarioMega},
+    {MON_ABOMASNOW, 1, sMonIcon_AbomasnowMega},
+    {MON_GALLADE, 1, sMonIcon_GalladeMega},
+    {MON_FROSLASS, 0, sMonIcon_FroslassMega},
+    {MON_HEATRAN, 0, sMonIcon_HeatranMega},
+    {MON_DARKRAI, 0, sMonIcon_DarkraiMega},
+    {MON_EMBOAR, 5, sMonIcon_EmboarMega},
+    {MON_EXCADRILL, 0, sMonIcon_ExcadrillMega},
+    {MON_AUDINO, 1, sMonIcon_AudinoMega},
+    {MON_SCOLIPEDE, 2, sMonIcon_ScolipedeMega},
+    {MON_SCRAFTY, 0, sMonIcon_ScraftyMega},
+    {MON_EELEKTROSS, 0, sMonIcon_EelektrossMega},
+    {MON_CHANDELURE, 2, sMonIcon_ChandelureMega},
+    {MON_GOLURK, 2, sMonIcon_GolurkMega},
+    {MON_CHESNAUGHT, 1, sMonIcon_ChesnaughtMega},
+    {MON_DELPHOX, 2, sMonIcon_DelphoxMega},
+    {MON_GRENINJA, 0, sMonIcon_GreninjaMega},
+    {MON_PYROAR, 2, sMonIcon_PyroarMega},
+    {MON_FLOETTE, 0, sMonIcon_FloetteMega},
+    {MON_MEOWSTIC, 0, sMonIcon_MeowsticMega},
+    {MON_MALAMAR, 0, sMonIcon_MalamarMega},
+    {MON_BARBARACLE, 2, sMonIcon_BarbaracleMega},
+    {MON_DRAGALGE, 2, sMonIcon_DragalgeMega},
+    {MON_HAWLUCHA, 0, sMonIcon_HawluchaMega},
+    {MON_ZYGARDE, 1, sMonIcon_ZygardeMega},
+    {MON_DIANCIE, 0, sMonIcon_DiancieMega},
+    {MON_CRABOMINABLE, 2, sMonIcon_CrabominableMega},
+    {MON_GOLISOPOD, 2, sMonIcon_GolisopodMega},
+    {MON_DRAMPA, 0, sMonIcon_DrampaMega},
+    {MON_MAGEARNA, 0, sMonIcon_MagearnaMega},
+    {MON_ZERAORA, 0, sMonIcon_ZeraoraMega},
+    {MON_FALINKS, 0, sMonIcon_FalinksMega},
+    {MON_SCOVILLAIN, 1, sMonIcon_ScovillainMega},
+    {MON_GLIMMORA, 0, sMonIcon_GlimmoraMega},
+    {MON_TATSUGIRI, 0, sMonIcon_TatsugiriMega},
+    {MON_BAXCALIBUR, 0, sMonIcon_BaxcaliburMega},
+};

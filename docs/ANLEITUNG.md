@@ -8,7 +8,8 @@
 | A | Spezialattacke A, bestätigen, am Rastplatz Kecleons Laden öffnen |
 | B | Spezialattacke B von Hand auslösen, in Menüs zurück |
 | START | Pause |
-| SELECT (in der Pause) | Versuch beenden |
+| SELECT | Minikarte ein- und ausblenden, in der Pause: Versuch beenden |
+| L und R | Im Pokédex zur vorigen oder nächsten Region |
 
 Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 
@@ -22,6 +23,8 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 | Neues Spiel | Ein zufälliger Starter für jeden Typ |
 | Challenge | Starter aus nur einem Typ oder einer Region |
 | Sternenshop | Dauerhafte Verbesserungen für Sternenstaub |
+| Pokédex | Alle Pokémon, die du besiegt oder im Team hattest |
+| Erfolge | Besondere Ziele, die Sternenstaub bringen |
 | Rekorde | Deine höchsten Etagen |
 | Optionen | Schwierigkeit, Ton und Anzeige |
 
@@ -30,6 +33,21 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 Es gibt alle 1025 Pokémon von Kanto bis Paldea, dazu 57 Regionalformen aus Alola, Galar, Hisui und Paldea. Alle können als Gegner, Begleiter und bei Entwicklungen vorkommen. Auch der Typ Fee ist dabei.
 
 Grundwerte, Attacken und Entwicklungslevel stammen aus Gangster Outbreak mit der Balance von Tribunal Arma. Sie weichen deshalb zum Teil von den offiziellen Spielen ab.
+
+## Pokédex
+
+![Pokédex](images/pokedex.png)
+
+| Anzeige | Bedeutung |
+| --- | --- |
+| Schatten | Noch nicht entdeckt |
+| Farbig | Besiegt |
+| Farbig mit Stern | War in deinem Team. Du kannst es **als Starter nehmen** |
+| Andere Farben mit Funkeln | Du hast ein schillerndes davon besiegt |
+
+Den Stern bekommt alles, was du spielst, rettest oder fängst, und alles, wozu es sich entwickelt. Auch besiegte Totem-, Mega-, legendäre und schillernde Pokémon sowie Bosse zählen dazu.
+
+Drücke A, um mit dem Pokémon ein neues Spiel zu beginnen. Schwächere sind kostenlos, stärkere kosten bei jedem Start Sternenstaub, zum Beispiel Mewtu 640. Einige wenige wie Ditto kennen keine passende Attacke und lassen sich nicht spielen.
 
 ## Challenge
 
@@ -65,6 +83,7 @@ Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel a
 | Musik | Aus, Leise, Mittel oder Laut |
 | Soundeffekte | Töne von Attacken, Menüs und Pokémon |
 | Ton | Mono oder Stereo. Stereo klingt mit Kopfhörern besser |
+| Minikarte | Zeigt oben rechts die Karte der Etage |
 | Rekorde löschen | Löscht alle Rekorde. Du musst zweimal A drücken |
 
 ## Ablauf
@@ -74,6 +93,20 @@ Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel a
 3. Folge dem Stern zum Portal. Beim Durchgehen bekommst du ein Viertel deiner KP zurück.
 
 Mögliche Ziele sind: drei Sternsplitter sammeln, alle Schatztruhen öffnen oder ein gefangenes Pokémon befreien. Auf Boss-Etagen zählt nur der Kampf.
+
+### Minikarte
+
+![Minikarte](images/minikarte.png)
+
+Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet die Karte aus und wieder ein.
+
+| Farbe | Bedeutung |
+| --- | --- |
+| Weiß | Du |
+| Rot | Gegner. Die letzten drei siehst du überall |
+| Gelb | Geschlossene Truhe |
+| Grün | Sternsplitter, Käfig oder seltenes Pokémon |
+| Hellblau | Portal |
 
 ### Besondere Etagen
 
@@ -115,6 +148,23 @@ Ab Etage 101 geht es wieder mit der Meteoritenhöhle los. Ein Ende gibt es nicht
 
 Die Typen zählen wie gewohnt: Gelbe Schadenszahlen bedeuten „sehr effektiv“. Attacken vom Typ deines Starters machen zusätzlich 50 % mehr Schaden.
 
+## Statuseffekte
+
+Manche Treffer hinterlassen einen Statuseffekt. Das gilt für Gegner und für dich. Ein kleines Symbol über dem Pokémon zeigt ihn an.
+
+![Statuseffekte](images/status.png)
+
+| Effekt | Durch | Wirkung auf Gegner | Wirkung auf dich |
+| --- | --- | --- | --- |
+| Verbrennung | Feuer | Schaden über 3 Sekunden, greift schwächer an | Schaden über 1,5 Sekunden |
+| Unterkühlung | Eis | 3 Sekunden lang halb so schnell | 1,5 Sekunden lang langsamer |
+| Paralyse | Elektro | Steht gut eine Sekunde still | Kurz nur halb so schnell |
+| Vergiftung | Gift | Schaden über 5 Sekunden | Schaden über 2,5 Sekunden |
+
+- Pokémon sind gegen den Effekt ihres eigenen Typs immun, Stahl auch gegen Gift.
+- Große Gegner mit Aura leiden weniger darunter. Paralyse macht sie nur langsamer.
+- Verbrennung und Vergiftung besiegen dich nie ganz. Eine Beere heilt jeden Effekt.
+
 ## Gegner
 
 Alle 5 Etagen werden die Gegner deutlich stärker. Fliegende, schwebende und magnetische Pokémon sind schneller, ebenso alle mit hohem Initiative-Wert. Das gilt auch für dich.
@@ -133,6 +183,7 @@ Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 | Gegner | Ab Etage | Besonderheit |
 | --- | --- | --- |
 | Horde | 2 | 4 bis 6 gleiche Pokémon, einzeln schwächer |
+| Schillerndes Pokémon | 2 | Sehr selten. Doppelte KP, zwanzigfacher Sternenstaub, danach im Pokédex schillernd spielbar |
 | Totem-Pokémon | 4 | Dreifache KP, kommt mit zwei Helfern |
 | Mega-Pokémon | 8 | 2,5-fache KP, mehr Schaden |
 | Legendäres Pokémon | 12 | Dreifache KP, schießt fünffach |
@@ -142,9 +193,23 @@ Totem-, Mega- und legendäre Pokémon lassen eine Truhe und eine Beere fallen.
 
 ![Bosskampf](images/boss.png)
 
-Die 22 Bosse der Reihe nach: Lunatone, Solrock, Starmie, Bronzong, Metagross, Beheeyem, Jirachi, Magnezone, Orbeetle, Deoxys, Nihilego, Clefable, Mewtwo, Palkia, Dialga, Celesteela, Lunala, Solgaleo, Giratina, Rayquaza, Necrozma, Eternatus. Danach beginnt die Reihe von vorn.
+Die 22 Bosse der Reihe nach: Lunastein, Sonnfel, Starmie, Bronzong, Metagross, Megalon, Jirachi, Magnezone, Maritellit, Deoxys, Anego, Pixi, Mewtu, Palkia, Dialga, Kaguron, Lunala, Solgaleo, Giratina, Rayquaza, Necrozma, Endynalos. Danach beginnt die Reihe von vorn.
 
-Als Mega-Pokémon kommen alle vor, die eine Mega-Entwicklung haben. Sie sehen aus wie die normale Form und tragen eine Aura. Die stärksten legendären Pokémon erscheinen erst auf höheren Etagen.
+Jeder Boss hat zwei eigene Angriffe, die er abwechselnd einsetzt. Vorher **flackert seine Aura** kurz. Unter der Hälfte seiner KP greift er öfter und härter an.
+
+| Angriff | Was passiert | Bosse |
+| --- | --- | --- |
+| Sternenring | Schüsse in alle Richtungen, zwei- oder dreimal | Lunastein, Bronzong, Metagross, Anego, Dialga, Necrozma |
+| Spiralregen | Zwei Strahlen drehen sich um den Boss | Sonnfel, Starmie, Magnezone, Maritellit, Mewtu, Kaguron, Solgaleo, Rayquaza |
+| Teleport | Er verschwindet, taucht in deiner Nähe auf und schießt | Megalon, Maritellit, Deoxys, Mewtu, Palkia, Giratina |
+| Sturmangriff | Er rast in gerader Linie auf dich zu | Sonnfel, Starmie, Metagross, Deoxys, Solgaleo |
+| Überflug | Er hebt ab und fliegt quer durchs Bild, auch über Wände | Kaguron, Lunala, Rayquaza, Endynalos |
+| Schwarzes Loch | Schüsse kommen von außen auf dich zu. Eine Lücke bleibt frei | Jirachi, Pixi, Palkia, Giratina, Necrozma |
+| Hilferuf | Zwei weitere Gegner erscheinen | Bronzong, Megalon, Magnezone, Anego, Endynalos |
+| Mondlicht | Er heilt sich ein Stück | Lunastein, Jirachi, Pixi, Lunala |
+| Zeitlupe | Er macht dich langsam und schießt | Dialga |
+
+Als Mega-Pokémon kommen alle vor, die eine Mega-Entwicklung haben. Sie zeigen ihre Mega-Form und tragen eine Aura. Die stärksten legendären Pokémon erscheinen erst auf höheren Etagen.
 
 ## Items
 
@@ -172,7 +237,7 @@ Die Boni gelten bis zum Ende des Versuchs.
 
 ## Sternenstaub
 
-Jeder besiegte Gegner bringt Sternenstaub, auf höheren Etagen mehr. Totem-, Mega- und legendäre Pokémon geben das Achtfache, Bosse das Dreißigfache. Du behältst ihn **auch nach einer Niederlage**. Wie viel du hast, siehst du in der Pause, am Rastplatz und im Hauptmenü.
+Jeder besiegte Gegner bringt Sternenstaub, auf höheren Etagen mehr. Totem-, Mega- und legendäre Pokémon geben das Achtfache, schillernde das Zwanzigfache und Bosse das Dreißigfache. Auch Erfolge bringen welchen. Du behältst ihn **auch nach einer Niederlage**. Wie viel du hast, siehst du in der Pause, am Rastplatz und im Hauptmenü.
 
 ### Kecleons Laden
 
@@ -206,14 +271,43 @@ Im Hauptmenü kaufst du Verbesserungen, die **für immer** gelten, auch in Chall
 | Startlevel | Starter beginnen ein Level höher | 5 |
 | Zweiter Helfer | Am Rastplatz kommen zwei Helfer mit, kostet 1000 | 1 |
 
+## Erfolge
+
+![Erfolge](images/erfolge.png)
+
+Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt einmal Sternenstaub.
+
+| Erfolg | Ziel | Staub |
+| --- | --- | --- |
+| Retter | Ein Pokémon aus dem Käfig befreien | 50 |
+| Bossbezwinger | Einen Boss besiegen | 100 |
+| Höhlenforscher, Sternenreisender, Unendlich | Etage 25, 50 und 100 erreichen | 150, 300, 1000 |
+| Einzelgänger, Einsamer Stern | Etage 25 und 50 ohne jeden Helfer erreichen | 300, 800 |
+| Harter Brocken | Etage 20 auf Schwer erreichen | 300 |
+| Unberührt | Eine Etage ohne Treffer schaffen | 50 |
+| Ausweichmeister | Eine Boss-Etage ohne Treffer schaffen | 500 |
+| Mega-Jäger, Legende, Glücksstern | Ein Mega-, legendäres und schillerndes Pokémon besiegen | 100, 150, 200 |
+| Ganz groß | Level 50 erreichen | 200 |
+| Unermüdlich | Insgesamt 1000 Gegner besiegen | 300 |
+| Sammler, Professor | 100 und 500 Pokémon in den Pokédex eintragen | 200, 1000 |
+
 ## Team
 
 ![Rettung](images/rettung.png)
 
 - **Retten:** Berühre einen Käfig, um das Pokémon zu befreien. Bis zu vier warten danach am nächsten Rastplatz auf dich.
-- **Helfer wählen:** Am Rastplatz entscheidest du dich für ein Pokémon. Zur Wahl stehen deine Begleiter und alle geretteten. Es hilft dir bis zum nächsten Rastplatz, die anderen bleiben zurück. Gibt es nur eins, kommt es von selbst mit. Mit der Verbesserung „Zweiter Helfer“ wählst du zwei.
+- **Helfer wählen:** Am Rastplatz entscheidest du dich für ein Pokémon. Zur Wahl stehen deine Begleiter und alle geretteten. Es hilft dir bis zum nächsten Rastplatz, die anderen bleiben zurück. Mit „Niemand“ gehst du allein weiter. Mit der Verbesserung „Zweiter Helfer“ wählst du zwei.
 - **Fangen:** Manchmal taucht ein seltenes Pokémon auf und läuft weg. Hol es ein, dann hilft es dir zusätzlich bis zum nächsten Rastplatz.
 - **Kämpfen:** Begleiter laufen neben und hinter dir und greifen von selbst an. Mehr als drei passen nicht ins Team.
+
+Der erste Typ eines Begleiters bestimmt seine **Rolle**. Sie steht auch bei der Helferwahl:
+
+| Rolle | Typen | Was sie tut |
+| --- | --- | --- |
+| Angreifer | Feuer, Wasser, Flug, Geist, Drache, Unlicht | Trifft am härtesten |
+| Heiler | Normal, Pflanze, Psycho, Fee | Gibt dir alle 4 Sekunden etwas KP zurück, solange Gegner da sind |
+| Bremser | Eis, Elektro, Gift, Käfer | Seine Schüsse machen Gegner oft langsam |
+| Beschützer | Gestein, Stahl, Boden, Kampf | Fängt Schüsse ab, die ihn berühren. Du nimmst ein Fünftel weniger Schaden |
 
 Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst einen Stein oder Tausch braucht, entwickelt sich auf Level 32, bei Freundschaft auf Level 18. Eine zweite Entwicklung dieser Art kommt frühestens 8 Level nach der ersten, spätestens auf Level 50. Bei mehreren Möglichkeiten entscheidet der Zufall.
 
@@ -221,11 +315,11 @@ Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst ein
 
 ## Gut zu wissen
 
-- Die Namen der Pokémon und Attacken sind noch englisch.
 - Im Intro überspringen A, B, START und SELECT zum Titelbild.
 
 ## Tipps
 
 - Lauf immer weiter. Nach einem Treffer bist du kurz unverwundbar, nutze das zur Flucht.
 - Lass Beeren liegen, bis du sie brauchst. Bei vollen KP werden sie nicht eingesammelt.
+- Achte bei Bossen auf das Flackern der Aura, dann bleibt dir gut eine halbe Sekunde zum Ausweichen.
 - Bekämpfe erst die kleinen Gegner und hol dir Level, bevor du dich an Pokémon mit Aura wagst.
