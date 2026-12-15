@@ -55,11 +55,19 @@ Alles steht in `src/infinity_dungeon.c`:
 | Regeln der Challenge | `IsAllowedStarter`, `sMonoTypeLimits` |
 | Stärke der Schwierigkeitsstufen | `sEnemyHpFactors`, `sEnemyAttackFactors` |
 | Name und Jahr im Titelbild | `sText_Copyright` in `src/infinity_intro.c` |
-| Reihenfolge der Höhlen und ihre Musik | `sCaveThemes`, `sThemeSongs` |
+| Reihenfolge der Höhlen | `GetCaveTheme`, `sCaveSteps` |
+| Musik, Typen und Formen einer Höhle | `sThemeSongs`, `sThemeTypes`, `sThemeLayouts` |
+| Aufbau der Etagen | `GenerateFloor` und die Funktionen davor |
 
 Zeiten werden in Bildern gezählt, 60 sind etwa eine Sekunde.
 
 `MAX_ENEMIES` darf höchstens 32 sein (wegen `hitMask`). `FLOORS_PER_CAVE` muss ein Vielfaches von `FLOORS_PER_BLOCK` sein.
+
+## Neue Höhle hinzufügen
+
+1. In `dev_scripts/infinity_dungeon_gfx.py` die Farben bei `THEMES` und `SPACE` eintragen und die Verzierungen in `cave_tiles` zeichnen. Dann das Skript starten.
+2. In `src/infinity_dungeon.c` einen Wert vor `THEME_COUNT` ergänzen und alle Tabellen mit `[THEME_COUNT]` erweitern.
+3. `sCaveSteps` anpassen: Keine der Zahlen darf mit `THEME_COUNT` einen gemeinsamen Teiler haben, sonst wiederholen sich Höhlen zu früh.
 
 ## Pokémon
 

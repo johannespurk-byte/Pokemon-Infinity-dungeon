@@ -59,6 +59,12 @@ THEMES = {
     "asteroid": "000000 180c0c 4a2c24 58362a 684232 7a503c 94684c 281414 3c2020 543028 704438 98644c a83010 e87018 f8c040 f8f0c0",
     "crystal":  "000000 140c28 342858 403268 4e3e7a 5e4c8e 7864a8 1c1238 2c1e50 40306c 5a468c 8468b4 208890 40c8c0 a0f8e8 f8f0f8",
     "station":  "000000 0c141c 3c4650 48545e 56626c 66747e 84929c 1c2832 2c3a46 40505e 5a6c7a 8c9ca8 b04018 f09020 58d0f0 f0f8f8",
+    "lava":     "000000 100808 3e3634 4c4240 5a4e4c 685a58 84726c 1c1416 2c2022 40302e 5a4440 80645a b81808 f85010 f8d048 f8f8d0",
+    "ice":      "000000 102038 5c88a8 6c9cbc 80b0cc 98c4dc c0e4f0 284868 386088 4c7ca4 70a4c4 a8d8ec 58a8e0 a0e0f8 e0f8f8 f8f8f8",
+    "spore":    "000000 0c1810 283c28 324a30 3e5a38 4c6c40 688c50 14241c 1e3628 2c4c34 406844 64905c a03088 e060b0 f8c0d8 f8f8d8",
+    "ruin":     "000000 1c1408 685838 786844 887850 9c8c60 b8a878 382c18 4c3e24 665434 847048 b09868 188078 38d0b8 b0f8e0 f8f8e8",
+    "shadow":   "000000 040208 2e2844 3a3256 463c66 544878 70629a 0a0612 120c1e 1e1630 32284a 58487c 680888 b838e0 f0a0f8 f8f0f8",
+    "ocean":    "000000 041420 18485c 20586c 2a6a7c 387e8c 58a0a4 0c283c 143a50 1e5066 306c80 5098a0 d04858 f88878 f8d8a8 f0f8f8",
 }
 
 
@@ -191,6 +197,64 @@ def station_tiles():
     return [f1, f2, f3, f4, top, face, top2, low, window]
 
 
+def spots(t, places, color, light):
+    """Small round things with a lighter upper left side."""
+    for cx, cy, r in places:
+        for y in range(16):
+            for x in range(16):
+                if math.hypot(x - cx, y - cy) <= r:
+                    t[y][x] = light if x + y < cx + cy else color
+
+
+def mushroom(t, cx, base, w):
+    for y in range(base - 2, base + 1):
+        t[y][cx] = t[y][cx + 1] = 15
+    for i, half in enumerate((w - 2, w - 1, w)):
+        for x in range(cx - half + 1, cx + half + 1):
+            t[base - 5 + i][x] = 14 if (x + i) % 4 == 0 else 13 if i < 2 else 12
+
+
+def crack(t, rng, colors):
+    x = 3
+    for y in range(1, 15):
+        for i, c in enumerate(colors):
+            t[y][x + i] = c
+        x = max(1, min(13, x + rng.choice((0, 1, 1, 2, -1))))
+
+
+def ruin_tiles(rng):
+    """Old stone slabs, walls of bricks and signs that still glow."""
+    f1, f2, f3, f4 = (panel(4, 4, 5, 3) for _ in range(4))
+    for t in (f1, f2, f3, f4):
+        for _ in range(9):
+            t[rng.randrange(1, 15)][rng.randrange(1, 15)] = rng.choice((3, 5))
+    for i in range(16):
+        f2[7][i], f2[8][i] = 3, 5
+    crack(f3, rng, (2, 3))
+    for y in range(4, 12):
+        for x in range(4, 12):
+            if max(abs(x - 7.5), abs(y - 7.5)) > 3 or 7 <= x <= 8 and 7 <= y <= 8:
+                f4[y][x] = 12
+    top, top2 = panel(10, 8, 9, 7), panel(10, 8, 9, 7)
+    crack(top2, rng, (7,))
+    face = grid(16, 16, 9)
+    for y in range(16):
+        for x in range(16):
+            row = y // 4
+            if y % 4 == 3 or (x + row % 2 * 4) % 8 == 7:
+                face[y][x] = 8 if y < 11 else 7
+            elif y % 4 == 0:
+                face[y][x] = 10
+    face[0] = [11] * 16
+    face[15] = [1] * 16
+    deco = [r[:] for r in face]
+    for y, row in enumerate(("..XXXX..", ".X....X.", "X..XX..X", "X..XX..X", ".X....X.", "..XXXX..", "...XX...", "..XXXX..")):
+        for x, c in enumerate(row):
+            if c == "X":
+                deco[4 + y][4 + x] = 14 if y < 3 else 13
+    return [f1, f2, f3, f4, top, face, top2, rim(rng), deco]
+
+
 def cave_tiles(name, rng):
     f1, f2, f3, f4 = (rock_floor(rng) for _ in range(4))
     top, top2 = rock_top(rng), rock_top(rng)
@@ -211,6 +275,58 @@ def cave_tiles(name, rng):
         for y in range(4, 14):
             for i, c in enumerate((14, 13, 12)):
                 deco[y][6 + (y // 3) % 2 + i] = c
+    elif name == "lava":
+        crack(f3, rng, (12,))
+        crack(f4, rng, (12, 13))
+        for y in range(16):
+            for x in range(16):
+                d = math.hypot(x - 9, (y - 9) * 1.3)
+                if d < 5:
+                    f4[y][x] = 14 if d < 2 else 13 if d < 3.6 else 12
+                    top2[y][x] = 14 if d < 1.5 else 13 if d < 2.8 else 12 if d < 4 else 7
+        for y in range(2, 15):
+            for i, c in enumerate((12, 13, 14, 13, 12)):
+                deco[y][5 + i + (y // 5) % 2] = c
+    elif name == "ice":
+        for i in range(5):
+            f3[4 + i][9 - i] = f3[5 + i][12 - i] = 15 if i in (1, 2) else 6
+        crystal_shape(f4, 7, 12, 7, 2)
+        for i in range(6):
+            top2[5 + i][10 - i] = top2[6 + i][12 - i] = 11
+        for x, length in ((1, 6), (4, 10), (7, 7), (10, 12), (13, 8)):
+            for y in range(1, length):
+                deco[y][x] = 15 if y < 3 else 14
+                if y < length * .6:
+                    deco[y][x + 1] = 13
+    elif name == "spore":
+        for x, y in ((3, 5), (11, 4), (6, 12), (13, 11)):
+            f3[y][x] = f3[y - 1][x + 1] = f3[y - 1][x - 1] = 6
+        mushroom(f4, 5, 13, 4)
+        mushroom(f4, 11, 9, 3)
+        spots(top2, ((4, 5, 1.6), (11, 10, 2.2)), 12, 13)
+        mushroom(deco, 4, 13, 4)
+        mushroom(deco, 11, 12, 3)
+    elif name == "shadow":
+        crack(f3, rng, (2,))
+        crack(f4, rng, (12, 13))
+        spots(top2, ((8, 8, 1.2),), 12, 13)
+        for cx in (4, 10):  # Eyes in the dark
+            for x, y, c in ((0, 0, 12), (1, 0, 13), (2, 0, 12), (0, 1, 13), (1, 1, 15), (2, 1, 13), (1, 2, 12)):
+                deco[6 + y][cx + x] = c
+    elif name == "ocean":
+        for y in range(3, 15, 4):
+            for x in range(16):
+                f3[y + (x // 4) % 2][x] = 5
+        spots(f4, ((4, 11, 1.5), (11, 5, 2)), 13, 14)
+        f4[12][12] = f4[3][4] = 15
+        spots(top2, ((5, 6, 1.5), (11, 10, 1)), 12, 13)
+        for x, h in ((3, 7), (5, 10), (7, 6), (11, 9), (13, 6)):  # Coral
+            for y in range(14 - h, 14):
+                deco[y][x] = 14 if y < 15 - h else 13 if x % 4 == 1 else 12
+        for x in range(3, 8):
+            deco[11][x] = 12
+        for x in range(11, 14):
+            deco[12][x] = 12
     else:
         crystal_shape(f4, 6, 12, 8, 2)
         crystal_shape(f4, 11, 13, 5, 1.4)
@@ -239,7 +355,7 @@ def entrance(face):
 
 def make_theme(name):
     rng = random.Random(name)
-    order = [grid(16, 16)] + (station_tiles() if name == "station" else cave_tiles(name, rng))
+    order = [grid(16, 16)] + (station_tiles() if name == "station" else ruin_tiles(rng) if name == "ruin" else cave_tiles(name, rng))
     order.append(entrance(order[6]))
     # 16 px wide sheet: each metatile's four 8x8 tiles come out as TL TR BL BR
     sheet = grid(16, 16 * len(order))
@@ -254,6 +370,12 @@ SPACE = {
     "asteroid": "080408 080408 140810 200c14 301018 401820 542428 685048 b09080 f8f0e0",
     "crystal":  "060414 060414 0c0824 140c38 20104c 301860 402478 504880 a090c8 f8f0f8",
     "station":  "020810 020810 04101c 08182c 0c2440 103454 184868 406070 88a8b8 f8f8f8",
+    "lava":     "080202 080202 180606 280a08 3c100a 54180c 782810 886048 c0a080 f8f0e0",
+    "ice":      "040814 040814 081428 0c203c 143054 1c4470 306898 6090b0 a8d0e0 f8f8f8",
+    "spore":    "040a08 040a08 081810 0c2418 143420 204828 386838 588060 98b898 f8f8f0",
+    "ruin":     "0a0804 0a0804 181408 24200e 342e14 48401c 686028 807850 b0a888 f8f8f0",
+    "shadow":   "020004 020004 08040e 0e0818 160c26 201236 341c54 503c70 8870a8 f0e8f8",
+    "ocean":    "000810 000810 04141c 06222c 0a3440 0e4854 187078 408890 88b8c0 f0f8f8",
 }
 
 

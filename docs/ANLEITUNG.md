@@ -114,20 +114,32 @@ Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet 
 | --- | --- |
 | alle 5 | Danach kommt ein Rastplatz: Das Spiel speichert, du bekommst volle KP und eine Truhe und wählst deinen Helfer |
 | alle 10 | Bosskampf mit Helfern |
-| alle 25 | Die Höhle ist geschafft. Du fliegst durch den Weltraum zur nächsten |
+| alle 10 | Nach dem Boss ist die Höhle geschafft. Du fliegst durch den Weltraum zur nächsten |
 
 ![Weltraum](images/weltraum.png)
 
 ### Höhlen
 
-| Etagen | Höhle |
-| --- | --- |
-| 1–25 | Meteoritenhöhle |
-| 26–50 | Mondhöhle |
-| 51–75 | Kristallhöhle |
-| 76–100 | Raumstation |
+![Höhlen](images/hoehlen.png)
 
-Ab Etage 101 geht es wieder mit der Meteoritenhöhle los. Ein Ende gibt es nicht.
+Es gibt zehn Höhlen mit je 10 Etagen. **Die Reihenfolge ist in jedem Spiel anders.** Nach allen zehn geht es von vorn los, ein Ende gibt es nicht.
+
+| Höhle | Hier leben vor allem |
+| --- | --- |
+| Meteoritenhöhle | Gestein, Boden, Kampf |
+| Mondhöhle | Normal, Psycho, Fee |
+| Kristallhöhle | Fee, Gestein, Drache |
+| Raumstation | Stahl, Elektro, Normal |
+| Vulkanhöhle | Feuer, Boden, Drache |
+| Eishöhle | Eis, Wasser, Flug |
+| Pilzhöhle | Pflanze, Käfer, Gift |
+| Sternenruine | Geist, Psycho, Kampf |
+| Schattenhöhle | Unlicht, Geist, Gift |
+| Tiefseegrotte | Wasser, Elektro, Drache |
+
+Ein paar fremde Pokémon sind überall dabei.
+
+Auch die Form wechselt mit jeder Etage: verwinkelte Höhle, Räume mit Gängen, runde Kammern, Ring mit Kammer in der Mitte, Halle mit Säulen, Labyrinth oder gewundene Schlucht. Bosse warten immer in einer Halle oder einem Ring, dort hast du Platz zum Ausweichen.
 
 ## Attacken
 
@@ -167,16 +179,19 @@ Manche Treffer hinterlassen einen Statuseffekt. Das gilt für Gegner und für di
 
 ## Gegner
 
-Alle 5 Etagen werden die Gegner deutlich stärker. Fliegende, schwebende und magnetische Pokémon sind schneller, ebenso alle mit hohem Initiative-Wert. Das gilt auch für dich.
+Die Gegner werden **mit jeder Etage** stärker, und alle 5 Etagen tauchen stärkere Arten auf. Fliegende, schwebende und magnetische Pokémon sind schneller, ebenso alle mit hohem Initiative-Wert. Das gilt auch für dich.
 
-| Etagen | Level der normalen Gegner |
+| Etage | Level der normalen Gegner |
 | --- | --- |
-| 1–5 | ab 3 |
-| 6–10 | ab 9 |
-| 11–15 | ab 17 |
-| 16–20 | ab 25 |
-| 21–25 | ab 35 |
-| 26–30 | ab 45 |
+| 1 | ab 4 |
+| 5 | ab 8 |
+| 10 | ab 15 |
+| 15 | ab 23 |
+| 20 | ab 36 |
+| 25 | ab 45 |
+| 30 | ab 55 |
+| 40 | ab 81 |
+| 50 | ab 110 |
 
 Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 

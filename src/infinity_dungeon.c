@@ -38,10 +38,12 @@
  *    are derived from what they can learn.
  *  - Each floor is generated at random. The portal to the next floor opens once every
  *    enemy is defeated and the goal of the floor is reached. Floors come in blocks of
- *    FLOORS_PER_BLOCK. The enemies get stronger with each block. Every BOSS_INTERVAL
+ *    FLOORS_PER_BLOCK. The enemies get stronger with each floor. Every BOSS_INTERVAL
  *    floors there is a boss with helpers.
  *  - A cave has FLOORS_PER_CAVE floors. After the last one the player floats through
- *    open space to the entrance of the next cave, which has different surroundings.
+ *    open space to the entrance of the next cave, which has different surroundings
+ *    and Pokémon. The order of the caves depends on the run. See sThemeLayouts for the
+ *    shapes of the floors.
  *  - Enemies are random Pokémon. Fast ones, and any that fly or hover, move faster.
  *  - Hordes, totem Pokémon, mega Pokémon and legendary Pokémon are more likely the
  *    higher the floor is. See SpawnSpecials.
@@ -111,7 +113,7 @@
 #define TYPE_CHOICES      (MAX_STARTERS + 1) // In a challenge, 0 is any type
 #define FLOORS_PER_BLOCK  5
 #define BOSS_INTERVAL     10
-#define FLOORS_PER_CAVE   25 // Must be a multiple of FLOORS_PER_BLOCK
+#define FLOORS_PER_CAVE   10 // Must be a multiple of FLOORS_PER_BLOCK
 #define START_LEVEL       5
 #define SPECIAL_B_LEVEL   10
 #define TIERS_A           3
@@ -177,6 +179,12 @@ enum {
     THEME_ASTEROID,
     THEME_CRYSTAL,
     THEME_STATION,
+    THEME_LAVA,
+    THEME_ICE,
+    THEME_SPORE,
+    THEME_RUIN,
+    THEME_SHADOW,
+    THEME_OCEAN,
     THEME_COUNT
 };
 
@@ -738,11 +746,29 @@ static const u16 sTilesMoonPal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_m
 static const u16 sTilesAsteroidPal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_asteroid.png", ".gbapal");
 static const u16 sTilesCrystalPal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_crystal.png", ".gbapal");
 static const u16 sTilesStationPal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_station.png", ".gbapal");
+static const u32 sTilesLava[] = INCGFX_U32("graphics/infinity_dungeon/tiles_lava.png", ".4bpp.lz");
+static const u16 sTilesLavaPal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_lava.png", ".gbapal");
+static const u32 sTilesIce[] = INCGFX_U32("graphics/infinity_dungeon/tiles_ice.png", ".4bpp.lz");
+static const u16 sTilesIcePal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_ice.png", ".gbapal");
+static const u32 sTilesSpore[] = INCGFX_U32("graphics/infinity_dungeon/tiles_spore.png", ".4bpp.lz");
+static const u16 sTilesSporePal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_spore.png", ".gbapal");
+static const u32 sTilesRuin[] = INCGFX_U32("graphics/infinity_dungeon/tiles_ruin.png", ".4bpp.lz");
+static const u16 sTilesRuinPal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_ruin.png", ".gbapal");
+static const u32 sTilesShadow[] = INCGFX_U32("graphics/infinity_dungeon/tiles_shadow.png", ".4bpp.lz");
+static const u16 sTilesShadowPal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_shadow.png", ".gbapal");
+static const u32 sTilesOcean[] = INCGFX_U32("graphics/infinity_dungeon/tiles_ocean.png", ".4bpp.lz");
+static const u16 sTilesOceanPal[] = INCGFX_U16("graphics/infinity_dungeon/tiles_ocean.png", ".gbapal");
 static const u32 sSpaceGfx[] = INCGFX_U32("graphics/infinity_dungeon/space_moon.png", ".4bpp.lz");
 static const u16 sSpaceMoonPal[] = INCGFX_U16("graphics/infinity_dungeon/space_moon.png", ".gbapal");
 static const u16 sSpaceAsteroidPal[] = INCGFX_U16("graphics/infinity_dungeon/space_asteroid.png", ".gbapal");
 static const u16 sSpaceCrystalPal[] = INCGFX_U16("graphics/infinity_dungeon/space_crystal.png", ".gbapal");
 static const u16 sSpaceStationPal[] = INCGFX_U16("graphics/infinity_dungeon/space_station.png", ".gbapal");
+static const u16 sSpaceLavaPal[] = INCGFX_U16("graphics/infinity_dungeon/space_lava.png", ".gbapal");
+static const u16 sSpaceIcePal[] = INCGFX_U16("graphics/infinity_dungeon/space_ice.png", ".gbapal");
+static const u16 sSpaceSporePal[] = INCGFX_U16("graphics/infinity_dungeon/space_spore.png", ".gbapal");
+static const u16 sSpaceRuinPal[] = INCGFX_U16("graphics/infinity_dungeon/space_ruin.png", ".gbapal");
+static const u16 sSpaceShadowPal[] = INCGFX_U16("graphics/infinity_dungeon/space_shadow.png", ".gbapal");
+static const u16 sSpaceOceanPal[] = INCGFX_U16("graphics/infinity_dungeon/space_ocean.png", ".gbapal");
 static const u8 sProjectilesGfx[] = INCGFX_U8("graphics/infinity_dungeon/projectiles.png", ".4bpp");
 static const u16 sProjectilesPal0[] = INCGFX_U16("graphics/infinity_dungeon/projectiles_0.pal", ".gbapal");
 static const u16 sProjectilesPal1[] = INCGFX_U16("graphics/infinity_dungeon/projectiles_1.pal", ".gbapal");
@@ -782,13 +808,57 @@ static const u16 sAuraPalTotem[] = INCGFX_U16("graphics/infinity_dungeon/aura_1.
 static const u16 sAuraPalLegendary[] = INCGFX_U16("graphics/infinity_dungeon/aura_2.pal", ".gbapal");
 static const u16 sPortalPal[] = INCGFX_U16("graphics/infinity_dungeon/portal.png", ".gbapal");
 
-static const u32 *const sThemeTiles[THEME_COUNT] = {sTilesMoon, sTilesAsteroid, sTilesCrystal, sTilesStation};
-static const u16 *const sThemePals[THEME_COUNT] = {sTilesMoonPal, sTilesAsteroidPal, sTilesCrystalPal, sTilesStationPal};
-static const u16 *const sSpacePals[THEME_COUNT] = {sSpaceMoonPal, sSpaceAsteroidPal, sSpaceCrystalPal, sSpaceStationPal};
-// Order in which the caves are visited
-static const u8 sCaveThemes[] = {THEME_ASTEROID, THEME_MOON, THEME_CRYSTAL, THEME_STATION};
+static const u32 *const sThemeTiles[THEME_COUNT] = {sTilesMoon, sTilesAsteroid, sTilesCrystal, sTilesStation,
+    sTilesLava, sTilesIce, sTilesSpore, sTilesRuin, sTilesShadow, sTilesOcean};
+static const u16 *const sThemePals[THEME_COUNT] = {sTilesMoonPal, sTilesAsteroidPal, sTilesCrystalPal, sTilesStationPal,
+    sTilesLavaPal, sTilesIcePal, sTilesSporePal, sTilesRuinPal, sTilesShadowPal, sTilesOceanPal};
+static const u16 *const sSpacePals[THEME_COUNT] = {sSpaceMoonPal, sSpaceAsteroidPal, sSpaceCrystalPal, sSpaceStationPal,
+    sSpaceLavaPal, sSpaceIcePal, sSpaceSporePal, sSpaceRuinPal, sSpaceShadowPal, sSpaceOceanPal};
+// Steps through the caves that visit each one before the first one comes again
+static const u8 sCaveSteps[] = {1, 3, 7, 9}; // None shares a divisor with THEME_COUNT
+// Most enemies in a cave have one of these types
+static const u8 sThemeTypes[THEME_COUNT][3] =
+{
+    [THEME_MOON]     = {TYPE_NORMAL, TYPE_PSYCHIC, TYPE_FAIRY},
+    [THEME_ASTEROID] = {TYPE_ROCK, TYPE_GROUND, TYPE_FIGHTING},
+    [THEME_CRYSTAL]  = {TYPE_FAIRY, TYPE_ROCK, TYPE_DRAGON},
+    [THEME_STATION]  = {TYPE_STEEL, TYPE_ELECTRIC, TYPE_NORMAL},
+    [THEME_LAVA]     = {TYPE_FIRE, TYPE_GROUND, TYPE_DRAGON},
+    [THEME_ICE]      = {TYPE_ICE, TYPE_WATER, TYPE_FLYING},
+    [THEME_SPORE]    = {TYPE_GRASS, TYPE_BUG, TYPE_POISON},
+    [THEME_RUIN]     = {TYPE_GHOST, TYPE_PSYCHIC, TYPE_FIGHTING},
+    [THEME_SHADOW]   = {TYPE_DARK, TYPE_GHOST, TYPE_POISON},
+    [THEME_OCEAN]    = {TYPE_WATER, TYPE_ELECTRIC, TYPE_DRAGON},
+};
 
-static const u16 sThemeSongs[THEME_COUNT] = {MUS_INFINITY_MOON, MUS_INFINITY_METEOR, MUS_INFINITY_CRYSTAL, MUS_INFINITY_STATION};
+enum
+{
+    LAYOUT_CAVE,
+    LAYOUT_ROOMS,
+    LAYOUT_CHAMBERS,
+    LAYOUT_RING,
+    LAYOUT_HALL,
+    LAYOUT_MAZE,
+    LAYOUT_CANYON,
+};
+
+// Shapes of the floors. They are used in turns, so that two floors in a row always differ
+static const u8 sThemeLayouts[THEME_COUNT][4] =
+{
+    [THEME_MOON]     = {LAYOUT_CAVE, LAYOUT_CHAMBERS, LAYOUT_RING, LAYOUT_HALL},
+    [THEME_ASTEROID] = {LAYOUT_CAVE, LAYOUT_CANYON, LAYOUT_CHAMBERS, LAYOUT_HALL},
+    [THEME_CRYSTAL]  = {LAYOUT_CHAMBERS, LAYOUT_CAVE, LAYOUT_RING, LAYOUT_MAZE},
+    [THEME_STATION]  = {LAYOUT_ROOMS, LAYOUT_MAZE, LAYOUT_HALL, LAYOUT_RING},
+    [THEME_LAVA]     = {LAYOUT_CANYON, LAYOUT_CAVE, LAYOUT_RING, LAYOUT_CHAMBERS},
+    [THEME_ICE]      = {LAYOUT_HALL, LAYOUT_CAVE, LAYOUT_CANYON, LAYOUT_CHAMBERS},
+    [THEME_SPORE]    = {LAYOUT_CHAMBERS, LAYOUT_CAVE, LAYOUT_MAZE, LAYOUT_CANYON},
+    [THEME_RUIN]     = {LAYOUT_ROOMS, LAYOUT_HALL, LAYOUT_MAZE, LAYOUT_RING},
+    [THEME_SHADOW]   = {LAYOUT_MAZE, LAYOUT_CAVE, LAYOUT_ROOMS, LAYOUT_CHAMBERS},
+    [THEME_OCEAN]    = {LAYOUT_CAVE, LAYOUT_RING, LAYOUT_CANYON, LAYOUT_CHAMBERS},
+};
+
+static const u16 sThemeSongs[THEME_COUNT] = {MUS_INFINITY_MOON, MUS_INFINITY_METEOR, MUS_INFINITY_CRYSTAL, MUS_INFINITY_STATION,
+    MUS_INFINITY_METEOR, MUS_INFINITY_CRYSTAL, MUS_INFINITY_MOON, MUS_INFINITY_STATION, MUS_INFINITY_METEOR, MUS_INFINITY_CRYSTAL};
 
 static const u8 sTextWhite[] = {COL_CLEAR, COL_WHITE, COL_SHADOW};
 static const u8 sTextYellow[] = {COL_CLEAR, COL_YELLOW, COL_SHADOW};
@@ -799,7 +869,14 @@ static const u8 sText_Moon[] = _("Mondhöhle");
 static const u8 sText_Asteroid[] = _("Meteoritenhöhle");
 static const u8 sText_Crystal[] = _("Kristallhöhle");
 static const u8 sText_Station[] = _("Raumstation");
-static const u8 *const sThemeNames[THEME_COUNT] = {sText_Moon, sText_Asteroid, sText_Crystal, sText_Station};
+static const u8 sText_Lava[] = _("Vulkanhöhle");
+static const u8 sText_Ice[] = _("Eishöhle");
+static const u8 sText_Spore[] = _("Pilzhöhle");
+static const u8 sText_Ruin[] = _("Sternenruine");
+static const u8 sText_Shadow[] = _("Schattenhöhle");
+static const u8 sText_Ocean[] = _("Tiefseegrotte");
+static const u8 *const sThemeNames[THEME_COUNT] = {sText_Moon, sText_Asteroid, sText_Crystal, sText_Station,
+    sText_Lava, sText_Ice, sText_Spore, sText_Ruin, sText_Shadow, sText_Ocean};
 
 static const u8 sText_ChooseStarter[] = _("Wähle deinen Starter!");
 static const u8 sText_GameName[] = _("Pokémon Infinity Dungeon");
@@ -1346,13 +1423,13 @@ static const struct ChestItem sChestItems[CHEST_ITEM_COUNT] =
 // The last entry is used for all higher blocks.
 static const u16 sEnemyStatTotals[][2] =
 {
-    {180, 350}, // Nearly all first forms have 345, second ones around 420 and last ones around 505
-    {300, 400},
-    {340, 430},
-    {380, 480},
-    {400, 505},
-    {470, 545},
-    {500, 680},
+    {200, 370}, // Nearly all first forms have 345, second ones around 420 and last ones around 505
+    {320, 420},
+    {370, 480},
+    {410, 515},
+    {460, 540},
+    {490, 580},
+    {520, 680},
 };
 
 // These hover without having the Levitate ability or the Flying type.
@@ -3518,6 +3595,220 @@ static void GenerateRooms(u32 roomCount)
     }
 }
 
+static void CarveCircle(s32 centerX, s32 centerY, s32 radius)
+{
+    s32 x, y;
+
+    for (y = -radius; y <= radius; y++)
+    {
+        for (x = -radius; x <= radius; x++)
+        {
+            if (x * x + y * y <= radius * radius + 1)
+                Carve(centerX + x, centerY + y, 1, 1);
+        }
+    }
+}
+
+// Round chambers, joined like the rooms.
+static void GenerateChambers(u32 count)
+{
+    s32 x, y, radius;
+    s32 lastX = 0;
+    s32 lastY = 0;
+    u32 i;
+
+    for (i = 0; i < count; i++)
+    {
+        radius = 2 + Random() % 3;
+        x = MAP_MARGIN + radius + Random() % (MAP_SIZE - 2 * MAP_MARGIN - 2 * radius);
+        y = MAP_MARGIN + radius + Random() % (MAP_SIZE - 2 * MAP_MARGIN - 2 * radius);
+        CarveCircle(x, y, radius);
+        if (i != 0)
+        {
+            Carve(min(x, lastX), lastY, abs(x - lastX) + 2, 2);
+            Carve(x, min(y, lastY), 2, abs(y - lastY) + 2);
+        }
+        lastX = x;
+        lastY = y;
+    }
+}
+
+// A round way about a chamber in the middle.
+static void GenerateRing(void)
+{
+    s32 x, y, distance;
+    s32 center = MAP_SIZE / 2;
+    u32 inner = 7 + Random() % 2;
+    u32 ways = 1 + Random() % 15; // One bit for each direction
+
+    for (y = -12; y <= 12; y++)
+    {
+        for (x = -12; x <= 12; x++)
+        {
+            distance = x * x + y * y;
+            if (distance <= 12 * 12 + 4 && distance >= inner * inner)
+                Carve(center + x, center + y, 1, 1);
+        }
+    }
+    CarveCircle(center, center, 4);
+    if (ways & 1)
+        Carve(center - 1, center - 10, 2, 10);
+    if (ways & 2)
+        Carve(center - 1, center, 2, 10);
+    if (ways & 4)
+        Carve(center - 10, center - 1, 10, 2);
+    if (ways & 8)
+        Carve(center, center - 1, 10, 2);
+}
+
+// One wide open hall with pillars.
+static void GenerateHall(void)
+{
+    s32 x, y;
+    s32 width = 19 + Random() % 7;
+    s32 height = 14 + Random() % 5;
+    s32 left = (MAP_SIZE - width) / 2;
+    s32 top = (MAP_SIZE - height) / 2;
+    s32 pillarX, pillarY;
+
+    Carve(left, top, width, height);
+    for (y = top + 2; y + 3 < top + height; y += 5)
+    {
+        for (x = left + 2; x + 3 < left + width; x += 5)
+        {
+            if (Random() % 4 == 0)
+                continue;
+            pillarX = x + Random() % 2;
+            pillarY = y + Random() % 2;
+            sDungeon->isFloor[pillarY][pillarX] = FALSE;
+            sDungeon->isFloor[pillarY][pillarX + 1] = FALSE;
+            sDungeon->isFloor[pillarY + 1][pillarX] = FALSE;
+            sDungeon->isFloor[pillarY + 1][pillarX + 1] = FALSE;
+        }
+    }
+}
+
+#define MAZE_SIZE  6
+#define MAZE_PITCH 4 // Ways and walls are two cells wide
+
+static void CarveMazeWay(u32 cell, u32 dir)
+{
+    s32 x = 4 + cell % MAZE_SIZE * MAZE_PITCH;
+    s32 y = 4 + cell / MAZE_SIZE * MAZE_PITCH;
+
+    Carve(x + min(sNeighborX[dir], 0) * MAZE_PITCH, y + min(sNeighborY[dir], 0) * MAZE_PITCH,
+          2 + abs(sNeighborX[dir]) * MAZE_PITCH, 2 + abs(sNeighborY[dir]) * MAZE_PITCH);
+}
+
+static bool32 IsInMaze(u32 cell, u32 dir)
+{
+    s32 x = cell % MAZE_SIZE + sNeighborX[dir];
+    s32 y = cell / MAZE_SIZE + sNeighborY[dir];
+
+    return x >= 0 && y >= 0 && x < MAZE_SIZE && y < MAZE_SIZE;
+}
+
+// Goes on to a new cell as long as there is one and then back to where another way is left.
+static void GenerateMaze(void)
+{
+    u8 stack[MAZE_SIZE * MAZE_SIZE];
+    bool8 visited[MAZE_SIZE * MAZE_SIZE];
+    u32 i, dir, next;
+    u32 depth = 1;
+    u32 cell;
+
+    memset(visited, FALSE, sizeof(visited));
+    stack[0] = Random() % (MAZE_SIZE * MAZE_SIZE);
+    visited[stack[0]] = TRUE;
+    while (depth != 0)
+    {
+        cell = stack[depth - 1];
+        dir = Random() % 4;
+        for (i = 0; i < 4; i++)
+        {
+            next = cell + sNeighborX[dir] + sNeighborY[dir] * MAZE_SIZE;
+            if (IsInMaze(cell, dir) && !visited[next])
+                break;
+            dir = (dir + 1) % 4;
+        }
+        if (i == 4)
+        {
+            depth--;
+            continue;
+        }
+        CarveMazeWay(cell, dir);
+        visited[next] = TRUE;
+        stack[depth++] = next;
+    }
+    // Some more ways, so that there are fewer dead ends
+    for (i = 0; i < 12; i++)
+    {
+        cell = Random() % (MAZE_SIZE * MAZE_SIZE);
+        dir = Random() % 4;
+        if (IsInMaze(cell, dir))
+            CarveMazeWay(cell, dir);
+    }
+}
+
+// One long way that winds through the whole floor, with some shortcuts.
+static void GenerateCanyon(void)
+{
+    s32 left, right, y;
+    u32 i;
+    u32 side = Random() % 2;
+
+    for (i = 0; i < 5; i++)
+    {
+        y = 4 + i * 5;
+        left = MAP_MARGIN + Random() % 4;
+        right = MAP_SIZE - MAP_MARGIN - Random() % 4;
+        Carve(left, y, right - left, 3);
+        if (Random() % 2)
+            Carve(left + 4 + Random() % 10, y - 1, 5, 4);
+        if (i != 0)
+        {
+            if ((i + side) % 2)
+                Carve(MAP_MARGIN + 4, y - 3, 3, 4);
+            else
+                Carve(MAP_SIZE - MAP_MARGIN - 7, y - 3, 3, 4);
+            if (Random() % 3 == 0)
+                Carve(12 + Random() % 7, y - 3, 2, 4);
+        }
+    }
+}
+
+static void GenerateFloor(u8 theme)
+{
+    u32 layout = sThemeLayouts[theme][(sRun.floor + sRun.evolutionSeed) % 4];
+
+    if (sRun.floor % BOSS_INTERVAL == 0) // Room to get out of the way
+        layout = sRun.floor / BOSS_INTERVAL % 2 ? LAYOUT_HALL : LAYOUT_RING;
+    switch (layout)
+    {
+    case LAYOUT_CAVE:
+        GenerateCave(min(230 + sRun.floor * 4, 360));
+        break;
+    case LAYOUT_ROOMS:
+        GenerateRooms(min(6 + sRun.floor / 20, 9));
+        break;
+    case LAYOUT_CHAMBERS:
+        GenerateChambers(min(8 + sRun.floor / 20, 11));
+        break;
+    case LAYOUT_RING:
+        GenerateRing();
+        break;
+    case LAYOUT_HALL:
+        GenerateHall();
+        break;
+    case LAYOUT_MAZE:
+        GenerateMaze();
+        break;
+    case LAYOUT_CANYON:
+        GenerateCanyon();
+        break;
+    }
+}
+
 #define SPACE_ENTRANCE_X 15
 #define SPACE_ENTRANCE_Y 8
 
@@ -3763,7 +4054,11 @@ static u32 GetFloorBlock(void)
 
 static u8 GetCaveTheme(void)
 {
-    return sCaveThemes[GetFloorBlock() / (FLOORS_PER_CAVE / FLOORS_PER_BLOCK) % ARRAY_COUNT(sCaveThemes)];
+    u32 cave = GetFloorBlock() / (FLOORS_PER_CAVE / FLOORS_PER_BLOCK);
+    u32 seed = sRun.evolutionSeed;
+
+    // The order of the caves differs from run to run
+    return (seed + cave * sCaveSteps[seed / THEME_COUNT % ARRAY_COUNT(sCaveSteps)]) % THEME_COUNT;
 }
 
 static u32 ExpToNextLevel(void)
@@ -4183,10 +4478,30 @@ static u16 RandomSpeciesWith(u32 flags, u32 minTotal, u32 maxTotal)
     return MON_CLEFAIRY;
 }
 
+static bool32 LivesInCave(u16 species, u8 theme)
+{
+    u32 i;
+    const u8 *types = gInfinityMons[species].types;
+
+    for (i = 0; i < ARRAY_COUNT(sThemeTypes[theme]); i++)
+    {
+        if (types[0] == sThemeTypes[theme][i] || types[1] == sThemeTypes[theme][i])
+            return TRUE;
+    }
+    return FALSE;
+}
+
 static u16 RandomSpecies(u32 block)
 {
+    u32 tries = Random() % 100 < 70 ? 12 : 1; // Some strangers are in every cave
+    u16 species;
+
     block = min(block, ARRAY_COUNT(sEnemyStatTotals) - 1);
-    return RandomSpeciesWith(0, sEnemyStatTotals[block][0], sEnemyStatTotals[block][1]);
+    do
+    {
+        species = RandomSpeciesWith(0, sEnemyStatTotals[block][0], sEnemyStatTotals[block][1]);
+    } while (--tries != 0 && !LivesInCave(species, sDungeon->theme));
+    return species;
 }
 
 // Of several random floor cells, returns the one closest to the given cell.
@@ -4279,7 +4594,9 @@ static void SpawnEnemies(void)
     u32 i, cell, group;
     u32 block = GetFloorBlock();
     u32 count = min(9 + sRun.floor / 4, 14);
-    u32 level = min(3 + block * 6 + block * block / 2, MAX_ENEMY_LEVEL);
+    // The level rises on every floor. It goes on from the one before where a new block starts
+    u32 level = min(4 + block * 7 + block * block / 3 + (sRun.floor - 1) % FLOORS_PER_BLOCK * (1 + block / 3),
+                    MAX_ENEMY_LEVEL);
     u32 boss;
 
     if (IsBossFloor())
@@ -4699,10 +5016,8 @@ static void CB2_InitFloor(void)
         GenerateSpace();
     else if (sRun.area == AREA_REST)
         Carve(10, 11, 12, 8);
-    else if (theme == THEME_STATION)
-        GenerateRooms(min(6 + sRun.floor / 20, 9));
     else
-        GenerateCave(min(230 + sRun.floor * 4, 360));
+        GenerateFloor(theme);
     DrawMap();
 
     if (sRun.area == AREA_SPACE)
@@ -4808,9 +5123,10 @@ static u8 AngleTo(s32 x1, s32 y1, s32 x2, s32 y2)
     return ArcTan2(x2 - x1, y2 - y1) >> 8;
 }
 
+// Looks at a strip that is as wide as a shot, so that none of them gets stuck at a corner.
 static bool32 HasLineOfSight(s32 x1, s32 y1, s32 x2, s32 y2)
 {
-    s32 steps = max(abs(x2 - x1), abs(y2 - y1)) / 8 + 1;
+    s32 steps = max(abs(x2 - x1), abs(y2 - y1)) / 4 + 1;
     s32 dx = Q_8(x2 - x1) / steps;
     s32 dy = Q_8(y2 - y1) / steps;
     s32 x = Q_8(x1);
@@ -4820,7 +5136,8 @@ static bool32 HasLineOfSight(s32 x1, s32 y1, s32 x2, s32 y2)
     {
         x += dx;
         y += dy;
-        if (IsSolidAt(PX(x), PX(y)))
+        if (IsSolidAt(PX(x) - 2, PX(y) - 2) || IsSolidAt(PX(x) + 2, PX(y) - 2)
+         || IsSolidAt(PX(x) - 2, PX(y) + 2) || IsSolidAt(PX(x) + 2, PX(y) + 2))
             return FALSE;
     }
     return TRUE;
