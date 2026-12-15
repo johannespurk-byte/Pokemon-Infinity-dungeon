@@ -7,6 +7,7 @@
 #include "libgcnmultiboot.h"
 #include "malloc.h"
 #include "gpu_regs.h"
+#include "infinity_dungeon.h"
 #include "link.h"
 #include "multiboot_pokemon_colosseum.h"
 #include "load_save.h"
@@ -1118,8 +1119,15 @@ static u8 SetUpCopyrightScreen(void)
     case COPYRIGHT_START_INTRO:
         if (UpdatePaletteFade())
             break;
-        CreateTask(Task_Scene1_Load, 0);
-        SetMainCallback2(MainCB2_Intro);
+        if (INFINITY_DUNGEON_MODE)
+        {
+            SetMainCallback2(CB2_InitInfinityIntro);
+        }
+        else
+        {
+            CreateTask(Task_Scene1_Load, 0);
+            SetMainCallback2(MainCB2_Intro);
+        }
         if (gMultibootProgramStruct.gcmb_field_2 != 0)
         {
             if (gMultibootProgramStruct.gcmb_field_2 == 2)

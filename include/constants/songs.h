@@ -543,6 +543,16 @@
 #define PH_NURSE_HELD               608
 #define PH_NURSE_SOLO               609
 
+// Infinity Dungeon
+#define MUS_INFINITY_TITLE          610
+#define MUS_INFINITY_METEOR         611
+#define MUS_INFINITY_MOON           612
+#define MUS_INFINITY_CRYSTAL        613
+#define MUS_INFINITY_STATION        614
+#define MUS_INFINITY_SPACE          615
+#define MUS_INFINITY_REST           616
+#define MUS_INFINITY_BOSS           617
+
 #define MUS_ROUTE118                0x7FFF  // Map is split into 2 music sections. controlled by GetCurrLocationDefaultMusic().
 
 #define MUS_NONE                    0xFFFF

@@ -616,6 +616,14 @@ gSongTable::
 	song ph_nurse_blend, MUSIC_PLAYER_SE2, 2
 	song ph_nurse_held, MUSIC_PLAYER_SE2, 2
 	song ph_nurse_solo, MUSIC_PLAYER_SE2, 2
+	song mus_infinity_title, MUSIC_PLAYER_BGM, 0
+	song mus_infinity_meteor, MUSIC_PLAYER_BGM, 0
+	song mus_infinity_moon, MUSIC_PLAYER_BGM, 0
+	song mus_infinity_crystal, MUSIC_PLAYER_BGM, 0
+	song mus_infinity_station, MUSIC_PLAYER_BGM, 0
+	song mus_infinity_space, MUSIC_PLAYER_BGM, 0
+	song mus_infinity_rest, MUSIC_PLAYER_BGM, 0
+	song mus_infinity_boss, MUSIC_PLAYER_BGM, 0
 
 	.align 2
 dummy_song_header:

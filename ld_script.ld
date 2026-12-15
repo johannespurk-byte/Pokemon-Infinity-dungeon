@@ -1236,6 +1236,14 @@ SECTIONS {
         sound/songs/midi/ph_nurse_blend.o(.rodata);
         sound/songs/midi/ph_nurse_held.o(.rodata);
         sound/songs/midi/ph_nurse_solo.o(.rodata);
+        sound/songs/midi/mus_infinity_title.o(.rodata);
+        sound/songs/midi/mus_infinity_meteor.o(.rodata);
+        sound/songs/midi/mus_infinity_moon.o(.rodata);
+        sound/songs/midi/mus_infinity_crystal.o(.rodata);
+        sound/songs/midi/mus_infinity_station.o(.rodata);
+        sound/songs/midi/mus_infinity_space.o(.rodata);
+        sound/songs/midi/mus_infinity_rest.o(.rodata);
+        sound/songs/midi/mus_infinity_boss.o(.rodata);
     } > ROM =0
 
     lib_rodata :

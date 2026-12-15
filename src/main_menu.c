@@ -9,6 +9,7 @@
 #include "event_data.h"
 #include "field_effect.h"
 #include "gpu_regs.h"
+#include "infinity_dungeon.h"
 #include "graphics.h"
 #include "international_string_util.h"
 #include "link.h"
@@ -1059,7 +1060,15 @@ static void Task_HandleMainMenuAPressed(u8 taskId)
             default:
                 gPlttBufferUnfaded[0] = RGB_BLACK;
                 gPlttBufferFaded[0] = RGB_BLACK;
-                gTasks[taskId].func = Task_NewGameBirchSpeech_Init;
+                if (INFINITY_DUNGEON_MODE)
+                {
+                    SetMainCallback2(CB2_InitInfinityStarterSelect);
+                    DestroyTask(taskId);
+                }
+                else
+                {
+                    gTasks[taskId].func = Task_NewGameBirchSpeech_Init;
+                }
                 break;
             case ACTION_CONTINUE:
                 gPlttBufferUnfaded[0] = RGB_BLACK;
@@ -1114,7 +1123,7 @@ static void Task_HandleMainMenuBPressed(u8 taskId)
             RemoveScrollIndicatorArrowPair(gTasks[taskId].tScrollArrowTaskId);
         sCurrItemAndOptionMenuCheck = 0;
         FreeAllWindowBuffers();
-        SetMainCallback2(CB2_InitTitleScreen);
+        SetMainCallback2(INFINITY_DUNGEON_MODE ? CB2_InitInfinityTitle : CB2_InitTitleScreen);
         DestroyTask(taskId);
     }
 }
