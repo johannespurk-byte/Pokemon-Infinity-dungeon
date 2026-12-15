@@ -475,11 +475,11 @@ If you aren't in the pokeemerald directory already, then **change directory** to
 ```bash
 cd pokeemerald
 ```
-To build **pokeemerald.gba** (Note: to speed up builds, see [Parallel builds](#parallel-builds)):
+To build **Pokemon-Infinity-dungeon.gba** (Note: to speed up builds, see [Parallel builds](#parallel-builds)):
 ```bash
 make
 ```
-If it has built successfully you will have the output file **pokeemerald.gba** in your project folder.
+If it has built successfully you will have the output file **Pokemon-Infinity-dungeon.gba** in your project folder.
 <details>
 <summary>Note for Windows...</summary>
 > If you switched terminals since the last build (e.g. from msys2 to WSL1), you must run `make clean-tools` once before any subsequent `make` commands.
@@ -627,7 +627,7 @@ To compile the `modern` target with this toolchain, the subdirectories `lib`, `i
 
 ### Building with debug info under a modern toolchain
 
-To build **pokeemerald.elf** with debug symbols under a modern toolchain:
+To build **Pokemon-Infinity-dungeon.elf** with debug symbols under a modern toolchain:
 ```bash
 make modern DINFO=1
 ```
