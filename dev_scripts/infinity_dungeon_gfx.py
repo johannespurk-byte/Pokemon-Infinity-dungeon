@@ -288,6 +288,7 @@ TYPES = [  # dark, mid, light, shape; indexed by type id (9 is the unused ??? ty
     ("187028", "48b040", "b8f088", "leaf"), ("b07800", "f0c010", "f8f8a8", "bolt"),
     ("b02868", "f060a0", "f8c0e0", "ring"), ("3890b0", "80d8e8", "f0f8f8", "crystal"),
     ("4018a0", "7848f0", "c0b0f8", "flame"), ("181820", "504058", "a088a0", "wing"),
+    ("b04890", "f080c0", "fff0f8", "star"),
 ]
 BOLT = ["......3333......", ".....33332......", ".....3332.......", "....33332.......", "....3332........", "...33322222.....",
         "...33333332.....", "....1113332.....", "......3332......", ".....3332.......", ".....332........", "....332.........",
@@ -496,6 +497,8 @@ def make_hud():
     nebula_panel("hud_bottom", 240, 16, "bottom", False, 0)
     nebula_panel("hud_banner", 176, 32, "banner", True)
     nebula_panel("hud_menu", 208, 80, "menu", True)
+    nebula_panel("hud_item", 176, 24, "item", True)
+    nebula_panel("hud_options", 208, 96, "options", True)
     nebula_panel("hud_goal", 72, 16, "goal", True)
     nebula_panel("hud_info", 240, 40, "info", False, 0)
     buttons = grid(16, 32)  # round A and B buttons

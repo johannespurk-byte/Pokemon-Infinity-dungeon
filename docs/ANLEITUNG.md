@@ -4,17 +4,68 @@
 
 | Taste | Wirkung |
 | --- | --- |
-| Steuerkreuz | Laufen, in Menüs auswählen |
+| Steuerkreuz | Laufen, in Menüs auswählen und ändern |
 | A | Spezialattacke A, Pokémon am Rastplatz aufnehmen, bestätigen |
-| B | Spezialattacke B von Hand auslösen |
+| B | Spezialattacke B von Hand auslösen, in Menüs zurück |
 | START | Pause |
 | SELECT (in der Pause) | Aufgeben und zurück zur Starterwahl |
 
 Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 
+## Hauptmenü
+
+| Punkt | Inhalt |
+| --- | --- |
+| Neues Spiel | Ein zufälliger Starter für jeden Typ |
+| Challenge | Starter aus nur einem Typ oder einer Region |
+| Rekorde | Deine höchsten Etagen |
+| Optionen | Schwierigkeit, Ton und Anzeige |
+
+## Pokémon
+
+Es gibt alle 1025 Pokémon von Kanto bis Paldea, dazu 57 Regionalformen aus Alola, Galar, Hisui und Paldea. Alle können als Gegner, Begleiter und bei Entwicklungen vorkommen. Auch der Typ Fee ist dabei.
+
+Grundwerte, Attacken und Entwicklungslevel stammen aus Gangster Outbreak mit der Balance von Tribunal Arma. Sie weichen deshalb zum Teil von den offiziellen Spielen ab.
+
+## Challenge
+
+![Challenge](images/challenge.png)
+
+Im Hauptmenü steht unter „Neues Spiel“ der Punkt **Challenge**. Dort legst du die Starter fest:
+
+- **Typ:** Alle Starter haben denselben Typ. Es stehen bis zu 18 bereit.
+- **Region:** Alle Starter kommen aus Kanto, Johto, Hoenn, Sinnoh, Einall, Kalos, Alola, Galar, Hisui oder Paldea.
+
+Beides lässt sich verbinden, zum Beispiel Feuer und Hoenn. Nur Hisui mit Fee geht nicht, dort gibt es kein passendes Pokémon. Bei seltenen Verbindungen können auch stärkere Starter dabei sein.
+
+Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im normalen Spiel. Jede Challenge hat ihren eigenen Rekord. Nach einer Niederlage geht es mit denselben Regeln weiter, mit B kommst du zurück und kannst sie ändern.
+
+## Rekorde
+
+![Rekorde](images/rekorde.png)
+
+Die Tabelle zeigt deine höchste Etage für jeden Typ und jede Region. „Alle Typen“ und „Alle“ zusammen ist das normale Spiel. Mit dem Steuerkreuz blätterst du, mit A wechselst du die Schwierigkeit.
+
+Rekorde und Optionen bleiben gespeichert, auch wenn du das Spiel ausschaltest.
+
+## Optionen
+
+![Optionen](images/optionen.png)
+
+| Option | Wirkung |
+| --- | --- |
+| Schwierigkeit | Leicht: Gegner haben 70 % ihrer KP und 60 % Angriff. Normal. Schwer: 130 % KP und 140 % Angriff. Jede Stufe hat eigene Rekorde |
+| B automatisch | Aus: Du löst Attacke B immer selbst aus |
+| Schadenszahlen | Zeigt den Schaden bei jedem Treffer |
+| Bildwackeln | Das Bild wackelt bei starken Attacken |
+| Musik | Aus, Leise, Mittel oder Laut |
+| Soundeffekte | Töne von Attacken, Menüs und Pokémon |
+| Ton | Mono oder Stereo. Stereo klingt mit Kopfhörern besser |
+| Rekorde löschen | Löscht alle Rekorde. Du musst zweimal A drücken |
+
 ## Ablauf
 
-1. Wähle einen von 17 Startern, einen für jeden Typ. Sie werden bei jedem Versuch neu ausgewürfelt. Du beginnst auf Level 5.
+1. Wähle einen von 18 Startern, einen für jeden Typ. Sie werden bei jedem Versuch neu ausgewürfelt. Du beginnst auf Level 5.
 2. Besiege auf jeder Etage **alle Gegner** und erfülle das **Ziel**. Erst dann öffnet sich das Portal.
 3. Folge dem Stern zum Portal. Beim Durchgehen bekommst du ein Viertel deiner KP zurück.
 
@@ -45,7 +96,7 @@ Ab Etage 101 geht es wieder mit der Meteoritenhöhle los. Ein Ende gibt es nicht
 
 - **Automatisch:** die schwächste Attacke vom Typ deines Starters, etwa alle halbe Sekunde. Schnelle Pokémon greifen etwas öfter an.
 - **A:** fünf Schüsse schnell hintereinander, die Gegner durchdringen. Nach 3 Sekunden wieder bereit. Auf Level 16 und 32 wird A stärker, oft mit einer neuen Attacke.
-- **B:** Auf Level 10 und danach alle 5 Level wählst du aus bis zu vier Attacken. Angeboten wird, was dein Pokémon auf diesem Level gelernt hat, dazu passende TM-Attacken. B löst von selbst aus, sobald es aufgeladen und ein Gegner in Reichweite ist.
+- **B:** Auf Level 10 und danach alle 5 Level wählst du aus bis zu vier Attacken. Angeboten wird, was dein Pokémon auf diesem Level gelernt hat, dazu passende TM-Attacken. B löst von selbst aus, sobald es aufgeladen und ein Gegner in Reichweite ist. In den Optionen kannst du das abschalten. Bis Level 10 steht unten im Bild „Ab Lv10“.
 
 ![Attacke wählen](images/attackenwahl.png)
 
@@ -87,7 +138,9 @@ Totem-, Mega- und legendäre Pokémon lassen eine Truhe und eine Beere fallen.
 
 ![Bosskampf](images/boss.png)
 
-Die Bosse der Reihe nach: Lunatone, Solrock, Starmie, Metagross, Jirachi, Deoxys, Mewtu, Rayquaza. Danach beginnt die Reihe von vorn.
+Die 22 Bosse der Reihe nach: Lunatone, Solrock, Starmie, Bronzong, Metagross, Beheeyem, Jirachi, Magnezone, Orbeetle, Deoxys, Nihilego, Clefable, Mewtwo, Palkia, Dialga, Celesteela, Lunala, Solgaleo, Giratina, Rayquaza, Necrozma, Eternatus. Danach beginnt die Reihe von vorn.
+
+Als Mega-Pokémon kommen alle vor, die eine Mega-Entwicklung haben. Sie sehen aus wie die normale Form und tragen eine Aura. Die stärksten legendären Pokémon erscheinen erst auf höheren Etagen.
 
 ## Items
 
@@ -114,14 +167,14 @@ Die Boni gelten bis zum Ende des Versuchs.
 - **Fangen:** Manchmal taucht ein seltenes Pokémon auf und läuft weg. Hol es ein, dann kommt es sofort ins Team.
 - **Kämpfen:** Bis zu drei Begleiter folgen dir und greifen mit an. Beim vierten geht der, der am längsten dabei ist.
 
-Du und deine Begleiter entwickeln sich auf dem üblichen Level. Wer sonst einen Stein oder Tausch braucht, entwickelt sich auf Level 32, bei Freundschaft auf Level 18. Bei mehreren Möglichkeiten entscheidet der Zufall.
+Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst einen Stein oder Tausch braucht, entwickelt sich auf Level 32, bei Freundschaft auf Level 18. Eine zweite Entwicklung dieser Art kommt frühestens 8 Level nach der ersten, spätestens auf Level 50. Bei mehreren Möglichkeiten entscheidet der Zufall.
 
 ![Rastplatz](images/rastplatz.png)
 
 ## Gut zu wissen
 
-- Es gibt **keinen Spielstand**. Der Rekord gilt, bis du das Spiel ausschaltest. Nutze für Pausen die Speicherstände deines Emulators.
-- Die Namen der Pokémon und Attacken sowie das Hauptmenü sind noch englisch.
+- Ein laufender Versuch wird **nicht gespeichert**, nur Rekorde und Optionen. Nutze für Pausen die Speicherstände deines Emulators.
+- Die Namen der Pokémon und Attacken sind noch englisch.
 - Im Intro überspringen A, B, START und SELECT zum Titelbild.
 
 ## Tipps

@@ -1048,6 +1048,25 @@ u8 CreateMonIcon(u16 species, void (*callback)(struct Sprite *), s16 x, s16 y, u
     return spriteId;
 }
 
+// For icons that are not in gMonIconTable
+u8 CreateMonIconFromTiles(const u8 *tiles, u16 paletteTag, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority)
+{
+    u8 spriteId;
+    struct MonIconSpriteTemplate iconTemplate =
+    {
+        .oam = &sMonIconOamData,
+        .image = tiles,
+        .anims = sMonIconAnims,
+        .affineAnims = sMonIconAffineAnims,
+        .callback = callback,
+        .paletteTag = paletteTag,
+    };
+
+    spriteId = CreateMonIconSprite(&iconTemplate, x, y, subpriority);
+    UpdateMonIconFrame(&gSprites[spriteId]);
+    return spriteId;
+}
+
 u8 CreateMonIconNoPersonality(u16 species, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority, bool32 handleDeoxys)
 {
     u8 spriteId;

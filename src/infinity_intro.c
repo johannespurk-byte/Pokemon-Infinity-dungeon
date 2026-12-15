@@ -4,10 +4,10 @@
 #include "decompress.h"
 #include "gpu_regs.h"
 #include "infinity_dungeon.h"
+#include "infinity_mons.h"
 #include "international_string_util.h"
 #include "main.h"
 #include "m4a.h"
-#include "main_menu.h"
 #include "malloc.h"
 #include "menu.h"
 #include "palette.h"
@@ -101,6 +101,10 @@ static const u8 sText_Guardians2[] = _("je tiefer, desto mächtiger.");
 static const u8 sText_Captives1[] = _("Viele Pokémon sind dort gefangen.");
 static const u8 sText_Captives2[] = _("Nur du kannst sie befreien!");
 static const u8 sText_PressStart[] = _("Drücke START");
+static const u8 sText_Copyright[] = _("2027 WARGUN"); // After the sign below
+
+// The font has no copyright sign. One bit per pixel, the lowest one is on the left.
+static const u16 sCopyrightSign[] = {0x07C, 0x082, 0x139, 0x145, 0x105, 0x145, 0x139, 0x082, 0x07C};
 
 static const u8 *const sPageTexts[PAGE_COUNT][2] =
 {
@@ -110,7 +114,7 @@ static const u8 *const sPageTexts[PAGE_COUNT][2] =
     [PAGE_CAPTIVES]  = {sText_Captives1, sText_Captives2},
 };
 
-static const u16 sCaptives[CAGE_COUNT] = {SPECIES_PIKACHU, SPECIES_EEVEE, SPECIES_JIGGLYPUFF, SPECIES_TOGEPI};
+static const u16 sCaptives[CAGE_COUNT] = {MON_PIKACHU, MON_EEVEE, MON_JIGGLYPUFF, MON_TOGEPI};
 
 static const struct BgTemplate sBgTemplates[] =
 {
@@ -137,7 +141,7 @@ static const struct BgTemplate sBgTemplates[] =
 static const struct WindowTemplate sWindows[] =
 {
     {
-        .bg = 0, .tilemapLeft = 1, .tilemapTop = 15, .width = 28, .height = 4,
+        .bg = 0, .tilemapLeft = 1, .tilemapTop = 15, .width = 28, .height = 5,
         .paletteNum = PAL_TEXT, .baseBlock = 1,
     },
     DUMMY_WIN_TEMPLATE,
@@ -243,6 +247,7 @@ static void VBlankCB_Intro(void)
 
 static void RunScreen(void)
 {
+    UpdateInfinityMusicVolume();
     sIntro.timer++;
     // The space picture drifts by slowly
     SetGpuReg(REG_OFFSET_BG2HOFS, gMain.vblankCounter1 >> 3);
@@ -345,7 +350,7 @@ static void SetUpScreen(void)
     LoadPalette(sTextPal, BG_PLTT_ID(PAL_TEXT), PLTT_SIZE_4BPP);
     LoadSpriteSheets(sSpriteSheets);
     LoadSpritePalettes(sSpritePalettes);
-    LoadMonIconPalettes();
+    LoadInfinityMonPalettes();
 
     for (i = 0; i < SHOOTING_STARS; i++)
     {
@@ -408,7 +413,7 @@ static void StartPage(u32 page)
     case PAGE_GUARDIANS:
         CreateGlidingPic(0, SPECIES_RAYQUAZA, 48, 60);
         CreateGlidingPic(1, SPECIES_DEOXYS, 192, 60);
-        PlayCry_Normal(SPECIES_RAYQUAZA, 0);
+        PlayInfinityCry(MON_RAYQUAZA);
         break;
     case PAGE_CAPTIVES:
         for (i = 0; i < ARRAY_COUNT(sIntro.picIds); i++)
@@ -418,7 +423,7 @@ static void StartPage(u32 page)
         }
         for (i = 0; i < CAGE_COUNT; i++)
         {
-            sIntro.captiveSpriteIds[i] = CreateMonIcon(sCaptives[i], SpriteCB_Glide, DISPLAY_WIDTH + 30 + i * 50, 96 - (i % 2) * 14, 20, 0, TRUE);
+            sIntro.captiveSpriteIds[i] = CreateInfinityMonIcon(sCaptives[i], SpriteCB_Glide, DISPLAY_WIDTH + 30 + i * 50, 96 - (i % 2) * 14, 20);
             sIntro.cageSpriteIds[i] = CreateSprite(&sCageTemplate, DISPLAY_WIDTH + 30 + i * 50, 96 - (i % 2) * 14, 10);
             gSprites[sIntro.captiveSpriteIds[i]].data[6] = 42 + i * 52;
             gSprites[sIntro.cageSpriteIds[i]].data[6] = 42 + i * 52;
@@ -431,6 +436,7 @@ static void StartPage(u32 page)
 void CB2_InitInfinityIntro(void)
 {
     SetUpScreen();
+    LoadInfinitySave();
     sIntro.page = PAGE_SPACE;
     ShowPageText(PAGE_SPACE);
     ShowBg(0);
@@ -439,6 +445,7 @@ void CB2_InitInfinityIntro(void)
     BeginNormalPaletteFade(PALETTES_ALL, 2, 16, 0, RGB_BLACK);
     SetVBlankCallback(VBlankCB_Intro);
     PlayBGM(MUS_INFINITY_TITLE);
+    UpdateInfinityMusicVolume();
     SetMainCallback2(CB2_Intro);
 }
 
@@ -473,6 +480,30 @@ static void CB2_Intro(void)
     RunScreen();
 }
 
+static void PrintCopyright(void)
+{
+    u32 x, y;
+    u32 left = (28 * 8 - 12 - GetStringWidth(FONT_SMALL, sText_Copyright, 0)) / 2;
+
+    for (y = 0; y < ARRAY_COUNT(sCopyrightSign); y++)
+    {
+        for (x = 0; x < 9; x++)
+        {
+            if (sCopyrightSign[y] & (1 << x))
+                FillWindowPixelRect(0, PIXEL_FILL(2), left + x, 29 + y, 1, 1);
+        }
+    }
+    AddTextPrinterParameterized3(0, FONT_SMALL, left + 12, 27, sTextColor, TEXT_SKIP_DRAW, sText_Copyright);
+}
+
+static void ShowPressStart(bool32 show)
+{
+    FillWindowPixelRect(0, PIXEL_FILL(0), 0, 12, 28 * 8, 15);
+    if (show)
+        PrintCentered(12, sTextColorTitle, sText_PressStart);
+    CopyWindowToVram(0, COPYWIN_GFX);
+}
+
 void CB2_InitInfinityTitle(void)
 {
     SetUpScreen();
@@ -480,7 +511,8 @@ void CB2_InitInfinityTitle(void)
     CreateGlidingPic(0, SPECIES_CHARIZARD, 40, 104);
     CreateGlidingPic(1, SPECIES_GENGAR, 200, 104);
     FillWindowPixelBuffer(0, PIXEL_FILL(0));
-    PrintCentered(17, sTextColorTitle, sText_PressStart);
+    PrintCopyright();
+    PutWindowTilemap(0);
     CopyWindowToVram(0, COPYWIN_FULL);
     ShowBg(0);
     ShowBg(1);
@@ -500,7 +532,7 @@ static void CB2_Title(void)
     {
         if (!gPaletteFade.active)
         {
-            SetMainCallback2(CB2_InitMainMenu);
+            SetMainCallback2(CB2_InitInfinityMenu);
             return;
         }
     }
@@ -511,7 +543,7 @@ static void CB2_Title(void)
     }
     else if (JOY_NEW(A_BUTTON | START_BUTTON) && !gPaletteFade.active)
     {
-        PlaySE(SE_SELECT);
+        PlayInfinitySE(SE_SELECT);
         FadeOutBGM(4);
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
         sIntro.leaving = TRUE;
@@ -520,14 +552,8 @@ static void CB2_Title(void)
     // The logo hovers, and the text blinks
     SetGpuReg(REG_OFFSET_BG1VOFS, Sin((sIntro.timer * 2) & 0xFF, 3) & 0x1FF);
     if (sIntro.timer % 64 == 0)
-    {
-        PutWindowTilemap(0);
-        CopyBgTilemapBufferToVram(0);
-    }
+        ShowPressStart(TRUE);
     else if (sIntro.timer % 64 == 44)
-    {
-        ClearWindowTilemap(0);
-        CopyBgTilemapBufferToVram(0);
-    }
+        ShowPressStart(FALSE);
     RunScreen();
 }

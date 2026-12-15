@@ -4,7 +4,7 @@ Ein endloser Dungeon-Crawler im Weltraum für den Game Boy Advance, gebaut auf B
 
 ![Titelbild](docs/images/titel.png)
 
-Du wählst einen zufällig ausgewürfelten Starter und kämpfst dich in Echtzeit durch Höhlen, die jedes Mal anders aussehen. Wer verliert, fängt von vorn an.
+Du wählst einen zufällig ausgewürfelten Starter und kämpfst dich in Echtzeit durch Höhlen, die jedes Mal anders aussehen. Wer verliert, fängt von vorn an. Dabei sind alle 1025 Pokémon von Kanto bis Paldea und die Regionalformen. Im Challenge-Modus legst du Typ und Region der Starter fest.
 
 | Starterwahl | Attacke wählen | Bosskampf |
 | --- | --- | --- |
@@ -29,3 +29,5 @@ Danach liegt `Pokemon-Infinity-dungeon.gba` im Projektordner. Die ROM selbst wir
 ## Hinweis
 
 Dies ist ein privates Fanprojekt. Pokémon gehört Nintendo, Creatures und GAME FREAK. Die Grundlage stammt vom Projekt [pret](https://pret.github.io/).
+
+Werte, Icons und Rufe der Pokémon stammen aus Pokémon Gangster Outbreak (mit der Balance von Pokémon Tribunal Arma) und damit aus der pokeemerald-expansion: "Based off RHH's pokeemerald-expansion 1.17.2 https://github.com/rh-hideout/pokeemerald-expansion/"

@@ -4,14 +4,17 @@
 
 | Datei | Inhalt |
 | --- | --- |
-| `src/infinity_dungeon.c` | Das ganze Spiel: Starterwahl, Etagen, Kampf, Items, Team, Anzeige |
+| `src/infinity_dungeon.c` | Das ganze Spiel: Hauptmenü, Starterwahl, Challenge, Rekorde, Optionen, Etagen, Kampf, Items, Team, Anzeige |
+| `src/infinity_mons.c`, `include/infinity_mons.h` | Zugriff auf die Pokémon: Werte, Icons, Rufe, Typentabelle |
+| `src/data/infinity_mons/`, `include/constants/infinity_mons.h`, `sound/infinity_cries.inc` | Erzeugte Daten aller Pokémon und Attacken. Nicht von Hand ändern |
+| `dev_scripts/infinity_dungeon_mons.py` | Erzeugt diese Daten aus einem anderen Projekt |
 | `src/infinity_intro.c` | Intro und Titelbild |
 | `include/infinity_dungeon.h` | Schalter `INFINITY_DUNGEON_MODE` und gemeinsame Funktionen |
 | `dev_scripts/infinity_dungeon_gfx.py` | Erzeugt alle Bilder in `graphics/infinity_dungeon/` |
 | `dev_scripts/infinity_dungeon_music.py` | Erzeugt die acht Musikstücke `sound/songs/midi/mus_infinity_*.mid` |
 | `sound/voicegroups/infinity_dungeon.inc` | Instrumente der Musik |
 
-Mit dem Originalspiel verbunden ist das an zwei Stellen: `src/intro.c` startet das eigene Intro, und `src/main_menu.c` öffnet bei „NEW GAME“ die Starterwahl. Steht `INFINITY_DUNGEON_MODE` auf `FALSE`, startet wieder das normale Pokémon Emerald.
+Mit dem Originalspiel verbunden ist das vor allem in `src/intro.c`, das das eigene Intro startet. `src/sound.c` und `src/pokemon_icon.c` haben je eine zusätzliche Funktion für die neuen Pokémon. Das originale Hauptmenü in `src/main_menu.c` und das Optionsmenü werden nicht mehr benutzt. Steht `INFINITY_DUNGEON_MODE` auf `FALSE`, startet wieder das normale Pokémon Emerald.
 
 ## Bauen
 
@@ -41,12 +44,32 @@ Alles steht in `src/infinity_dungeon.c`:
 | Wie starke Arten auf welcher Etage vorkommen | `sEnemyStatTotals` |
 | Bosse | `sBossSpecies` |
 | Inhalt der Truhen | `sChestItems` |
-| Auswahl der Starter | `GenerateStarters` |
+| Auswahl der Starter | `GenerateStarters`, `sStarterStatTotals` |
+| Regeln der Challenge | `IsAllowedStarter`, `sMonoTypeLimits` |
+| Stärke der Schwierigkeitsstufen | `sEnemyHpFactors`, `sEnemyAttackFactors` |
+| Name und Jahr im Titelbild | `sText_Copyright` in `src/infinity_intro.c` |
 | Reihenfolge der Höhlen und ihre Musik | `sCaveThemes`, `sThemeSongs` |
 
 Zeiten werden in Bildern gezählt, 60 sind etwa eine Sekunde.
 
 `MAX_ENEMIES` darf höchstens 32 sein (wegen `hitMask`). `FLOORS_PER_CAVE` muss ein Vielfaches von `FLOORS_PER_BLOCK` sein.
+
+## Pokémon
+
+Das Spiel benutzt eigene Nummern (`MON_...` und `ATTACK_...`) und eigene Tabellen. Die Originaltabellen von Emerald kennen nur die Pokémon bis Hoenn und bleiben unverändert. Bis 1025 entsprechen die Nummern dem Nationalen Pokédex, danach folgen die Regionalformen.
+
+Die Daten werden aus der fertig gebauten ROM von Pokémon Gangster Outbreak gelesen. So übernimmst du dort geänderte Werte:
+
+```bash
+python3 dev_scripts/infinity_dungeon_mons.py "/pfad/zu/Pokemon Gangster Outbreak"
+make -j$(nproc)
+```
+
+Die Positionen der Werte stehen oben im Skript und passen zur pokeemerald-expansion 1.17.2. Bei einer anderen Version müssen sie vielleicht angepasst werden.
+
+## Spielstand
+
+Rekorde und Optionen stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur, muss `SAVE_VERSION` erhöht werden. Alte Rekorde gehen dann verloren.
 
 ## Grafik und Musik ändern
 
@@ -62,6 +85,7 @@ Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.
 
 ## Worauf man achten muss
 
+- **ROM:** etwa 66 % von 32 MB sind belegt. Davon entfallen rund 6 MB auf die neuen Rufe.
 - **Compiler:** Der Code wird mit `agbcc` (C89) übersetzt. Variablen müssen am Anfang eines Blocks stehen, und Warnungen brechen den Bau ab.
 - **Speicher:** EWRAM ist zu etwa 95 % und IWRAM zu etwa 94 % belegt. Größere Daten gehören in den Heap (`struct Dungeon`) oder ins ROM.
 - **Tempo:** Die Leisten werden getrennt vom Rest der Anzeige neu gezeichnet (`redrawBars`). Wird jedes Mal alles gezeichnet, ruckelt das Spiel.
@@ -73,6 +97,6 @@ Der Check in `.github/workflows/build.yml` baut die ROM. Er startet nur von Hand
 
 ## Noch offen
 
-- Spielstand und dauerhafter Rekord
-- Deutsche Namen für Pokémon und Attacken, deutsches Hauptmenü
+- Laufenden Versuch speichern und fortsetzen
+- Deutsche Namen für Pokémon und Attacken
 - Schwierigkeit in den hohen Etagen ausgiebig testen
