@@ -56,6 +56,9 @@ Alles steht in `src/infinity_dungeon.c`:
 | Farben der Minikarte | `MAP_COLOR_FLOOR` und die Werte daneben |
 | Inhalt der Truhen | `sChestItems` |
 | Auswahl der Starter | `GenerateStarters`, `sStarterStatTotals` |
+| Tages-Challenge: Ziele, Belohnung, Bedingungen | `sDailyGoals`, `sDailyStardust`, `sConditions` |
+| Welcher Tag welche Regeln hat | `SetUpDailyChallenge` |
+| Was eine Bedingung bewirkt | alle Stellen mit `HasCondition` |
 | Regeln der Challenge | `IsAllowedStarter`, `sMonoTypeLimits` |
 | Stärke der Schwierigkeitsstufen | `sEnemyHpFactors`, `sEnemyAttackFactors` |
 | Name und Jahr im Titelbild | `sText_Copyright` in `src/infinity_intro.c` |
@@ -94,7 +97,9 @@ Das Pokémon des Spielers steht in `gInfinityPlayerMon`, ob verschmolzen oder ni
 
 ## Spielstand
 
-Rekorde, Optionen, Sternenstaub, Verbesserungen, Pokédex, Erfolge und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0. Deshalb steht Neues zum Versuch in `struct RunExtra` und nicht in `struct Run`. Neue Erfolge gehören ans Ende der Liste, neue Optionen hinter `OPTION_MAP`.
+Rekorde, Optionen, Sternenstaub, Verbesserungen, Pokédex, Erfolge und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0. Deshalb steht Neues zum Versuch in `struct RunExtra` und nicht in `struct Run`.
+
+Die Tages-Challenge hat mit `dailyRun` und `dailyExtra` einen eigenen Speicherplatz. Das Datum kommt aus der Echtzeituhr des Moduls (`ReadDailyDay`). Neue Erfolge gehören ans Ende der Liste, neue Optionen hinter `OPTION_MAP`.
 
 ## Grafik und Musik ändern
 

@@ -21,8 +21,8 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 | --- | --- |
 | Fortsetzen | Weiter am letzten Rastplatz. Erscheint, sobald einer gespeichert ist |
 | Normalmodus | 100 Etagen, am Ende wartet der Endboss |
-| Endlosmodus | Es geht immer weiter. Nur hier gibt es Fusionen |
-| Challenge | Endlosmodus mit Startern aus nur einem Typ oder einer Region |
+| Endlosmodus | Es geht immer weiter. Nur hier gibt es Fusionen. Öffnet sich, wenn du den Normalmodus geschafft hast |
+| Challenge | Jeden Tag eine neue Aufgabe, oder Endlosmodus mit eigenen Regeln |
 | Sternenshop | Dauerhafte Verbesserungen für Sternenstaub |
 | Pokédex | Alle Pokémon, die du besiegt oder im Team hattest |
 | Erfolge | Besondere Ziele, die Sternenstaub bringen |
@@ -38,6 +38,8 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 | Fusionen und DNA-Keile | Nein | Ja |
 | Belohnung | Beim Sieg 500 Sternenstaub, beim ersten Mal dazu der Erfolg „Champion“ mit 1000 | Sternenstaub für jeden Gegner, wie im Normalmodus |
 | Rekord | Eigener Rekord je Schwierigkeit | Rekorde für jeden Typ und jede Region |
+
+**Der Endlosmodus ist am Anfang gesperrt.** Schaffe zuerst einmal alle 100 Etagen im Normalmodus, egal auf welcher Schwierigkeit. Danach bleibt er offen. Hast du noch einen älteren Versuch im Endlosmodus gespeichert, kannst du ihn mit „Fortsetzen“ weiterspielen.
 
 In beiden Modi beginnst du mit einem von 18 zufälligen Startern oder einem gefangenen Shiny.
 
@@ -62,7 +64,7 @@ Grundwerte, Attacken und Entwicklungslevel stammen aus Gangster Outbreak mit der
 
 Den Stern bekommt alles, was du spielst, rettest oder fängst, und alles, wozu es sich entwickelt. Auch besiegte Totem-, Mega- und legendäre Pokémon sowie Bosse zählen dazu. Schillernde musst du fangen.
 
-Drücke A, um mit dem Pokémon den Endlosmodus zu beginnen. Schwächere und gefangene Shinys sind kostenlos, stärkere kosten bei jedem Start Sternenstaub, zum Beispiel Mewtu 640. Einige wenige wie Ditto kennen keine passende Attacke und lassen sich nicht spielen.
+Drücke A, um mit dem Pokémon den Endlosmodus zu beginnen. Solange er gesperrt ist, startet der Normalmodus. Schwächere und gefangene Shinys sind kostenlos, stärkere kosten bei jedem Start Sternenstaub, zum Beispiel Mewtu 640. Einige wenige wie Ditto kennen keine passende Attacke und lassen sich nicht spielen.
 
 ## Shinys
 
@@ -103,7 +105,7 @@ Wie viel Glück du hast, steht in der Pause.
 
 ## Fusionen
 
-Im **Endlosmodus** und in Challenges kannst du dein Pokémon mit einem Helfer verschmelzen. Dafür brauchst du einen **DNA-Keil**. Du bekommst ihn
+Im **Endlosmodus** und in Challenges mit eigenen Regeln kannst du dein Pokémon mit einem Helfer verschmelzen. Dafür brauchst du einen **DNA-Keil**. Du bekommst ihn
 
 - von jedem Boss,
 - manchmal aus einer Truhe,
@@ -129,16 +131,49 @@ Die Wahl kommt gleich bei der Ankunft am Rastplatz. Einen dort gekauften Keil ka
 
 ## Challenge
 
+### Tages-Challenge
+
+![Tages-Challenge](images/tageschallenge.png)
+
+Im Hauptmenü steht unter „Endlosmodus“ der Punkt **Challenge**. Dort wartet jeden Tag eine neue Aufgabe, von Anfang an und ohne Sperre. Das Spiel liest dafür das Datum aus der Uhr deines Emulators. Jeden Tag wechseln:
+
+- **Die Starter:** nur ein Typ, nur eine Region oder beides. Den ganzen Tag stehen dieselben zur Wahl, dazu deine gefangenen Shinys.
+- **Die Schwierigkeit:** Sie gilt nur für die Tages-Challenge, deine Einstellung in den Optionen bleibt.
+- **Die Bedingung:** eine von acht, siehe unten.
+
+| Schwierigkeit | Ziel | Belohnung |
+| --- | --- | --- |
+| Leicht | Etage 10 | 150 Sternenstaub |
+| Normal | Etage 15 | 300 Sternenstaub |
+| Schwer | Etage 20 | 600 Sternenstaub |
+
+| Bedingung | Was sie bedeutet |
+| --- | --- |
+| Einzelkämpfer | Kein Pokémon hilft dir |
+| Glückstag | Du hast Glück 3, auch ohne Shiny |
+| Hordenalarm | Auf jeder Etage ohne Boss lauern Horden |
+| Zerbrechlich | Du hast nur halb so viele KP |
+| Turbogegner | Gegner laufen 30 % schneller |
+| Durststrecke | Es gibt keine Beeren, und das Portal heilt nicht |
+| Dauerfeuer | Gegner schießen doppelt so oft |
+| Glaskanone | Jeder Treffer macht doppelten Schaden, deine und die der Gegner |
+
+Die Belohnung gibt es einmal am Tag. Du darfst es so oft versuchen, wie du willst. Die Tages-Challenge hat einen **eigenen Speicherplatz**: Dein Versuch im Normal- oder Endlosmodus bleibt erhalten. Nach einer Niederlage machst du auf derselben Seite mit A am letzten Rastplatz weiter, mit START beginnst du neu. Am nächsten Tag ist der alte Versuch weg.
+
+Kennt dein Emulator das Datum nicht, sind die Challenges nummeriert. Die nächste kommt dann, sobald du eine geschafft hast.
+
+### Eigene Regeln
+
 ![Challenge](images/challenge.png)
 
-Im Hauptmenü steht unter „Endlosmodus“ der Punkt **Challenge**. Dort legst du die Starter fest:
+Drücke auf der Seite der Tages-Challenge **SELECT**. Das geht, sobald du den Normalmodus geschafft hast, denn diese Challenges sind endlos. Dort legst du die Starter fest:
 
 - **Typ:** Alle Starter haben denselben Typ. Es stehen bis zu 18 bereit.
 - **Region:** Alle Starter kommen aus Kanto, Johto, Hoenn, Sinnoh, Einall, Kalos, Alola, Galar, Hisui oder Paldea.
 
 Beides lässt sich verbinden, zum Beispiel Feuer und Hoenn. Nur Hisui mit Fee geht nicht, dort gibt es kein passendes Pokémon. Bei seltenen Verbindungen können auch stärkere Starter dabei sein.
 
-Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im Endlosmodus. Gefangene Shinys dürfen immer mitmachen. Jede Challenge hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
+Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im Endlosmodus. Gefangene Shinys dürfen immer mitmachen. Jede dieser Challenges hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
 
 ## Rekorde
 
@@ -387,6 +422,7 @@ Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt 
 | Sammler, Professor | 100 und 500 Pokémon in den Pokédex eintragen | 200, 1000 |
 | Champion | Den Normalmodus schaffen | 1000 |
 | Eins aus zwei | Zwei Pokémon verschmelzen | 100 |
+| Tagessieger, Stammgast | 1 und 7 Tages-Challenges schaffen | 100, 500 |
 
 ## Team
 

@@ -19,6 +19,7 @@
 #include "pokemon.h"
 #include "pokemon_icon.h"
 #include "random.h"
+#include "rtc.h"
 #include "save.h"
 #include "scanline_effect.h"
 #include "sound.h"
@@ -35,7 +36,10 @@
  * Infinity Dungeon: a real-time roguelike that replaces "New Game".
  *
  *  - The normal mode ends after NORMAL_MODE_FLOORS with a final boss. The endless mode goes
- *    on until the player loses. Challenges belong to it as well.
+ *    on until the player loses. Challenges belong to it as well. Both are locked until the
+ *    normal mode is finished once.
+ *  - Each day has a challenge with its own starters, difficulty, condition and last floor.
+ *    See SetUpDailyChallenge. It needs the clock, and has its own place in the save.
  *  - Starter select: one random Pokémon per type, new ones each time. Their attacks
  *    are derived from what they can learn.
  *  - Each floor is generated at random. The portal to the next floor opens once every
@@ -135,6 +139,7 @@
 #define MAX_SPLICERS      9
 #define SPLICER_PRICE     150
 #define VICTORY_STARDUST  500
+#define DAILY_MIN_STARTERS 3
 #define UNREACHED         0xFF
 
 #define POWER_AUTO        40
@@ -239,6 +244,20 @@ enum {
     WIN_CHALLENGE = WIN_BANNER, // Only the challenge screen has it
     WIN_MENU_ITEMS = WIN_BANNER, // Only the main menu has them, one per item
     WIN_OPTIONS = WIN_BANNER,    // Only the options and the records have it
+};
+
+// What is special about a daily challenge
+enum
+{
+    CONDITION_ALONE,
+    CONDITION_LUCKY,
+    CONDITION_HORDES,
+    CONDITION_FRAGILE,
+    CONDITION_FAST,
+    CONDITION_NO_HEALING,
+    CONDITION_RAPID_FIRE,
+    CONDITION_GLASS,
+    CONDITION_COUNT
 };
 
 enum {
@@ -364,6 +383,8 @@ enum {
     ACHIEVEMENT_DEX_500,
     ACHIEVEMENT_NORMAL_MODE,
     ACHIEVEMENT_FUSION,
+    ACHIEVEMENT_DAILY,
+    ACHIEVEMENT_DAILY_7,
     ACHIEVEMENT_COUNT
 };
 
@@ -693,6 +714,10 @@ struct RunExtra
 {
     u16 fusion;     // The Pokémon that the player's one was fused with, or MON_NONE
     u8 splicers;    // Items that allow a fusion
+    u8 dailyGoal;   // The last floor of a daily challenge, or 0 if it is none. normalMode is set as well
+    u16 dailyDay;   // See ReadDailyDay
+    u8 dailyDifficulty;
+    u8 dailyCondition;
 };
 
 // What stays after the game is turned off. Changes to it or struct Run need a new SAVE_VERSION,
@@ -715,6 +740,12 @@ struct SaveData
     u16 normalBest[DIFFICULTY_COUNT];   // Floors reached in the normal mode
     u16 victories;                      // In the normal mode
     struct RunExtra runExtra;           // Saved together with run
+    struct Run dailyRun;                // The saved run of the daily challenge. No species if there is none
+    struct RunExtra dailyExtra;
+    u16 dailyDay;                       // The day that dailyRun and dailyBest belong to
+    u16 dailyBest;                      // Floor reached on this day
+    u16 dailyDone;                      // The last day with a victory
+    u16 dailyCount;                     // Days with a victory
 };
 
 static EWRAM_DATA struct Dungeon *sDungeon = NULL;
@@ -724,6 +755,9 @@ static EWRAM_DATA u16 sCursorPos = 0;
 static EWRAM_DATA u16 sStarterTop = 0;      // The first one in view
 static EWRAM_DATA u16 sShinyCount = 0;      // Caught ones that can be chosen after the starters
 static EWRAM_DATA u8 sChallengeRow = 0;
+static EWRAM_DATA u32 sStarterSeed = 0;
+static EWRAM_DATA bool8 sDailyPage = FALSE;     // The challenge screen shows the daily one
+static EWRAM_DATA u16 sVictoryStardust = 0;
 static EWRAM_DATA u8 sMenuRow = 0;
 static EWRAM_DATA u8 sMenuTop = 0; // The first item in view
 static EWRAM_DATA u8 sUpgradeRow = 0;
@@ -753,6 +787,7 @@ static EWRAM_DATA MainCallback sNextScreen = NULL;
 static void CB2_InitStarterSelect(void);
 static void CB2_StarterSelect(void);
 static void CB2_InitVictory(void);
+static u8 *StringCopyRules(u8 *str);
 static void CB2_Victory(void);
 static void CB2_InitChallengeSelect(void);
 static void CB2_ChallengeSelect(void);
@@ -930,7 +965,8 @@ static const u8 sMenu_NormalModeHelp[] = _("100 Etagen bis zum Endboss");
 static const u8 sMenu_EndlessMode[] = _("Endlosmodus");
 static const u8 sMenu_EndlessModeHelp[] = _("Immer weiter, mit Fusionen");
 static const u8 sMenu_Challenge[] = _("Challenge");
-static const u8 sMenu_ChallengeHelp[] = _("Endlosmodus mit Regeln für deinen Starter");
+static const u8 sMenu_LockedHelp[] = _("Schaffe zuerst den Normalmodus!");
+static const u8 sMenu_ChallengeHelp[] = _("Jeden Tag neu, oder mit eigenen Regeln");
 static const u8 sMenu_Upgrades[] = _("Sternenshop");
 static const u8 sMenu_UpgradesHelp[] = _("Dauerhafte Verbesserungen für Sternenstaub");
 static const u8 sMenu_Dex[] = _("Pokédex");
@@ -991,6 +1027,10 @@ static const u8 sAchievement_NormalMode[] = _("Champion");
 static const u8 sAchievement_NormalModeHelp[] = _("Schaffe den Normalmodus.");
 static const u8 sAchievement_Fusion[] = _("Eins aus zwei");
 static const u8 sAchievement_FusionHelp[] = _("Verschmilz zwei Pokémon im Endlosmodus.");
+static const u8 sAchievement_Daily[] = _("Tagessieger");
+static const u8 sAchievement_DailyHelp[] = _("Schaffe eine Tages-Challenge.");
+static const u8 sAchievement_Daily7[] = _("Stammgast");
+static const u8 sAchievement_Daily7Help[] = _("Schaffe 7 Tages-Challenges.");
 static const u8 sRole_Attacker[] = _("Angreifer: trifft härter");
 static const u8 sRole_Healer[] = _("Heiler: füllt deine KP auf");
 static const u8 sRole_Slower[] = _("Bremser: hält Gegner auf");
@@ -1088,7 +1128,42 @@ static const u8 sText_ArrowRight[] = _("{RIGHT_ARROW}");
 static const u8 sText_PossibleStarters[] = _("Starter zur Auswahl: ");
 static const u8 sText_NoStarters[] = _("Dafür gibt es keine passenden Pokémon.");
 static const u8 sText_RuleHelp[] = _("Gilt nur für deinen Starter.");
-static const u8 sText_RandomHelp[] = _("Gegner und Begleiter bleiben zufällig.");
+static const u8 sText_ToDaily[] = _("SELECT: Tages-Challenge");
+static const u8 sText_ToRules[] = _("SELECT: Eigene Regeln");
+static const u8 sText_Daily[] = _("Tages-Challenge ");
+static const u8 sText_DailyNumber[] = _("Nr. ");
+static const u8 sText_Dot[] = _(".");
+static const u8 sText_DailyYear[] = _(".20");
+static const u8 sText_DailyStarters[] = _("Starter: ");
+static const u8 sText_DailyDifficulty[] = _("Schwierigkeit: ");
+static const u8 sText_DailyGoal[] = _("Ziel: Etage ");
+static const u8 sText_DailyReward[] = _(", Belohnung: ");
+static const u8 sText_DailyStardust[] = _(" Staub");
+static const u8 sText_DailyDone[] = _("Heute geschafft!");
+static const u8 sText_DailyBest[] = _("Heute: Etage ");
+static const u8 sText_DailyOpen[] = _("Heute noch offen");
+static const u8 sText_DailyContinue[] = _("Fortsetzen");
+static const u8 sText_DailyNew[] = _("START: Neu beginnen");
+static const u8 sText_DailyVictory1[] = _("Du hast das Ziel von heute erreicht.");
+static const u8 sText_DailyVictory2[] = _("Morgen gibt es eine neue Challenge!");
+static const u8 sText_DailyVictory2NoClock[] = _("Die nächste Challenge wartet schon!");
+static const u8 sText_DailyNoReward[] = _("Die Belohnung von heute hast du schon.");
+static const u8 sCondition_Alone[] = _("Einzelkämpfer");
+static const u8 sCondition_AloneHelp[] = _("Kein Pokémon hilft dir.");
+static const u8 sCondition_Lucky[] = _("Glückstag");
+static const u8 sCondition_LuckyHelp[] = _("Du hast Glück 3: Shinys, Beeren und mehr.");
+static const u8 sCondition_Hordes[] = _("Hordenalarm");
+static const u8 sCondition_HordesHelp[] = _("Auf jeder Etage lauern Horden.");
+static const u8 sCondition_Fragile[] = _("Zerbrechlich");
+static const u8 sCondition_FragileHelp[] = _("Du hast nur halb so viele KP.");
+static const u8 sCondition_Fast[] = _("Turbogegner");
+static const u8 sCondition_FastHelp[] = _("Gegner laufen um 30 % schneller.");
+static const u8 sCondition_NoHealing[] = _("Durststrecke");
+static const u8 sCondition_NoHealingHelp[] = _("Keine Beeren, und das Portal heilt nicht.");
+static const u8 sCondition_RapidFire[] = _("Dauerfeuer");
+static const u8 sCondition_RapidFireHelp[] = _("Gegner schießen doppelt so oft.");
+static const u8 sCondition_Glass[] = _("Glaskanone");
+static const u8 sCondition_GlassHelp[] = _("Jeder Treffer macht doppelten Schaden.");
 static const u8 sText_Continue[] = _("Weiter");
 static const u8 sText_Back[] = _("Zurück");
 static const u8 sRegion_Kanto[] = _("Kanto");
@@ -1202,7 +1277,8 @@ static const u8 sText_VictoryLine1[] = _("Du hast alle 100 Etagen gemeistert"); 
 static const u8 sText_VictoryLine2[] = _("und den Endboss besiegt!");
 static const u8 sText_VictoryLevel[] = _("Level ");
 static const u8 sText_VictoryDefeated[] = _(", besiegte Gegner: ");
-static const u8 sText_VictoryReward[] = _("Belohnung: 500 Sternenstaub"); // VICTORY_STARDUST
+static const u8 sText_VictoryReward[] = _("Belohnung: ");
+static const u8 sText_VictoryUnlocked[] = _(", Endlosmodus jetzt offen!");
 static const u8 sText_VictoryCount[] = _("Siege: ");
 static const u8 sText_MainMenu[] = _("Hauptmenü");
 
@@ -1283,6 +1359,25 @@ static const struct Option sOptions[OPTION_COUNT] =
 };
 
 // In tenths of the values on the normal difficulty
+// The daily challenges. The difficulty is another one each day
+static const u8 sDailyGoals[DIFFICULTY_COUNT] = {10, 15, 20};
+static const u16 sDailyStardust[DIFFICULTY_COUNT] = {150, 300, 600};
+
+static const struct {
+    const u8 *name;
+    const u8 *help;
+} sConditions[CONDITION_COUNT] =
+{
+    [CONDITION_ALONE] =      {sCondition_Alone,     sCondition_AloneHelp},
+    [CONDITION_LUCKY] =      {sCondition_Lucky,     sCondition_LuckyHelp},
+    [CONDITION_HORDES] =     {sCondition_Hordes,    sCondition_HordesHelp},
+    [CONDITION_FRAGILE] =    {sCondition_Fragile,   sCondition_FragileHelp},
+    [CONDITION_FAST] =       {sCondition_Fast,      sCondition_FastHelp},
+    [CONDITION_NO_HEALING] = {sCondition_NoHealing, sCondition_NoHealingHelp},
+    [CONDITION_RAPID_FIRE] = {sCondition_RapidFire, sCondition_RapidFireHelp},
+    [CONDITION_GLASS] =      {sCondition_Glass,     sCondition_GlassHelp},
+};
+
 static const u8 sEnemyHpFactors[DIFFICULTY_COUNT] = {7, 10, 13};
 static const u8 sEnemyAttackFactors[DIFFICULTY_COUNT] = {6, 10, 14};
 static const u16 sMusicVolumes[MUSIC_LEVEL_COUNT] = {0, 72, 144, 256};
@@ -1319,6 +1414,8 @@ static const struct Achievement sAchievements[ACHIEVEMENT_COUNT] =
     [ACHIEVEMENT_DEX_500] = {sAchievement_Dex500, sAchievement_Dex500Help, 1000},
     [ACHIEVEMENT_NORMAL_MODE] = {sAchievement_NormalMode, sAchievement_NormalModeHelp, 1000},
     [ACHIEVEMENT_FUSION] = {sAchievement_Fusion, sAchievement_FusionHelp, 100},
+    [ACHIEVEMENT_DAILY] = {sAchievement_Daily, sAchievement_DailyHelp, 100},
+    [ACHIEVEMENT_DAILY_7] = {sAchievement_Daily7, sAchievement_Daily7Help, 500},
 };
 
 static const struct Role sRoles[ROLE_COUNT] =
@@ -1865,6 +1962,21 @@ static u32 GetSetting(u32 option)
     return *GetSettingPointer(option);
 }
 
+static bool32 IsDailyRun(void)
+{
+    return sRunExtra.dailyGoal != 0;
+}
+
+static bool32 HasCondition(u32 condition)
+{
+    return IsDailyRun() && sRunExtra.dailyCondition == condition;
+}
+
+static u32 GetDifficulty(void)
+{
+    return IsDailyRun() ? sRunExtra.dailyDifficulty : GetSetting(OPTION_DIFFICULTY);
+}
+
 // The game resets the volume with every song and every cry, so this is called all the time.
 void UpdateInfinityMusicVolume(void)
 {
@@ -2153,10 +2265,16 @@ static void RecordShiny(u16 species, u32 tier)
         sSave.shinyTiers[tier - 2][species / 8] |= 1 << (species % 8);
 }
 
+// 0 if the Pokémon of the player is not shiny
+static u32 GetPlayerTier(void)
+{
+    return sRun.shiny ? max(sRun.shinyTier, 1) : 0;
+}
+
 // 0 to SHINY_TIERS. A shiny Pokémon brings luck to the player.
 static u32 GetLuck(void)
 {
-    return sRun.shiny ? max(sRun.shinyTier, 1) : 0;
+    return HasCondition(CONDITION_LUCKY) ? SHINY_TIERS : GetPlayerTier();
 }
 
 // For the screens outside of the dungeon, which do not need the palettes of it.
@@ -2170,6 +2288,14 @@ static void FreeDungeonPalettes(void)
         FreeSpritePaletteByTag(TAG_PROJECTILES + i);
     FreeSpritePaletteByTag(TAG_PORTAL);
 }
+
+// For Pokémon that were not seen yet, and for what is locked in the main menu
+static const u16 sSilhouette[16] = {
+    0, RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13),
+    RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13),
+};
+
+static const struct SpritePalette sSilhouettePalette = {sSilhouette, TAG_SILHOUETTE};
 
 static void FreeShinyPalettes(void)
 {
@@ -2362,6 +2488,13 @@ static bool32 IsStarterTaken(u16 species)
 }
 
 // Adds random unevolved Pokémon of the type until there are as many starters as wanted.
+// Random() is also called by the VBlank interrupt, so it would not give the same ones again.
+static u16 RandomForStarters(void)
+{
+    sStarterSeed = sStarterSeed * 1103515245 + 24691;
+    return sStarterSeed >> 16;
+}
+
 static void AddStarters(u32 kit, u32 group, u32 wanted, u16 *pool)
 {
     struct StarterMoves moves;
@@ -2381,7 +2514,7 @@ static void AddStarters(u32 kit, u32 group, u32 wanted, u16 *pool)
     }
     while (count != 0 && sStarterCount < wanted)
     {
-        i = Random() % count;
+        i = RandomForStarters() % count;
         if (FindStarterMoves(pool[i], sKits[kit].type, sEvolutionSeed, &moves))
         {
             sStarterKits[sStarterCount] = kit;
@@ -2395,12 +2528,15 @@ static void AddStarters(u32 kit, u32 group, u32 wanted, u16 *pool)
 static void GenerateStarters(void)
 {
     u32 i, j;
+    u16 seed;
     u16 *pool = Alloc(MON_COUNT * sizeof(u16));
 
     // The random numbers are one long sequence, and starting at a slightly different point
     // of it leads to almost the same Pokémon. So jump to another part of it.
-    SeedRng(Random() ^ gMain.vblankCounter1);
-    sEvolutionSeed = Random();
+    seed = Random() ^ gMain.vblankCounter1;
+    SeedRng(seed);
+    sStarterSeed = IsDailyRun() ? sRunExtra.dailyDay * 4099 : seed; // The same ones all day
+    sEvolutionSeed = RandomForStarters();
     sStarterCount = 0;
     if (sRun.challengeType != 0)
     {
@@ -2558,22 +2694,40 @@ static bool32 ScrollStarters(void)
 
 static u16 *GetBestFloor(void)
 {
+    if (IsDailyRun())
+        return &sSave.dailyBest;
     if (sRun.normalMode)
-        return &sSave.normalBest[GetSetting(OPTION_DIFFICULTY)];
+        return &sSave.normalBest[GetDifficulty()];
     if (sRun.starter != MON_NONE && !IsAllowedStarter(sRun.starter)) // A shiny Pokémon that does not match the challenge
-        return &sSave.bestFloors[GetSetting(OPTION_DIFFICULTY)][0][REGION_ANY];
-    return &sSave.bestFloors[GetSetting(OPTION_DIFFICULTY)][sRun.challengeType][sRun.challengeRegion];
+        return &sSave.bestFloors[GetDifficulty()][0][REGION_ANY];
+    return &sSave.bestFloors[GetDifficulty()][sRun.challengeType][sRun.challengeRegion];
 }
 
 // Every rest area is a save point. It stays after a defeat, until the next one is reached.
 static void SaveRun(void)
 {
-    sSave.run = sRun;
-    sSave.runExtra = sRunExtra;
-    sSave.runDifficulty = GetSetting(OPTION_DIFFICULTY);
-    sSave.hasRun = TRUE;
+    if (IsDailyRun()) // It does not replace the other one
+    {
+        sSave.dailyRun = sRun;
+        sSave.dailyExtra = sRunExtra;
+    }
+    else
+    {
+        sSave.run = sRun;
+        sSave.runExtra = sRunExtra;
+        sSave.runDifficulty = GetDifficulty();
+        sSave.hasRun = TRUE;
+    }
     *GetBestFloor() = max(*GetBestFloor(), sRun.floor);
     WriteSave();
+}
+
+static void ContinueDailyRun(void)
+{
+    sRun = sSave.dailyRun;
+    sRunExtra = sSave.dailyExtra;
+    sNewAchievements = 0;
+    SeedRng(Random() ^ gMain.vblankCounter1);
 }
 
 static void ContinueRun(void)
@@ -2665,12 +2819,7 @@ static void CB2_InitStarterSelect(void)
     if (IsChallenge())
     {
         str = StringCopy(str, sText_Challenge);
-        if (sRun.challengeType != 0)
-            str = StringCopy(str, sKits[sRun.challengeType - 1].name);
-        if (sRun.challengeType != 0 && sRun.challengeRegion != REGION_ANY)
-            str = StringCopy(str, sText_Comma);
-        if (sRun.challengeRegion != REGION_ANY)
-            StringCopy(str, sRegionNames[sRun.challengeRegion]);
+        StringCopyRules(str);
     }
     else
     {
@@ -2695,7 +2844,8 @@ static void StartRun(u16 starter, u8 kit)
     bool32 normalMode = sRun.normalMode;
 
     memset(&sRun, 0, sizeof(sRun));
-    memset(&sRunExtra, 0, sizeof(sRunExtra));
+    sRunExtra.fusion = MON_NONE;
+    sRunExtra.splicers = 0;
     sRun.normalMode = normalMode;
     sRun.challengeType = type;
     sRun.challengeRegion = region;
@@ -2792,6 +2942,105 @@ static void DrawRule(u8 windowId, u32 y, bool32 selected, const u8 *name, const 
     Print(windowId, 180, y, arrowColor, sText_ArrowRight);
 }
 
+// A challenge belongs to each day. Without a working clock, the next one comes after a victory.
+static bool32 ReadDailyDay(struct SiiRtcInfo *rtc, u16 *day)
+{
+    RtcGetInfo(rtc);
+    if (RtcGetErrorStatus() & RTC_ERR_FLAG_MASK)
+    {
+        *day = sSave.dailyCount + 1;
+        return FALSE;
+    }
+    *day = RtcGetDayCount(rtc);
+    return TRUE;
+}
+
+// The rules only depend on the day. Two days in a row never have the same condition or difficulty.
+static void SetUpDailyChallenge(u16 day)
+{
+    if (sSave.dailyDay != day)
+    {
+        sSave.dailyDay = day;
+        sSave.dailyBest = 0;
+        memset(&sSave.dailyRun, 0, sizeof(sSave.dailyRun));
+    }
+    memset(&sRunExtra, 0, sizeof(sRunExtra));
+    sRunExtra.dailyDay = day;
+    sRunExtra.dailyDifficulty = day % DIFFICULTY_COUNT;
+    sRunExtra.dailyCondition = day % CONDITION_COUNT;
+    sRunExtra.dailyGoal = sDailyGoals[sRunExtra.dailyDifficulty];
+    sRun.normalMode = TRUE;
+    sRun.starter = MON_NONE;
+    sRun.challengeType = 0;
+    sRun.challengeRegion = REGION_ANY;
+    if (day % 5 != 2)
+        sRun.challengeType = day * 7 % ARRAY_COUNT(sKits) + 1;
+    if (day % 5 == 2 || day % 5 == 4)
+        sRun.challengeRegion = day * 3 % (REGION_COUNT - 1) + 1;
+    GenerateStarters();
+    if (sStarterCount < DAILY_MIN_STARTERS) // Too few have this type and come from this region
+    {
+        sRun.challengeRegion = REGION_ANY;
+        GenerateStarters();
+    }
+}
+
+static u8 *StringCopyRules(u8 *str)
+{
+    if (sRun.challengeType != 0)
+        str = StringCopy(str, sKits[sRun.challengeType - 1].name);
+    if (sRun.challengeType != 0 && sRun.challengeRegion != REGION_ANY)
+        str = StringCopy(str, sText_Comma);
+    if (sRun.challengeRegion != REGION_ANY)
+        str = StringCopy(str, sRegionNames[sRun.challengeRegion]);
+    return str;
+}
+
+static void DrawDailyChallenge(void)
+{
+    u32 difficulty = sRunExtra.dailyDifficulty;
+    u8 *str;
+
+    CopyToWindowPixelBuffer(WIN_CHALLENGE, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
+    StringCopyRules(StringCopy(gStringVar4, sText_DailyStarters));
+    Print(WIN_CHALLENGE, 8, 2, sTextWhite, gStringVar4);
+    StringCopy(StringCopy(gStringVar4, sText_DailyDifficulty), sDifficulties[difficulty]);
+    Print(WIN_CHALLENGE, 8, 12, sTextWhite, gStringVar4);
+    str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_DailyGoal), sRunExtra.dailyGoal, STR_CONV_MODE_LEFT_ALIGN, 2);
+    str = ConvertIntToDecimalStringN(StringCopy(str, sText_DailyReward), sDailyStardust[difficulty], STR_CONV_MODE_LEFT_ALIGN, 4);
+    StringCopy(str, sText_DailyStardust);
+    Print(WIN_CHALLENGE, 8, 22, sTextWhite, gStringVar4);
+    Print(WIN_CHALLENGE, 8, 33, sTextYellow, sConditions[sRunExtra.dailyCondition].name);
+    CopyWindowToVram(WIN_CHALLENGE, COPYWIN_GFX);
+
+    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, sizeof(sHudInfoGfx), 0);
+    Print(WIN_BOTTOM, 6, 1, sTextYellow, sConditions[sRunExtra.dailyCondition].help);
+    if (sSave.dailyDone == sRunExtra.dailyDay)
+    {
+        Print(WIN_BOTTOM, 6, 13, sTextGreen, sText_DailyDone);
+    }
+    else if (sSave.dailyBest != 0)
+    {
+        ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_DailyBest), sSave.dailyBest, STR_CONV_MODE_LEFT_ALIGN, 2);
+        Print(WIN_BOTTOM, 6, 13, sTextWhite, gStringVar4);
+    }
+    else
+    {
+        Print(WIN_BOTTOM, 6, 13, sTextWhite, sText_DailyOpen);
+    }
+    Print(WIN_BOTTOM, 128, 13, sSave.victories != 0 ? sTextWhite : sTextGray, sText_ToRules);
+    if (sSave.dailyRun.species != MON_NONE)
+    {
+        DrawButtonHelp(26, sText_DailyContinue, sTextWhite, sText_Back);
+        Print(WIN_BOTTOM, 128, 26, sTextWhite, sText_DailyNew);
+    }
+    else
+    {
+        DrawButtonHelp(26, sText_Continue, sTextWhite, sText_Back);
+    }
+    CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
+}
+
 static void DrawChallenge(void)
 {
     CopyToWindowPixelBuffer(WIN_CHALLENGE, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
@@ -2813,7 +3062,7 @@ static void DrawChallenge(void)
 
     CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, sizeof(sHudInfoGfx), 0);
     Print(WIN_BOTTOM, 6, 1, sTextWhite, sText_RuleHelp);
-    Print(WIN_BOTTOM, 6, 13, sTextWhite, sText_RandomHelp);
+    Print(WIN_BOTTOM, 6, 13, sTextWhite, sText_ToDaily);
     DrawButtonHelp(26, sText_Continue, sStarterCount != 0 ? sTextWhite : sTextGray, sText_Back);
     PrintBestFloor(WIN_BOTTOM, 150, 26);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
@@ -2845,17 +3094,53 @@ static void ChangeChallengeRule(s32 change)
     DrawChallenge();
 }
 
+static void SetOwnRules(void)
+{
+    memset(&sRunExtra, 0, sizeof(sRunExtra));
+    sRun.normalMode = FALSE;
+    sRun.starter = MON_NONE;
+    sRun.challengeType = 1;
+    sRun.challengeRegion = REGION_ANY;
+    sChallengeRow = 0;
+}
+
 static void CB2_InitChallengeSelect(void)
 {
+    struct SiiRtcInfo rtc;
+    u16 day;
+    bool32 hasClock;
+    u8 *str;
+
     SetUpScreen(THEME_CRYSTAL, sChallengeWindows, TRUE);
     sNextScreen = NULL;
-    GenerateStarters();
+    if (sDailyPage)
+    {
+        hasClock = ReadDailyDay(&rtc, &day);
+        SetUpDailyChallenge(day);
+        str = StringCopy(gStringVar4, sText_Daily);
+        if (hasClock)
+        {
+            str = ConvertIntToDecimalStringN(str, ConvertBcdToBinary(rtc.day), STR_CONV_MODE_LEFT_ALIGN, 2);
+            str = ConvertIntToDecimalStringN(StringCopy(str, sText_Dot), ConvertBcdToBinary(rtc.month), STR_CONV_MODE_LEFT_ALIGN, 2);
+            ConvertIntToDecimalStringN(StringCopy(str, sText_DailyYear), ConvertBcdToBinary(rtc.year), STR_CONV_MODE_LEADING_ZEROS, 2);
+        }
+        else
+        {
+            ConvertIntToDecimalStringN(StringCopy(str, sText_DailyNumber), day, STR_CONV_MODE_LEFT_ALIGN, 5);
+        }
+    }
+    else
+    {
+        GenerateStarters();
+        StringCopy(StringCopy(gStringVar4, sText_Challenge), sText_ChooseRules);
+    }
     CreatePreviews();
-
-    StringCopy(StringCopy(gStringVar4, sText_Challenge), sText_ChooseRules);
     DrawHeader(gStringVar4);
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
-    DrawChallenge();
+    if (sDailyPage)
+        DrawDailyChallenge();
+    else
+        DrawChallenge();
     PutWindowTilemap(WIN_TOP);
     PutWindowTilemap(WIN_BOTTOM);
     PutWindowTilemap(WIN_CHALLENGE);
@@ -2877,18 +3162,38 @@ static void CB2_ChallengeSelect(void)
             return;
         }
 
-        if (JOY_NEW(DPAD_UP | DPAD_DOWN))
+        if (JOY_NEW(SELECT_BUTTON))
+        {
+            if (sDailyPage && sSave.victories == 0) // Challenges with other rules are endless
+            {
+                PlayInfinitySE(SE_FAILURE);
+            }
+            else
+            {
+                PlayInfinitySE(SE_SELECT);
+                sDailyPage ^= TRUE;
+                SetOwnRules();
+                LeaveScreenTo(CB2_InitChallengeSelect);
+            }
+        }
+        else if (sDailyPage && sSave.dailyRun.species != MON_NONE && JOY_NEW(A_BUTTON))
+        {
+            PlayInfinitySE(SE_M_SWIFT);
+            ContinueDailyRun();
+            LeaveScreenTo(CB2_InitFloor);
+        }
+        else if (!sDailyPage && JOY_NEW(DPAD_UP | DPAD_DOWN))
         {
             PlayInfinitySE(SE_SELECT);
             sChallengeRow ^= 1;
             DrawChallenge();
         }
-        else if (JOY_REPEAT(DPAD_LEFT | DPAD_RIGHT))
+        else if (!sDailyPage && JOY_REPEAT(DPAD_LEFT | DPAD_RIGHT))
         {
             PlayInfinitySE(SE_SELECT);
             ChangeChallengeRule(JOY_REPEAT(DPAD_LEFT) ? -1 : 1);
         }
-        else if (JOY_NEW(A_BUTTON))
+        else if (JOY_NEW(A_BUTTON) || (sDailyPage && JOY_NEW(START_BUTTON)))
         {
             if (sStarterCount != 0)
             {
@@ -3562,20 +3867,12 @@ static void StartDexRun(void)
 
 static void CB2_InitDex(void)
 {
-    static const u16 sSilhouette[16] = {
-        0, RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13),
-        RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13), RGB(7, 7, 13),
-    };
-    struct SpritePalette palette;
-
     SetUpScreen(THEME_CRYSTAL, sStarterWindows, TRUE);
     sNextScreen = NULL;
     sDexConfirm = FALSE;
     sEvolutionSeed = Random();
     FreeDungeonPalettes();
-    palette.data = sSilhouette;
-    palette.tag = TAG_SILHOUETTE;
-    LoadSpritePalette(&palette);
+    LoadSpritePalette(&sSilhouettePalette);
     CreateDexIcons();
     sCursorSpriteId = CreateSprite(&sCursorTemplate, 0, 0, 0);
     MoveDexCursor();
@@ -3645,6 +3942,12 @@ static u32 GetFirstMenuItem(void)
     return sSave.hasRun ? ITEM_CONTINUE : ITEM_NORMAL_MODE;
 }
 
+// The endless mode opens after a victory in the normal mode. So do challenges with own rules, as they are endless.
+static bool32 IsMenuItemLocked(u32 item)
+{
+    return item == ITEM_ENDLESS_MODE && sSave.victories == 0;
+}
+
 static void DrawMenuItem(u32 item)
 {
     u32 windowId = WIN_MENU_ITEMS + item - sMenuTop;
@@ -3657,7 +3960,7 @@ static void DrawMenuItem(u32 item)
         FillWindowPixelRect(windowId, PIXEL_FILL(COL_YELLOW), 4, 20, 168, 1);
         Print(windowId, 12, 6, sTextYellow, sText_Cursor);
     }
-    AddTextPrinterParameterized3(windowId, FONT_NORMAL, 26, 4, selected ? sTextYellow : sTextGray,
+    AddTextPrinterParameterized3(windowId, FONT_NORMAL, 26, 4, selected && !IsMenuItemLocked(item) ? sTextYellow : sTextGray,
                                  TEXT_SKIP_DRAW, sMenuItems[item].name);
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
@@ -3682,7 +3985,7 @@ static void DrawMenuHelp(void)
     }
     else
     {
-        StringCopy(gStringVar4, sMenuItems[sMenuRow].help);
+        StringCopy(gStringVar4, IsMenuItemLocked(sMenuRow) ? sMenu_LockedHelp : sMenuItems[sMenuRow].help);
     }
     Print(WIN_BOTTOM, 6, 0, sTextWhite, gStringVar4);
     DrawButtonHelp(11, sText_Select, sTextWhite, sText_TitleScreen);
@@ -3729,6 +4032,8 @@ void CB2_InitInfinityMenu(void)
         sStarterSpriteIds[i] = CreateInfinityMonIcon(i == ITEM_CONTINUE ? sSave.run.species : sMenuItems[i].species,
                                                      SpriteCallbackDummy, 184, 0, 1);
         gSprites[sStarterSpriteIds[i]].oam.priority = 0; // In front of the window
+        if (IsMenuItemLocked(i))
+            gSprites[sStarterSpriteIds[i]].oam.paletteNum = LoadSpritePalette(&sSilhouettePalette);
     }
     DrawMenu();
     for (i = 0; i < MENU_ITEMS_SHOWN; i++)
@@ -3753,7 +4058,8 @@ static void SelectMenuItem(void)
 {
     sRun.challengeType = 0;
     sRun.challengeRegion = REGION_ANY;
-    sRun.normalMode = sMenuRow == ITEM_NORMAL_MODE;
+    sRun.normalMode = sMenuRow == ITEM_NORMAL_MODE || sSave.victories == 0; // The Pokédex can start a run, too
+    memset(&sRunExtra, 0, sizeof(sRunExtra));
     sKeepStarters = FALSE;
     switch (sMenuRow)
     {
@@ -3766,8 +4072,7 @@ static void SelectMenuItem(void)
         LeaveScreenTo(CB2_InitStarterSelect);
         break;
     case ITEM_CHALLENGE:
-        sRun.challengeType = 1;
-        sChallengeRow = 0;
+        sDailyPage = TRUE;
         LeaveScreenTo(CB2_InitChallengeSelect);
         break;
     case ITEM_UPGRADES:
@@ -3811,6 +4116,10 @@ static void CB2_Menu(void)
         {
             PlayInfinitySE(SE_SELECT);
             DrawMenu();
+        }
+        else if (JOY_NEW(A_BUTTON | START_BUTTON) && IsMenuItemLocked(sMenuRow))
+        {
+            PlayInfinitySE(SE_FAILURE);
         }
         else if (JOY_NEW(A_BUTTON | START_BUTTON))
         {
@@ -4308,7 +4617,7 @@ static u32 CalcMaxHp(u16 species, u32 level)
 static u32 CalcPlayerMaxHp(void)
 {
     return CalcMaxHp(MON_PLAYER, sRun.level) * 2 * (10 + sRun.boosts[CHEST_HP_BOOST]) / 10
-         * (20 + sSave.upgrades[UPGRADE_HP]) / 20;
+         * (20 + sSave.upgrades[UPGRADE_HP]) / (HasCondition(CONDITION_FRAGILE) ? 40 : 20);
 }
 
 static u32 CalcDamage(u16 attacker, u32 attackerLevel, u16 defender, u32 defenderLevel, u32 power, u8 type, u32 *modifier)
@@ -4331,6 +4640,8 @@ static u32 CalcDamage(u16 attacker, u32 attackerLevel, u16 defender, u32 defende
     *modifier = GetInfinityTypeModifier(type, defender);
     damage = damage * *modifier / 10;
     damage = damage * (85 + Random() % 16) / 100;
+    if (HasCondition(CONDITION_GLASS))
+        damage *= 2;
     return damage != 0 ? damage : 1;
 }
 
@@ -4364,9 +4675,15 @@ static u32 CalcEnemySpeed(u16 species)
     return CalcPlayerSpeed(species) * 25 / 48;
 }
 
+// 0 if there is none
+static u32 GetLastFloor(void)
+{
+    return IsDailyRun() ? sRunExtra.dailyGoal : sRun.normalMode ? NORMAL_MODE_FLOORS : 0;
+}
+
 static bool32 IsFinalFloor(void)
 {
-    return sRun.normalMode && sRun.area == AREA_DUNGEON && sRun.floor == NORMAL_MODE_FLOORS;
+    return sRun.area == AREA_DUNGEON && sRun.floor == GetLastFloor();
 }
 
 static bool32 IsBossFloor(void)
@@ -4772,7 +5089,7 @@ static void SpawnEnemy(u8 kind, u8 group, u16 species, u32 level, u32 cell)
     enemy->group = group;
     enemy->species = species;
     enemy->level = level;
-    enemy->maxHp = CalcMaxHp(species, level) * sEnemyKinds[kind].hp * sEnemyHpFactors[GetSetting(OPTION_DIFFICULTY)] / 100;
+    enemy->maxHp = CalcMaxHp(species, level) * sEnemyKinds[kind].hp * sEnemyHpFactors[GetDifficulty()] / 100;
     enemy->hp = enemy->maxHp;
     enemy->x = Q_8((cell % MAP_SIZE) * 16 + 8);
     enemy->y = Q_8((cell / MAP_SIZE) * 16 + 8);
@@ -4780,6 +5097,8 @@ static void SpawnEnemy(u8 kind, u8 group, u16 species, u32 level, u32 cell)
     enemy->big = kind >= KIND_MEGA;
     enemy->ranged = enemy->big || gInfinityMons[species].baseSpAttack > gInfinityMons[species].baseAttack;
     enemy->speed = CalcEnemySpeed(species);
+    if (HasCondition(CONDITION_FAST))
+        enemy->speed = enemy->speed * 13 / 10;
     enemy->hovers = DoesSpeciesHover(species);
     enemy->shootTimer = 25 + Random() % 42 + GetEarlyDelay();
     enemy->spriteId = MAX_SPRITES;
@@ -4894,9 +5213,9 @@ static void SpawnSpecials(u32 block, u32 level)
     u16 species;
     u8 kit;
 
-    if (floor >= 2 && Chance(min(15 + floor * 2, 85)))
+    if (HasCondition(CONDITION_HORDES) || (floor >= 2 && Chance(min(15 + floor * 2, 85))))
         SpawnHorde(block, level);
-    if (floor >= 20 && Chance(min(floor, 70)))
+    if ((HasCondition(CONDITION_HORDES) && floor >= 4) || (floor >= 20 && Chance(min(floor, 70))))
         SpawnHorde(block, level);
     if (floor >= 2 && Chance(4 + GetLuck() * 2))
     {
@@ -4948,7 +5267,7 @@ static void SpawnEnemies(void)
         boss = sRun.floor / BOSS_INTERVAL - 1;
         cell = RandomFloorCell(10);
         group = StartGroup();
-        SpawnEnemy(KIND_BOSS, group, sBosses[IsFinalFloor() ? ARRAY_COUNT(sBosses) - 1 : boss % ARRAY_COUNT(sBosses)].species,
+        SpawnEnemy(KIND_BOSS, group, sBosses[IsFinalFloor() && !IsDailyRun() ? ARRAY_COUNT(sBosses) - 1 : boss % ARRAY_COUNT(sBosses)].species,
                    level + 3, cell);
         sDungeon->bossTimer = 120;
         count = min(5 + boss, 10);
@@ -5039,7 +5358,7 @@ static void SpawnFinds(void)
 
     for (i = 0; i < chests; i++)
         SpawnPickupInRandomCell(PICKUP_CHEST, 6);
-    if (Chance(12 + GetLuck() * 4))
+    if (!HasCondition(CONDITION_ALONE) && Chance(12 + GetLuck() * 4))
         SpawnNpc(1, NPC_RARE, RandomSpecies(block + 2), RandomFloorCell(9));
 
     if (Random() % 100 < 40)
@@ -5138,7 +5457,7 @@ static void ChooseOffers(void)
 static void SetUpRestArea(void)
 {
     u32 i;
-    u32 count = sRun.allyCount + sRun.rescuedCount;
+    u32 count = HasCondition(CONDITION_ALONE) ? 0 : sRun.allyCount + sRun.rescuedCount;
     struct Npc *npc;
 
     if (count != 0)
@@ -5326,10 +5645,10 @@ static void CreatePlayerSprite(void)
     sDungeon->playerSpriteId = CreateInfinityMonIcon(sRun.species, SpriteCallbackDummy, 0, 0, 100);
     if (sRunExtra.fusion != MON_NONE)
         gSprites[sDungeon->playerSpriteId].oam.paletteNum =
-            LoadInfinityFusionPalette(TAG_SHINY, sRun.species, sRunExtra.fusion, GetLuck());
+            LoadInfinityFusionPalette(TAG_SHINY, sRun.species, sRunExtra.fusion, GetPlayerTier());
     else if (sRun.shiny)
         gSprites[sDungeon->playerSpriteId].oam.paletteNum =
-            LoadInfinityShinyPalette(TAG_SHINY, gInfinityMons[sRun.species].iconPalette, GetLuck());
+            LoadInfinityShinyPalette(TAG_SHINY, gInfinityMons[sRun.species].iconPalette, GetPlayerTier());
 }
 
 static void UpdateSpritePositions(void);
@@ -5434,8 +5753,8 @@ static void CB2_InitFloor(void)
     {
         str = StringCopy(gStringVar4, sText_Floor);
         str = ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
-        if (sRun.normalMode)
-            ConvertIntToDecimalStringN(StringCopy(str, sText_Of), NORMAL_MODE_FLOORS, STR_CONV_MODE_LEFT_ALIGN, 3);
+        if (GetLastFloor() != 0)
+            ConvertIntToDecimalStringN(StringCopy(str, sText_Of), GetLastFloor(), STR_CONV_MODE_LEFT_ALIGN, 3);
         ShowBanner(gStringVar4, IsBossFloor() ? sText_Boss : sThemeNames[theme], 120);
         PlaySongIfNew(IsBossFloor() ? MUS_INFINITY_BOSS : sThemeSongs[theme]);
     }
@@ -5757,7 +6076,7 @@ static void RecordDefeat(struct Enemy *enemy)
 
 static void RecordFloorReached(void)
 {
-    if (sRun.floor >= 20 && GetSetting(OPTION_DIFFICULTY) == DIFFICULTY_HARD)
+    if (sRun.floor >= 20 && GetDifficulty() == DIFFICULTY_HARD)
         UnlockAchievement(ACHIEVEMENT_HARD_20);
     if (sRun.floor >= 25)
         UnlockAchievement(ACHIEVEMENT_FLOOR_25);
@@ -5817,7 +6136,7 @@ static void DefeatEnemy(struct Enemy *enemy)
         sDungeon->goalCount++;
         DrawGoalWindow();
     }
-    if (enemy->big || Random() % (6 - GetLuck()) == 0)
+    if (!HasCondition(CONDITION_NO_HEALING) && (enemy->big || Random() % (6 - GetLuck()) == 0))
         SpawnPickup(PICKUP_BERRY, PX(enemy->x) + (enemy->big ? 18 : 0), PX(enemy->y), 0);
     DropExpOrbs(enemy);
     if (enemy->kind == KIND_SHINY)
@@ -5917,7 +6236,7 @@ static void GivePlayerStatus(u32 status)
     static const u8 sChances[DIFFICULTY_COUNT] = {10, 20, 30};
 
     if (status == STATUS_NONE || sDungeon->status != STATUS_NONE || !CanHaveStatus(MON_PLAYER, status)
-     || !Chance(sChances[GetSetting(OPTION_DIFFICULTY)]))
+     || !Chance(sChances[GetDifficulty()]))
         return;
     sDungeon->status = status;
     sDungeon->statusSteps = sStatuses[status].steps / 2;
@@ -5973,7 +6292,7 @@ static void HurtPlayer(struct Enemy *enemy, u32 power)
                         gInfinityMons[enemy->species].types[0], &modifier);
     damage = damage * sEnemyKinds[enemy->kind].attack / (10 + sRun.boosts[CHEST_DEFENSE_BOOST]);
     damage = damage * 20 / (20 + sSave.upgrades[UPGRADE_DEFENSE]);
-    damage = damage * sEnemyAttackFactors[GetSetting(OPTION_DIFFICULTY)] / 10;
+    damage = damage * sEnemyAttackFactors[GetDifficulty()] / 10;
     if (enemy->status == STATUS_BURN)
         damage = damage * 3 / 4;
     if (HasAllyWithRole(ROLE_GUARD))
@@ -6659,6 +6978,8 @@ static void UpdateEnemy(u32 index)
                                 gInfinityMons[enemy->species].types[0], 72, FALSE, FALSE, index);
             // From 46 to 95 frames, depending on the speed
             enemy->shootTimer = 71 - min(gInfinityMons[enemy->species].baseSpeed, 120) * 5 / 24 + Random() % 25 + GetEarlyDelay();
+            if (HasCondition(CONDITION_RAPID_FIRE))
+                enemy->shootTimer /= 2;
         }
     }
     MoveActor(&enemy->x, &enemy->y, Cos(angle, speed), Sin(angle, speed));
@@ -6969,7 +7290,7 @@ static void CloseShop(void)
 // when the player continues from this rest area.
 static void BuyOffer(void)
 {
-    struct Run *saved = &sSave.run;
+    struct Run *saved = IsDailyRun() ? &sSave.dailyRun : &sSave.run;
     u32 item = sDungeon->offers[sDungeon->menuPos];
 
     if (IsSoldOut(item) || GetShopPrice(item) > sSave.stardust)
@@ -7764,7 +8085,8 @@ static void UpdateGameplay(void)
         if (sRun.area == AREA_DUNGEON && !sDungeon->wasHurt)
             UnlockAchievement(IsBossFloor() ? ACHIEVEMENT_UNHURT_BOSS : ACHIEVEMENT_UNHURT);
         PlayInfinitySE(SE_WARP_OUT);
-        HealPlayer(4);
+        if (!HasCondition(CONDITION_NO_HEALING))
+            HealPlayer(4);
         BeginNormalPaletteFade(PALETTES_ALL, 1, 0, 16, RGB_WHITE);
         sDungeon->phase = PHASE_NEXT_FLOOR;
     }
@@ -7820,7 +8142,33 @@ static void PrintVictoryLine(u32 y, const u8 *color, const u8 *text)
     Print(WIN_CHALLENGE, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, text, 26 * 8), y, color, text);
 }
 
-// The end of the normal mode
+static void RewardVictory(void)
+{
+    sVictoryStardust = 0;
+    if (!IsDailyRun())
+    {
+        sSave.hasRun = FALSE; // There is nothing left to continue
+        sSave.victories = min(sSave.victories + 1, 999);
+        sVictoryStardust = VICTORY_STARDUST;
+        UnlockAchievement(ACHIEVEMENT_NORMAL_MODE);
+    }
+    else
+    {
+        memset(&sSave.dailyRun, 0, sizeof(sSave.dailyRun));
+        if (sSave.dailyDone != sRunExtra.dailyDay) // Only once a day
+        {
+            sSave.dailyDone = sRunExtra.dailyDay;
+            sSave.dailyCount = min(sSave.dailyCount + 1, 9999);
+            sVictoryStardust = sDailyStardust[sRunExtra.dailyDifficulty];
+            UnlockAchievement(ACHIEVEMENT_DAILY);
+            if (sSave.dailyCount >= 7)
+                UnlockAchievement(ACHIEVEMENT_DAILY_7);
+        }
+    }
+    sSave.stardust = min(sSave.stardust + sVictoryStardust, MAX_STARDUST);
+}
+
+// The end of the normal mode or a daily challenge
 static void CB2_InitVictory(void)
 {
     u32 i;
@@ -7828,11 +8176,7 @@ static void CB2_InitVictory(void)
     u8 spriteId;
     u8 *str;
 
-    sSave.hasRun = FALSE; // There is nothing left to continue
-    sSave.victories = min(sSave.victories + 1, 999);
-    sSave.stardust = min(sSave.stardust + VICTORY_STARDUST, MAX_STARDUST);
-    UnlockAchievement(ACHIEVEMENT_NORMAL_MODE);
-
+    RewardVictory();
     SetUpScreen(THEME_CRYSTAL, sChallengeWindows, TRUE);
     sNextScreen = NULL;
     RecordFloor();
@@ -7843,25 +8187,38 @@ static void CB2_InitVictory(void)
                                          DISPLAY_WIDTH / 2 - (count - 1) * 20 + i * 40, 84, 1);
         gSprites[spriteId].oam.priority = 0; // In front of the window
         if (i == 0 && sRun.shiny)
-            MakeIconShiny(&gSprites[spriteId], sRun.species, GetLuck());
+            MakeIconShiny(&gSprites[spriteId], sRun.species, GetPlayerTier());
     }
 
-    DrawHeader(sMenu_NormalMode);
+    DrawHeader(IsDailyRun() ? sText_Daily : sMenu_NormalMode);
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
     CopyToWindowPixelBuffer(WIN_CHALLENGE, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
     PrintVictoryLine(4, sTextYellow, sText_Victory);
-    PrintVictoryLine(18, sTextWhite, sText_VictoryLine1);
-    PrintVictoryLine(30, sTextWhite, sText_VictoryLine2);
+    PrintVictoryLine(18, sTextWhite, IsDailyRun() ? sText_DailyVictory1 : sText_VictoryLine1);
+    PrintVictoryLine(30, sTextWhite, !IsDailyRun() ? sText_VictoryLine2
+                                     : RtcGetErrorStatus() & RTC_ERR_FLAG_MASK ? sText_DailyVictory2NoClock : sText_DailyVictory2);
     CopyWindowToVram(WIN_CHALLENGE, COPYWIN_GFX);
 
     CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, sizeof(sHudInfoGfx), 0);
     str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryLevel), sRun.level, STR_CONV_MODE_LEFT_ALIGN, 3);
     ConvertIntToDecimalStringN(StringCopy(str, sText_VictoryDefeated), sRun.defeated, STR_CONV_MODE_LEFT_ALIGN, 5);
     Print(WIN_BOTTOM, 6, 1, sTextWhite, gStringVar4);
-    Print(WIN_BOTTOM, 6, 13, sTextYellow, sText_VictoryReward);
+    if (sVictoryStardust != 0)
+    {
+        str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryReward), sVictoryStardust, STR_CONV_MODE_LEFT_ALIGN, 4);
+        str = StringCopy(str, sText_DailyStardust);
+        if (!IsDailyRun() && sSave.victories == 1)
+            StringCopy(str, sText_VictoryUnlocked);
+    }
+    else
+    {
+        StringCopy(gStringVar4, sText_DailyNoReward);
+    }
+    Print(WIN_BOTTOM, 6, 13, sTextYellow, gStringVar4);
     DrawButtonIcon(WIN_BOTTOM, 0, 6, 26);
     Print(WIN_BOTTOM, 21, 26, sTextWhite, sText_MainMenu);
-    ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryCount), sSave.victories, STR_CONV_MODE_LEFT_ALIGN, 3);
+    ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryCount),
+                               IsDailyRun() ? sSave.dailyCount : sSave.victories, STR_CONV_MODE_LEFT_ALIGN, 4);
     Print(WIN_BOTTOM, 180, 26, sTextWhite, gStringVar4);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
     PutWindowTilemap(WIN_TOP);
@@ -7888,7 +8245,7 @@ static void CB2_Victory(void)
         if (JOY_NEW(A_BUTTON | START_BUTTON))
         {
             PlayInfinitySE(SE_SELECT);
-            sMenuRow = ITEM_NORMAL_MODE;
+            sMenuRow = IsDailyRun() ? ITEM_CHALLENGE : ITEM_NORMAL_MODE;
             LeaveScreenTo(CB2_InitInfinityMenu);
         }
     }
@@ -7969,7 +8326,11 @@ static void CB2_Dungeon(void)
     case PHASE_QUIT:
         if (!gPaletteFade.active)
         {
-            if (sRun.floor > FLOORS_PER_BLOCK || sRun.area == AREA_REST) // This run was saved
+            if (IsDailyRun())
+            {
+                SetMainCallback2(CB2_InitChallengeSelect);
+            }
+            else if (sRun.floor > FLOORS_PER_BLOCK || sRun.area == AREA_REST) // This run was saved
             {
                 sMenuRow = ITEM_CONTINUE;
                 SetMainCallback2(CB2_InitInfinityMenu);
