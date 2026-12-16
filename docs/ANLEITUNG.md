@@ -74,7 +74,7 @@ Schillernde Pokémon, kurz Shinys, sind **nicht von Anfang an da**. Du musst jed
 2. **Besiegen:** Es hat doppelte KP. Danach ist es geschwächt und bleibt stehen.
 3. **Fangen:** Berühre es. Der Fang wird sofort gespeichert, auch wenn du danach verlierst.
 
-Ab dann steht es **bei jeder Starterwahl** unter den 18 Startern. Lauf mit dem Steuerkreuz nach unten. In einer Challenge siehst du nur die Shinys, die zu den Regeln passen.
+Ab dann steht es **bei jeder Starterwahl** unter den 18 Startern. Lauf mit dem Steuerkreuz nach unten. Das gilt im Normalmodus, im Endlosmodus und in jeder Challenge, auch wenn das Shiny nicht zu deren Regeln passt. Dann zählt der Rekord für den Endlosmodus statt für die Challenge.
 
 ![Shinys als Starter](images/shinys.png)
 
@@ -138,7 +138,7 @@ Im Hauptmenü steht unter „Endlosmodus“ der Punkt **Challenge**. Dort legst 
 
 Beides lässt sich verbinden, zum Beispiel Feuer und Hoenn. Nur Hisui mit Fee geht nicht, dort gibt es kein passendes Pokémon. Bei seltenen Verbindungen können auch stärkere Starter dabei sein.
 
-Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im Endlosmodus. Jede Challenge hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
+Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im Endlosmodus. Gefangene Shinys dürfen immer mitmachen. Jede Challenge hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
 
 ## Rekorde
 
@@ -163,6 +163,7 @@ Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel a
 | Ton | Mono oder Stereo. Stereo klingt mit Kopfhörern besser |
 | Minikarte | Zeigt oben rechts die Karte der Etage |
 | Rekorde löschen | Löscht alle Rekorde. Du musst zweimal A drücken |
+| Alles zurücksetzen | Löscht **alles**: Spielstand, Shinys, Pokédex, Sternenstaub, Verbesserungen, Erfolge und Rekorde. Auch die Optionen stehen dann wie am Anfang. Du musst zweimal A drücken, danach gibt es kein Zurück |
 
 ## Ablauf
 

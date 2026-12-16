@@ -253,6 +253,7 @@ enum {
     OPTION_MAP = OLD_SETTING_COUNT, // This and later ones are in another place of the save
     SETTING_COUNT,
     OPTION_DELETE = SETTING_COUNT, // Deletes the records instead of holding a value
+    OPTION_RESET,  // Deletes everything
     OPTION_COUNT
 };
 
@@ -1071,6 +1072,8 @@ static const u8 sOption_Map[] = _("Minikarte");
 static const u8 sOption_MapHelp[] = _("SELECT schaltet sie auch im Dungeon um.");
 static const u8 sOption_Delete[] = _("Rekorde löschen");
 static const u8 sOption_DeleteHelp[] = _("Löscht die Rekorde aller Stufen und Challenges.");
+static const u8 sOption_Reset[] = _("Alles zurücksetzen");
+static const u8 sOption_ResetHelp[] = _("Löscht Spielstand, Shinys, Pokédex und Staub.");
 static const u8 sText_ReallyDelete[] = _("Sicher? Noch mal A");
 static const u8 sText_Deleted[] = _("Gelöscht!");
 static const u8 sText_Change[] = _("Ändern");
@@ -1276,6 +1279,7 @@ static const struct Option sOptions[OPTION_COUNT] =
     [OPTION_SPEAKERS] =   {sOption_Speakers,   sOption_SpeakersHelp,   sSpeakers, 2, 0},
     [OPTION_MAP] =        {sOption_Map,        sOption_MapHelp,        sYesNo, 2, MAP_ON},
     [OPTION_DELETE] =     {sOption_Delete,     sOption_DeleteHelp,     NULL, 0, 0},
+    [OPTION_RESET] =      {sOption_Reset,      sOption_ResetHelp,      NULL, 0, 0},
 };
 
 // In tenths of the values on the normal difficulty
@@ -1880,18 +1884,10 @@ void PlayInfinityCry(u16 species)
         PlayInfinityMonCry(species);
 }
 
-// Called once after the game is turned on. The heap must be ready.
-void LoadInfinitySave(void)
+// Settings that are missing or not valid get their default value.
+static void InitSettings(void)
 {
     u32 i;
-    struct SaveData *data = AllocZeroed(SECTOR_SIZE);
-
-    memset(&sSave, 0, sizeof(sSave));
-    if (gFlashMemoryPresent == TRUE
-     && TryReadSpecialSaveSector(SECTOR_ID_RECORDED_BATTLE, (u8 *)data) == SAVE_STATUS_OK
-     && data->version == SAVE_VERSION)
-        sSave = *data;
-    Free(data);
 
     for (i = 0; i < SETTING_COUNT; i++)
     {
@@ -1900,6 +1896,20 @@ void LoadInfinitySave(void)
     }
     sSave.version = SAVE_VERSION;
     SetPokemonCryStereo(GetSetting(OPTION_SPEAKERS));
+}
+
+// Called once after the game is turned on. The heap must be ready.
+void LoadInfinitySave(void)
+{
+    struct SaveData *data = AllocZeroed(SECTOR_SIZE);
+
+    memset(&sSave, 0, sizeof(sSave));
+    if (gFlashMemoryPresent == TRUE
+     && TryReadSpecialSaveSector(SECTOR_ID_RECORDED_BATTLE, (u8 *)data) == SAVE_STATUS_OK
+     && data->version == SAVE_VERSION)
+        sSave = *data;
+    Free(data);
+    InitSettings();
 }
 
 static void WriteSave(void)
@@ -1912,6 +1922,17 @@ static void WriteSave(void)
     *data = sSave;
     TryWriteSpecialSaveSector(SECTOR_ID_RECORDED_BATTLE, (u8 *)data);
     Free(data);
+}
+
+// Everything is as if the game was never played before.
+static void ResetSave(void)
+{
+    memset(&sSave, 0, sizeof(sSave));
+    memset(&sRun, 0, sizeof(sRun));
+    memset(&sRunExtra, 0, sizeof(sRunExtra));
+    InitSettings();
+    m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, sMusicVolumes[GetSetting(OPTION_MUSIC)]);
+    WriteSave();
 }
 
 static void RunScreen(void)
@@ -2398,7 +2419,7 @@ static void GenerateStarters(void)
     Free(pool);
 }
 
-// The caught shiny Pokémon that the challenge allows, in the order of their numbers.
+// The caught shiny Pokémon in the order of their numbers. The rules of a challenge do not apply to them.
 // MON_NONE if there are not as many.
 static u16 GetCaughtShiny(u32 index)
 {
@@ -2408,7 +2429,7 @@ static u16 GetCaughtShiny(u32 index)
     {
         if (i % 8 == 0 && sSave.dex[DEX_SHINY][i / 8] == 0)
             i += 7; // Quickly skips most of them
-        else if (IsInDex(DEX_SHINY, i) && IsAllowedStarter(i) && index-- == 0)
+        else if (IsInDex(DEX_SHINY, i) && index-- == 0)
             return i;
     }
     return MON_NONE;
@@ -2539,6 +2560,8 @@ static u16 *GetBestFloor(void)
 {
     if (sRun.normalMode)
         return &sSave.normalBest[GetSetting(OPTION_DIFFICULTY)];
+    if (sRun.starter != MON_NONE && !IsAllowedStarter(sRun.starter)) // A shiny Pokémon that does not match the challenge
+        return &sSave.bestFloors[GetSetting(OPTION_DIFFICULTY)][0][REGION_ANY];
     return &sSave.bestFloors[GetSetting(OPTION_DIFFICULTY)][sRun.challengeType][sRun.challengeRegion];
 }
 
@@ -2630,6 +2653,7 @@ static void CB2_InitStarterSelect(void)
     if (sCursorPos >= sStarterCount + sShinyCount)
         sCursorPos = 0;
     sStarterTop = 0;
+    sRun.starter = MON_NONE; // For the record in the header
     ScrollStarters();
 
     FreeDungeonPalettes();
@@ -2901,9 +2925,9 @@ static void DrawOptions(void)
     for (i = 0; i < OPTION_COUNT; i++)
     {
         option = &sOptions[i];
-        y = 2 + i * 10;
+        y = 1 + i * 9;
         selected = sOptionRow == i;
-        if (i != OPTION_DELETE)
+        if (i < SETTING_COUNT)
         {
             DrawRule(WIN_OPTIONS, y, selected, option->name, option->values[GetSetting(i)]);
             continue;
@@ -2911,8 +2935,8 @@ static void DrawOptions(void)
         if (selected)
             Print(WIN_OPTIONS, 8, y, sTextYellow, sText_Cursor);
         Print(WIN_OPTIONS, 20, y, sTextWhite, option->name);
-        if (sDeleteStep != 0)
-            Print(WIN_OPTIONS, 108, y, sDeleteStep == 1 ? sTextYellow : sTextGreen,
+        if (selected && sDeleteStep != 0)
+            Print(WIN_OPTIONS, 118, y, sDeleteStep == 1 ? sTextYellow : sTextGreen,
                   sDeleteStep == 1 ? sText_ReallyDelete : sText_Deleted);
     }
     CopyWindowToVram(WIN_OPTIONS, COPYWIN_GFX);
@@ -2971,11 +2995,15 @@ static void CB2_Options(void)
             PlayInfinitySE(SE_SELECT);
             DrawOptions();
         }
-        else if (sOptionRow == OPTION_DELETE)
+        else if (sOptionRow >= SETTING_COUNT)
         {
             if (JOY_NEW(A_BUTTON) && sDeleteStep < 2)
             {
-                if (++sDeleteStep == 2) // Written when the player leaves the screen
+                if (++sDeleteStep == 2 && sOptionRow == OPTION_RESET)
+                {
+                    ResetSave();
+                }
+                else if (sDeleteStep == 2) // Written when the player leaves the screen
                 {
                     memset(sSave.bestFloors, 0, sizeof(sSave.bestFloors));
                     memset(sSave.normalBest, 0, sizeof(sSave.normalBest));
@@ -4349,7 +4377,7 @@ static bool32 IsBossFloor(void)
 // The enemies attack less often on the first floors.
 static u32 GetEarlyDelay(void)
 {
-    return sRun.floor < 6 ? (6 - sRun.floor) * 10 : 0;
+    return sRun.floor < 6 ? (6 - sRun.floor) * 8 : 0;
 }
 
 static u32 GetFloorBlock(void)
@@ -4753,7 +4781,7 @@ static void SpawnEnemy(u8 kind, u8 group, u16 species, u32 level, u32 cell)
     enemy->ranged = enemy->big || gInfinityMons[species].baseSpAttack > gInfinityMons[species].baseAttack;
     enemy->speed = CalcEnemySpeed(species);
     enemy->hovers = DoesSpeciesHover(species);
-    enemy->shootTimer = 30 + Random() % 50 + GetEarlyDelay();
+    enemy->shootTimer = 25 + Random() % 42 + GetEarlyDelay();
     enemy->spriteId = MAX_SPRITES;
     enemy->barSpriteId = MAX_SPRITES;
     enemy->auraSpriteId = MAX_SPRITES;
@@ -6629,7 +6657,8 @@ static void UpdateEnemy(u32 index)
             for (i = 0; i < shots; i++)
                 ShootProjectile(enemy->x, enemy->y, angle - (shots - 1) * 8 + i * 16, 0x1A0, POWER_ENEMY_SHOT,
                                 gInfinityMons[enemy->species].types[0], 72, FALSE, FALSE, index);
-            enemy->shootTimer = 85 - min(gInfinityMons[enemy->species].baseSpeed, 120) / 4 + Random() % 30 + GetEarlyDelay();
+            // From 46 to 95 frames, depending on the speed
+            enemy->shootTimer = 71 - min(gInfinityMons[enemy->species].baseSpeed, 120) * 5 / 24 + Random() % 25 + GetEarlyDelay();
         }
     }
     MoveActor(&enemy->x, &enemy->y, Cos(angle, speed), Sin(angle, speed));
