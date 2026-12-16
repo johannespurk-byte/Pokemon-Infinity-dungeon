@@ -38,6 +38,9 @@
  *  - The normal mode ends after NORMAL_MODE_FLOORS with a final boss. The endless mode goes
  *    on until the player loses. Challenges belong to it as well. Both are locked until the
  *    normal mode is finished once.
+ *  - Chests can hold what the player's Pokémon needs to mega evolve (if it can) and to
+ *    terastallize. Both last until the end of the run and can be combined. See TryTransform.
+ *  - Some chests are traps. See SpringTrap.
  *  - Each day has a challenge with its own starters, difficulty, condition and last floor.
  *    See SetUpDailyChallenge. It needs the clock, and has its own place in the save.
  *  - Starter select: one random Pokémon per type, new ones each time. Their attacks
@@ -140,6 +143,13 @@
 #define SPLICER_PRICE     150
 #define VICTORY_STARDUST  500
 #define DAILY_MIN_STARTERS 3
+#define MEGA_LEVEL        30
+#define TERA_LEVEL        20
+#define MEGA_LEVEL_DAILY  20 // Daily challenges are short
+#define TERA_LEVEL_DAILY  12
+#define TRAP_MIN_FLOOR    3
+#define TRAP_BOSS_FLOOR   6
+#define PAUSE_PAGE_FRAMES 100
 #define UNREACHED         0xFF
 
 #define POWER_AUTO        40
@@ -246,6 +256,18 @@ enum {
     WIN_OPTIONS = WIN_BANNER,    // Only the options and the records have it
 };
 
+// What can happen instead of finding something in a chest
+enum
+{
+    TRAP_HORDE,
+    TRAP_RAGE,
+    TRAP_EVOLUTION,
+    TRAP_MIMIC,
+    TRAP_STARS,
+    TRAP_BOSS,
+    TRAP_COUNT
+};
+
 // What is special about a daily challenge
 enum
 {
@@ -343,6 +365,7 @@ enum {
 enum {
     ICON_TEAM = STATUS_COUNT - 1, // Other images in status.png
     ICON_SHINY, // One for each tier
+    ICON_CRYSTAL = ICON_SHINY + SHINY_TIERS,
 };
 
 // What an ally does, see sTypeRoles
@@ -385,6 +408,9 @@ enum {
     ACHIEVEMENT_FUSION,
     ACHIEVEMENT_DAILY,
     ACHIEVEMENT_DAILY_7,
+    ACHIEVEMENT_MEGA_PLAYER,
+    ACHIEVEMENT_TERA,
+    ACHIEVEMENT_TRAP_BOSS,
     ACHIEVEMENT_COUNT
 };
 
@@ -626,6 +652,8 @@ struct Dungeon
     u8 burstShots;
     u8 hurtTimer;
     u8 playerSpriteId;
+    u8 playerAuraSpriteId;  // Only of a mega evolution
+    u8 crystalSpriteId;     // Above a terastallized one
     u8 portalSpriteId;
     u8 markerSpriteId;
     bool8 portalOpen;
@@ -678,6 +706,8 @@ struct Dungeon
     bool8 explored[MAP_SIZE][MAP_SIZE];
     u32 mapGfx[64 * 64 / 2 / sizeof(u32)];
     u8 shinyTier;       // Of the only one on the floor
+    bool8 trapBoss;     // One came out of a chest
+    u16 pauseTimer;
     bool8 confirmFusion;
 };
 
@@ -713,11 +743,18 @@ struct Run
 struct RunExtra
 {
     u16 fusion;     // The Pokémon that the player's one was fused with, or MON_NONE
-    u8 splicers;    // Items that allow a fusion
+    u8 splicers:4;  // Items that allow a fusion
+    u8 megaRing:1;
+    u8 megaStone:1; // Always the one that the player's Pokémon needs
+    u8 mega:1;      // Mega evolved
     u8 dailyGoal;   // The last floor of a daily challenge, or 0 if it is none. normalMode is set as well
     u16 dailyDay;   // See ReadDailyDay
-    u8 dailyDifficulty;
-    u8 dailyCondition;
+    u8 dailyDifficulty:4;
+    u8 teraOrb:1;
+    u8 tera:1;      // Terastallized
+    u8 unused:2;    // The next ones have to start a new byte
+    u8 dailyCondition:3;
+    u8 teraType:5;  // Of the tera shard. Index in sKits + 1, or 0 without one
 };
 
 // What stays after the game is turned off. Changes to it or struct Run need a new SAVE_VERSION,
@@ -758,6 +795,7 @@ static EWRAM_DATA u8 sChallengeRow = 0;
 static EWRAM_DATA u32 sStarterSeed = 0;
 static EWRAM_DATA bool8 sDailyPage = FALSE;     // The challenge screen shows the daily one
 static EWRAM_DATA u16 sVictoryStardust = 0;
+static EWRAM_DATA u8 sPlayerTypes[2] = {0};    // Without the tera type
 static EWRAM_DATA u8 sMenuRow = 0;
 static EWRAM_DATA u8 sMenuTop = 0; // The first item in view
 static EWRAM_DATA u8 sUpgradeRow = 0;
@@ -810,6 +848,7 @@ static bool32 IsSpecialSpecies(u16 species);
 static bool32 FindDexKit(u16 species, u8 *kit);
 static void DestroyDexIcons(void);
 static void CB2_InitFloor(void);
+static void ShootBlackHole(struct Enemy *boss);
 static void MoveAllies(bool32 atOnce);
 static void CB2_Dungeon(void);
 static void SpriteCB_Digit(struct Sprite *sprite);
@@ -1031,6 +1070,12 @@ static const u8 sAchievement_Daily[] = _("Tagessieger");
 static const u8 sAchievement_DailyHelp[] = _("Schaffe eine Tages-Challenge.");
 static const u8 sAchievement_Daily7[] = _("Stammgast");
 static const u8 sAchievement_Daily7Help[] = _("Schaffe 7 Tages-Challenges.");
+static const u8 sAchievement_MegaPlayer[] = _("Mega-Kraft");
+static const u8 sAchievement_MegaPlayerHelp[] = _("Lass dein Pokémon mega-entwickeln.");
+static const u8 sAchievement_Tera[] = _("Kristallglanz");
+static const u8 sAchievement_TeraHelp[] = _("Terakristallisiere dein Pokémon.");
+static const u8 sAchievement_TrapBoss[] = _("Kalt erwischt");
+static const u8 sAchievement_TrapBossHelp[] = _("Besiege den Boss aus einer Falle.");
 static const u8 sRole_Attacker[] = _("Angreifer: trifft härter");
 static const u8 sRole_Healer[] = _("Heiler: füllt deine KP auf");
 static const u8 sRole_Slower[] = _("Bremser: hält Gegner auf");
@@ -1259,6 +1304,34 @@ static const u8 sText_ShinyCaught[] = _("Gefangen! Nimm es als Starter!");
 static const u8 sText_Caught[] = _("Gefangen! Hilft bis zum Rastplatz.");
 static const u8 sText_Revived[] = _("Der Beleber rettet dich!");
 
+static const u8 sItem_MegaRing[] = _("Mega-Ring");
+static const u8 sItem_MegaStone[] = _("Megastein");
+static const u8 sItem_TeraOrb[] = _("Terakristall-Orb");
+static const u8 sItem_TeraShard[] = _("Tera-Stück ");
+static const u8 sText_StoneFits[] = _("Passt zu ");
+static const u8 sText_GotRing[] = _("Für die Mega-Entwicklung");
+static const u8 sText_GotOrb[] = _("Für die Terakristallisierung");
+static const u8 sText_MegaEvolved[] = _("Mega-Entwicklung!");
+static const u8 sText_Terastallized[] = _("Terakristallisierung!");
+static const u8 sText_TypeOnly[] = _("Dein Typ ist jetzt ");
+static const u8 sText_CanMega[] = _("Mega möglich");
+static const u8 sText_PauseMega[] = _("Mega: ");
+static const u8 sText_PauseTera[] = _("Tera: ");
+static const u8 sText_NothingFound[] = _("Noch nichts gefunden");
+static const u8 sText_RingMissing[] = _("Ring fehlt noch");
+static const u8 sText_StoneMissing[] = _("Stein fehlt noch");
+static const u8 sText_OrbMissing[] = _("Orb fehlt noch");
+static const u8 sText_ShardMissing[] = _("Stück fehlt noch");
+static const u8 sText_EvolveFirst[] = _("Erst ganz entwickeln");
+static const u8 sText_AtLevel[] = _("Ab Lv");
+static const u8 sText_ActiveNow[] = _("Aktiv");
+static const u8 sText_Trap[] = _("Eine Falle!");
+static const u8 sTrap_Horde[] = _("Eine Horde umzingelt dich!");
+static const u8 sTrap_Rage[] = _("Alle Gegner werden stärker!");
+static const u8 sTrap_Evolution[] = _("Die Gegner entwickeln sich!");
+static const u8 sTrap_Mimic[] = _("Die Truhe ist ein Gierspenst!");
+static const u8 sTrap_Stars[] = _("Sternenregen, weich aus!");
+static const u8 sTrap_Boss[] = _("Überraschungsboss: ");
 static const u8 sItem_Splicer[] = _("DNA-Keil");
 static const u8 sItem_SplicerHelp[] = _("Für eine Fusion");
 static const u8 sText_GotSplicer[] = _("Für eine Fusion am Rastplatz");
@@ -1359,6 +1432,25 @@ static const struct Option sOptions[OPTION_COUNT] =
 };
 
 // In tenths of the values on the normal difficulty
+// Of a terastallized Pokémon, in the order of sKits
+static const u16 sTeraColors[] = {
+    RGB(20, 20, 19), RGB(29, 12, 4), RGB(6, 14, 30), RGB(8, 23, 7), RGB(29, 24, 4), RGB(10, 25, 28),
+    RGB(24, 7, 6), RGB(20, 8, 24), RGB(24, 17, 7), RGB(16, 19, 30), RGB(30, 9, 18), RGB(18, 23, 4),
+    RGB(22, 18, 10), RGB(13, 9, 22), RGB(11, 7, 31), RGB(10, 8, 11), RGB(17, 20, 24), RGB(31, 17, 26),
+};
+
+// In percent. The trap with the boss is told with its name
+static const u8 sTrapChances[DIFFICULTY_COUNT] = {8, 12, 16};
+
+static const u8 *const sTrapTexts[TRAP_COUNT] =
+{
+    [TRAP_HORDE] = sTrap_Horde,
+    [TRAP_RAGE] = sTrap_Rage,
+    [TRAP_EVOLUTION] = sTrap_Evolution,
+    [TRAP_MIMIC] = sTrap_Mimic,
+    [TRAP_STARS] = sTrap_Stars,
+};
+
 // The daily challenges. The difficulty is another one each day
 static const u8 sDailyGoals[DIFFICULTY_COUNT] = {10, 15, 20};
 static const u16 sDailyStardust[DIFFICULTY_COUNT] = {150, 300, 600};
@@ -1416,6 +1508,9 @@ static const struct Achievement sAchievements[ACHIEVEMENT_COUNT] =
     [ACHIEVEMENT_FUSION] = {sAchievement_Fusion, sAchievement_FusionHelp, 100},
     [ACHIEVEMENT_DAILY] = {sAchievement_Daily, sAchievement_DailyHelp, 100},
     [ACHIEVEMENT_DAILY_7] = {sAchievement_Daily7, sAchievement_Daily7Help, 500},
+    [ACHIEVEMENT_MEGA_PLAYER] = {sAchievement_MegaPlayer, sAchievement_MegaPlayerHelp, 200},
+    [ACHIEVEMENT_TERA] = {sAchievement_Tera, sAchievement_TeraHelp, 200},
+    [ACHIEVEMENT_TRAP_BOSS] = {sAchievement_TrapBoss, sAchievement_TrapBossHelp, 200},
 };
 
 static const struct Role sRoles[ROLE_COUNT] =
@@ -1912,6 +2007,12 @@ static const union AffineAnimCmd sAffineAnim_Large[] =
 };
 
 static const union AffineAnimCmd *const sAffineAnims_Small[] = {sAffineAnim_Small};
+// The aura of the player. Smaller than that of enemies, so that it hides less
+static const union AffineAnimCmd sAffineAnim_PlayerAura[] = {
+    AFFINEANIMCMD_FRAME(0xC0, 0xC0, 0, 0),
+    AFFINEANIMCMD_END,
+};
+static const union AffineAnimCmd *const sAffineAnims_PlayerAura[] = {sAffineAnim_PlayerAura};
 static const union AffineAnimCmd *const sAffineAnims_Medium[] = {sAffineAnim_Medium};
 static const union AffineAnimCmd *const sAffineAnims_Large[] = {sAffineAnim_Large};
 
@@ -2308,7 +2409,7 @@ static void FreeShinyPalettes(void)
 // Loads the colors if they are not there yet. If there is no room left, another tier has to do.
 static void MakeIconShiny(struct Sprite *sprite, u16 species, u32 tier)
 {
-    u8 iconPalette = gInfinityMons[species].iconPalette;
+    u8 iconPalette = GetInfinityMon(species)->iconPalette;
     u16 tag = TAG_SHINY + iconPalette;
     u8 index = IndexOfSpritePaletteTag(tag + 6 * (tier - 1));
     u32 i;
@@ -2610,6 +2711,14 @@ static void PrintShinyCount(void)
         Print(WIN_BOTTOM, 157, 26, sTextYellow, sText_ArrowDown);
 }
 
+// The last evolution, if it has a mega evolution
+static u16 GetMegaForm(u16 species, u8 seed)
+{
+    while (GetNextForm(species, seed, &species) != 0)
+        ;
+    return gInfinityMons[species].flags & MON_FLAG_MEGA ? species : MON_NONE;
+}
+
 static void DrawStarterInfo(void)
 {
     const struct TypeKit *kit;
@@ -2645,6 +2754,8 @@ static void DrawStarterInfo(void)
     }
     DrawButtonIcon(WIN_BOTTOM, 1, 6, 26);
     Print(WIN_BOTTOM, 21, 26, sTextGray, sText_FromLevel);
+    if (GetMegaForm(GetStarterChoice(sCursorPos), sEvolutionSeed) != MON_NONE)
+        Print(WIN_BOTTOM, 148, 26, sTextGreen, sText_CanMega);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
 
@@ -2846,6 +2957,12 @@ static void StartRun(u16 starter, u8 kit)
     memset(&sRun, 0, sizeof(sRun));
     sRunExtra.fusion = MON_NONE;
     sRunExtra.splicers = 0;
+    sRunExtra.megaRing = FALSE;
+    sRunExtra.megaStone = FALSE;
+    sRunExtra.mega = FALSE;
+    sRunExtra.teraOrb = FALSE;
+    sRunExtra.teraType = 0;
+    sRunExtra.tera = FALSE;
     sRun.normalMode = normalMode;
     sRun.challengeType = type;
     sRun.challengeRegion = region;
@@ -4598,9 +4715,37 @@ static u32 RandomFloorCell(u32 minDistance)
 // Stats and damage
 // ---------------------------------------------------------------------------
 
+// What the Pokémon of the player is like together with the partner, or MON_NONE
+static void FusePlayerMon(struct InfinityMon *fusion, u16 partner)
+{
+    struct InfinityMon mega;
+
+    if (sRunExtra.mega)
+        MakeInfinityMega(&mega, sRun.species);
+    FuseInfinityMons(fusion, sRunExtra.mega ? &mega : &gInfinityMons[sRun.species], partner);
+}
+
 static void UpdatePlayerMon(void)
 {
-    FuseInfinityMons(&gInfinityPlayerMon, sRun.species, sRunExtra.fusion);
+    FusePlayerMon(&gInfinityPlayerMon, sRunExtra.fusion);
+    sPlayerTypes[0] = gInfinityPlayerMon.types[0];
+    sPlayerTypes[1] = gInfinityPlayerMon.types[1];
+    if (sRunExtra.tera)
+    {
+        gInfinityPlayerMon.types[0] = sKits[sRunExtra.teraType - 1].type;
+        gInfinityPlayerMon.types[1] = gInfinityPlayerMon.types[0];
+    }
+}
+
+// In tenths, for attacks of the types of the player. A tera type that was one of them before counts twice.
+static u32 GetTypeBonus(u8 type)
+{
+    bool32 own = type == sKits[sRun.kit].type
+              || (sRunExtra.fusion != MON_NONE && (type == sPlayerTypes[0] || type == sPlayerTypes[1]));
+
+    if (sRunExtra.tera && type == gInfinityPlayerMon.types[0])
+        return own ? 20 : 15;
+    return own ? 15 : 10;
 }
 
 static u32 CalcStat(u32 base, u32 level)
@@ -5078,34 +5223,53 @@ static void UpdateStatusSprite(u8 *spriteId, bool32 visible, u32 icon, s32 x, s3
     PlaceSprite(sprite, x, y);
 }
 
-static void SpawnEnemy(u8 kind, u8 group, u16 species, u32 level, u32 cell)
+static void SetEnemyStats(struct Enemy *enemy)
 {
-    struct Enemy *enemy;
+    u16 species = enemy->species;
 
-    if (sDungeon->enemyCount == MAX_ENEMIES)
-        return;
-    enemy = &sDungeon->enemies[sDungeon->enemyCount++];
-    enemy->kind = kind;
-    enemy->group = group;
-    enemy->species = species;
-    enemy->level = level;
-    enemy->maxHp = CalcMaxHp(species, level) * sEnemyKinds[kind].hp * sEnemyHpFactors[GetDifficulty()] / 100;
-    enemy->hp = enemy->maxHp;
-    enemy->x = Q_8((cell % MAP_SIZE) * 16 + 8);
-    enemy->y = Q_8((cell / MAP_SIZE) * 16 + 8);
-    enemy->active = TRUE;
-    enemy->big = kind >= KIND_MEGA;
+    enemy->maxHp = CalcMaxHp(species, enemy->level) * sEnemyKinds[enemy->kind].hp * sEnemyHpFactors[GetDifficulty()] / 100;
     enemy->ranged = enemy->big || gInfinityMons[species].baseSpAttack > gInfinityMons[species].baseAttack;
     enemy->speed = CalcEnemySpeed(species);
     if (HasCondition(CONDITION_FAST))
         enemy->speed = enemy->speed * 13 / 10;
     enemy->hovers = DoesSpeciesHover(species);
+}
+
+// Returns NULL if there are too many.
+static struct Enemy *SpawnEnemy(u8 kind, u8 group, u16 species, u32 level, u32 cell)
+{
+    struct Enemy *enemy = sDungeon->enemies;
+
+    if (sDungeon->enemyCount < MAX_ENEMIES)
+    {
+        enemy = &sDungeon->enemies[sDungeon->enemyCount++];
+    }
+    else // The place of one that was defeated
+    {
+        while (enemy->active)
+        {
+            if (++enemy == &sDungeon->enemies[MAX_ENEMIES])
+                return NULL;
+        }
+        memset(enemy, 0, sizeof(*enemy));
+    }
+    enemy->kind = kind;
+    enemy->group = group;
+    enemy->species = species;
+    enemy->level = level;
+    enemy->x = Q_8((cell % MAP_SIZE) * 16 + 8);
+    enemy->y = Q_8((cell / MAP_SIZE) * 16 + 8);
+    enemy->active = TRUE;
+    enemy->big = kind >= KIND_MEGA;
+    SetEnemyStats(enemy);
+    enemy->hp = enemy->maxHp;
     enemy->shootTimer = 25 + Random() % 42 + GetEarlyDelay();
     enemy->spriteId = MAX_SPRITES;
     enemy->barSpriteId = MAX_SPRITES;
     enemy->auraSpriteId = MAX_SPRITES;
     enemy->statusSpriteId = MAX_SPRITES;
     sDungeon->enemiesLeft++;
+    return enemy;
 }
 
 static bool32 IsSpecialSpecies(u16 species)
@@ -5247,20 +5411,26 @@ static void SpawnSpecials(u32 block, u32 level)
     }
 }
 
-static void SpawnEnemies(void)
+static u32 GetFloorLevel(void)
 {
-    u32 i, cell, group;
     u32 block = GetFloorBlock();
-    u32 count = min(9 + sRun.floor / 4, 14);
     // The level rises on every floor. It goes on from the one before where a new block starts
     u32 level = min(5 + block * 8 + block * block / 3 + (sRun.floor - 1) % FLOORS_PER_BLOCK * (1 + block / 3),
                     MAX_ENEMY_LEVEL);
-    u32 boss;
 
     if (sRun.normalMode) // It has to be possible to win
         level = min(level, 4 + sRun.floor * 3 / 2);
     if (sRun.floor < 5)
         level -= (5 - sRun.floor) / 2; // For an easier start, see GetEarlyDelay as well
+    return level;
+}
+
+static void SpawnEnemies(void)
+{
+    u32 i, cell, group, boss;
+    u32 block = GetFloorBlock();
+    u32 count = min(9 + sRun.floor / 4, 14);
+    u32 level = GetFloorLevel();
 
     if (IsBossFloor())
     {
@@ -5642,13 +5812,35 @@ static void UpdateCamera(void)
 
 static void CreatePlayerSprite(void)
 {
-    sDungeon->playerSpriteId = CreateInfinityMonIcon(sRun.species, SpriteCallbackDummy, 0, 0, 100);
+    struct Sprite *sprite;
+
+    sDungeon->playerSpriteId = CreateInfinityMonIcon(MON_PLAYER, SpriteCallbackDummy, 0, 0, 100);
+    sprite = &gSprites[sDungeon->playerSpriteId];
     if (sRunExtra.fusion != MON_NONE)
-        gSprites[sDungeon->playerSpriteId].oam.paletteNum =
-            LoadInfinityFusionPalette(TAG_SHINY, sRun.species, sRunExtra.fusion, GetPlayerTier());
+        sprite->oam.paletteNum = LoadInfinityFusionPalette(TAG_SHINY, MON_PLAYER, sRunExtra.fusion, GetPlayerTier());
     else if (sRun.shiny)
-        gSprites[sDungeon->playerSpriteId].oam.paletteNum =
-            LoadInfinityShinyPalette(TAG_SHINY, gInfinityMons[sRun.species].iconPalette, GetPlayerTier());
+        sprite->oam.paletteNum = LoadInfinityShinyPalette(TAG_SHINY, gInfinityPlayerMon.iconPalette, GetPlayerTier());
+    if (sRunExtra.tera)
+        sprite->oam.paletteNum = LoadInfinityTeraPalette(TAG_SHINY, sprite->oam.paletteNum, sTeraColors[sRunExtra.teraType - 1]);
+    if (sRunExtra.mega && sDungeon->playerAuraSpriteId == MAX_SPRITES)
+    {
+        sDungeon->playerAuraSpriteId = CreateSprite(&sAuraTemplate, 0, 0, 240);
+        if (sDungeon->playerAuraSpriteId != MAX_SPRITES)
+        {
+            sprite = &gSprites[sDungeon->playerAuraSpriteId];
+            sprite->oam.affineMode = ST_OAM_AFFINE_NORMAL;
+            sprite->affineAnims = sAffineAnims_PlayerAura;
+            InitSpriteAffineAnim(sprite);
+        }
+    }
+}
+
+// After anything that changes what the player looks like
+static void RenewPlayerSprite(void)
+{
+    UpdatePlayerMon();
+    FreeAndDestroyMonIconSprite(&gSprites[sDungeon->playerSpriteId]);
+    CreatePlayerSprite();
 }
 
 static void UpdateSpritePositions(void);
@@ -5678,6 +5870,8 @@ static void CB2_InitFloor(void)
         SaveRun();
     sDungeon = AllocZeroed(sizeof(*sDungeon));
     sDungeon->statusSpriteId = MAX_SPRITES;
+    sDungeon->playerAuraSpriteId = MAX_SPRITES;
+    sDungeon->crystalSpriteId = MAX_SPRITES;
     sDungeon->mapSpriteId = MAX_SPRITES;
     sDungeon->theme = theme;
 
@@ -5920,10 +6114,8 @@ static void TryEvolveTeam(void)
     if (species != MON_NONE)
     {
         sRun.species = species;
-        UpdatePlayerMon();
         AddToDex(DEX_OWNED, species);
-        FreeAndDestroyMonIconSprite(&gSprites[sDungeon->playerSpriteId]);
-        CreatePlayerSprite();
+        RenewPlayerSprite();
         PlayInfinityCry(species);
         ShowBanner(sText_Evolved, gInfinityPlayerMon.name, 150);
     }
@@ -6016,10 +6208,229 @@ static u32 RandomChestItem(void)
     return item;
 }
 
-static void OpenChest(void)
+static u32 GetMegaLevel(void)
+{
+    return IsDailyRun() ? MEGA_LEVEL_DAILY : MEGA_LEVEL;
+}
+
+static u32 GetTeraLevel(void)
+{
+    return IsDailyRun() ? TERA_LEVEL_DAILY : TERA_LEVEL;
+}
+
+// The ring and the stone for a mega evolution, or the orb and the shard to terastallize.
+// Only finds what is missing. Returns FALSE if there is nothing.
+static bool32 FindTransformationItem(void)
+{
+    const u8 *names[4];
+    u16 mega = GetMegaForm(sRun.species, sRun.evolutionSeed);
+    u32 count = 0;
+    const u8 *item;
+
+    if (mega != MON_NONE && !sRunExtra.megaRing)
+        names[count++] = sItem_MegaRing;
+    if (mega != MON_NONE && !sRunExtra.megaStone)
+        names[count++] = sItem_MegaStone;
+    if (!sRunExtra.teraOrb)
+        names[count++] = sItem_TeraOrb;
+    if (sRunExtra.teraType == 0)
+        names[count++] = sItem_TeraShard;
+    if (count == 0)
+        return FALSE;
+    item = names[Random() % count];
+    StringCopy(gStringVar1, item);
+    if (item == sItem_MegaRing)
+    {
+        sRunExtra.megaRing = TRUE;
+        StringCopy(gStringVar4, sText_GotRing);
+    }
+    else if (item == sItem_MegaStone)
+    {
+        sRunExtra.megaStone = TRUE;
+        StringCopy(StringCopy(gStringVar4, sText_StoneFits), gInfinityMons[mega].name);
+    }
+    else if (item == sItem_TeraOrb)
+    {
+        sRunExtra.teraOrb = TRUE;
+        StringCopy(gStringVar4, sText_GotOrb);
+    }
+    else
+    {
+        // Half of them have a type that the Pokémon has already
+        sRunExtra.teraType = (Chance(50) ? GetKitOfType(sPlayerTypes[Random() % 2]) - sKits : Random() % ARRAY_COUNT(sKits)) + 1;
+        StringCopy(StringCopy(gStringVar1, sItem_TeraShard), sKits[sRunExtra.teraType - 1].name);
+        StringCopy(gStringVar4, sText_GotOrb);
+    }
+    PlayInfinitySE(SE_SUCCESS);
+    ShowBanner(gStringVar1, gStringVar4, 150);
+    return TRUE;
+}
+
+// Returns whether the Pokémon of the player changed. Waits until it has reached its last evolution.
+static bool32 TryTransform(void)
+{
+    if (sRunExtra.megaRing && sRunExtra.megaStone && !sRunExtra.mega && sRun.level >= GetMegaLevel()
+     && sRun.species == GetMegaForm(sRun.species, sRun.evolutionSeed))
+    {
+        sRunExtra.mega = TRUE;
+        RenewPlayerSprite();
+        StringCopy(StringCopy(gStringVar4, sText_MegaPrefix), gInfinityPlayerMon.name);
+        ShowBanner(sText_MegaEvolved, gStringVar4, 150);
+        UnlockAchievement(ACHIEVEMENT_MEGA_PLAYER);
+    }
+    else if (sRunExtra.teraOrb && sRunExtra.teraType != 0 && !sRunExtra.tera && sRun.level >= GetTeraLevel())
+    {
+        sRunExtra.tera = TRUE;
+        RenewPlayerSprite();
+        StringCopy(StringCopy(gStringVar4, sText_TypeOnly), sKits[sRunExtra.teraType - 1].name);
+        ShowBanner(sText_Terastallized, gStringVar4, 150);
+        UnlockAchievement(ACHIEVEMENT_TERA);
+    }
+    else
+    {
+        return FALSE;
+    }
+    UpdateMaxHp();
+    sRun.hp = sDungeon->maxHp;
+    sDungeon->hurtTimer = 90;
+    PlayInfinityCry(sRun.species);
+    PlayInfinitySE(SE_EXP_MAX);
+    BeginNormalPaletteFade(PALETTES_ALL, 1, 16, 0, RGB_WHITE);
+    return TRUE;
+}
+
+// What is missing for a mega evolution (tera is FALSE) or to terastallize
+static const u8 *GetTransformationText(bool32 tera)
+{
+    bool32 first = tera ? sRunExtra.teraOrb : sRunExtra.megaRing;
+    bool32 second = tera ? sRunExtra.teraType != 0 : sRunExtra.megaStone;
+    u32 level = tera ? GetTeraLevel() : GetMegaLevel();
+    u8 *str = StringCopy(gStringVar4, tera ? sText_PauseTera : sText_PauseMega);
+
+    if (tera && second)
+    {
+        str = StringCopy(str, sKits[sRunExtra.teraType - 1].name);
+        str = StringCopy(str, sText_Comma);
+    }
+    if (tera ? sRunExtra.tera : sRunExtra.mega)
+        StringCopy(str, sText_ActiveNow);
+    else if (!first && !second)
+        StringCopy(str, sText_NothingFound);
+    else if (!first)
+        StringCopy(str, tera ? sText_OrbMissing : sText_RingMissing);
+    else if (!second)
+        StringCopy(str, tera ? sText_ShardMissing : sText_StoneMissing);
+    else if (sRun.level < level)
+        ConvertIntToDecimalStringN(StringCopy(str, sText_AtLevel), level, STR_CONV_MODE_LEFT_ALIGN, 2);
+    else
+        StringCopy(str, sText_EvolveFirst);
+    return gStringVar4;
+}
+
+// All enemies get higher levels, and those that have an evolution reach it if evolve is set.
+// Returns whether anybody changed.
+static bool32 StrengthenEnemies(bool32 evolve)
+{
+    u32 i;
+    u16 oldMaxHp, species;
+    struct Enemy *enemy;
+    bool32 changed = FALSE;
+
+    for (i = 0; i < sDungeon->enemyCount; i++)
+    {
+        enemy = &sDungeon->enemies[i];
+        if (!enemy->active || enemy->dying)
+            continue;
+        if (evolve)
+        {
+            if (enemy->big || enemy->kind == KIND_SHINY || GetNextForm(enemy->species, Random(), &species) == 0)
+                continue;
+            enemy->species = species;
+            AddToDex(DEX_SEEN, species);
+            RemoveEnemySprites(enemy); // The new ones are created with the next frame
+        }
+        else
+        {
+            enemy->level = min(enemy->level + 2 + enemy->level / 8, MAX_ENEMY_LEVEL);
+        }
+        oldMaxHp = enemy->maxHp;
+        SetEnemyStats(enemy);
+        enemy->hp += max(enemy->maxHp - oldMaxHp, 0);
+        enemy->hp = min(enemy->hp, enemy->maxHp);
+        UpdateEnemyHpBar(enemy);
+        changed = TRUE;
+    }
+    return changed;
+}
+
+static void SpawnAttacker(u8 kind, u16 species, u32 level, u32 cell)
+{
+    struct Enemy *enemy = SpawnEnemy(kind, 0, species, level, cell);
+
+    if (enemy != NULL)
+        enemy->alerted = TRUE;
+}
+
+static void SpringTrap(struct Pickup *chest)
+{
+    struct Dungeon *d = sDungeon;
+    u32 trap = Random() % TRAP_COUNT;
+    u32 level = GetFloorLevel();
+    u32 i;
+    u16 species;
+    const u8 *text;
+
+    if ((trap == TRAP_RAGE && !StrengthenEnemies(FALSE))
+     || (trap == TRAP_EVOLUTION && !StrengthenEnemies(TRUE))
+     || (trap == TRAP_MIMIC && d->shinyTier != 0) // There is no palette for its aura
+     || (trap == TRAP_BOSS && (sRun.floor < TRAP_BOSS_FLOOR || d->trapBoss)))
+        trap = TRAP_HORDE;
+    text = sTrapTexts[trap];
+    switch (trap)
+    {
+    case TRAP_HORDE:
+        species = RandomSpecies(GetFloorBlock());
+        for (i = 5 + Random() % 3; i != 0; i--)
+            SpawnAttacker(KIND_HORDE, species, level, RandomFloorCellNear(d->distCell));
+        break;
+    case TRAP_MIMIC: // It leaves a real chest behind, as all big ones do
+        chest->active = FALSE;
+        DestroySprite(&gSprites[chest->spriteId]);
+        SpawnAttacker(KIND_TOTEM, MON_GIMMIGHOUL, level + 1, (PX(chest->y) >> 4) * MAP_SIZE + (PX(chest->x) >> 4));
+        break;
+    case TRAP_STARS:
+        ShootBlackHole(&d->enemies[0]); // Any enemy
+        break;
+    case TRAP_BOSS:
+        species = sBosses[Random() % (ARRAY_COUNT(sBosses) - 1)].species; // Not the final one
+        d->trapBoss = TRUE;
+        d->bossTimer = 150;
+        SpawnAttacker(KIND_BOSS, species, level, RandomFloorCellNear(d->distCell));
+        StringCopy(StringCopy(gStringVar4, sTrap_Boss), gInfinityMons[species].name);
+        text = gStringVar4;
+        PlayInfinityCry(species);
+        PlaySongIfNew(MUS_INFINITY_BOSS);
+        break;
+    }
+    if (trap != TRAP_STARS)
+        d->hurtTimer = max(d->hurtTimer, 60); // Time to react
+    d->shakeTimer = 30;
+    d->redrawBottom = TRUE;
+    PlayInfinitySE(SE_FAILURE);
+    ShowBanner(sText_Trap, text, 150);
+}
+
+static void OpenChest(struct Pickup *chest)
 {
     u32 item = RandomChestItem();
 
+    if (sRun.area == AREA_DUNGEON && sRun.floor >= TRAP_MIN_FLOOR && !IsBossFloor() && Chance(sTrapChances[GetDifficulty()]))
+    {
+        SpringTrap(chest);
+        return;
+    }
+    if (Chance((IsDailyRun() ? 30 : 15) + GetLuck() * 3) && FindTransformationItem())
+        return;
     if (!sRun.normalMode && Chance(4 + GetLuck() * 2))
     {
         GiveSplicer();
@@ -6070,6 +6481,8 @@ static void RecordDefeat(struct Enemy *enemy)
         break;
     case KIND_BOSS:
         UnlockAchievement(ACHIEVEMENT_BOSS);
+        if (sDungeon->trapBoss)
+            UnlockAchievement(ACHIEVEMENT_TRAP_BOSS);
         break;
     }
 }
@@ -6130,7 +6543,7 @@ static void DefeatEnemy(struct Enemy *enemy)
     RecordDefeat(enemy);
     sDungeon->enemiesLeft--;
     sDungeon->redrawBottom = TRUE;
-    if (enemy->big && enemy->kind != KIND_BOSS // There is always a chest on boss floors
+    if (enemy->big && (enemy->kind != KIND_BOSS || !IsBossFloor()) // There is always a chest on boss floors
      && SpawnPickup(PICKUP_CHEST, PX(enemy->x), PX(enemy->y), 0) && sDungeon->goal == GOAL_CHESTS)
     {
         sDungeon->goalCount++;
@@ -6270,9 +6683,8 @@ static void HurtEnemy(u32 index, struct Projectile *shot)
     if (shot->owner != 0) // 0 is the player, the rest are allies
         attacker = sRun.allies[shot->owner - 1];
     damage = CalcDamage(attacker, sRun.level, enemy->species, enemy->level, shot->power, shot->type, &modifier);
-    if (shot->owner == 0 && (shot->type == sKits[sRun.kit].type
-                          || (sRunExtra.fusion != MON_NONE && HasType(MON_PLAYER, shot->type))))
-        damage = damage * 3 / 2;
+    if (shot->owner == 0)
+        damage = damage * GetTypeBonus(shot->type) / 10;
     damage = damage * (10 + sRun.boosts[CHEST_ATTACK_BOOST]) * (20 + sSave.upgrades[UPGRADE_ATTACK]) / 200;
     PlayInfinitySE(modifier > 10 ? SE_SUPER_EFFECTIVE : modifier < 10 ? SE_NOT_EFFECTIVE : SE_EFFECTIVE);
     enemy->alerted = TRUE;
@@ -7125,7 +7537,7 @@ static void UpdatePickups(void)
             {
                 pickup->value = 1;
                 gSprites[pickup->spriteId].oam.tileNum += 16;
-                OpenChest();
+                OpenChest(pickup);
                 AdvanceGoal(GOAL_CHESTS);
             }
             break;
@@ -7576,6 +7988,17 @@ static void UpdateSpritePositions(void)
     UpdateMonIconFrame(sprite);
     if (d->hurtTimer % 8 >= 4 || d->phase == PHASE_RESULT)
         sprite->invisible = TRUE;
+    if (d->playerAuraSpriteId != MAX_SPRITES)
+    {
+        sprite = &gSprites[d->playerAuraSpriteId];
+        PlaceSprite(sprite, PX(d->playerX), PX(d->playerY) - 10);
+        sprite->oam.tileNum = GetSpriteTileStartByTag(TAG_AURA) + (d->frame / 8 % 2) * 64;
+        sprite->subpriority = min(gSprites[d->playerSpriteId].subpriority + 1, 244);
+        if (gSprites[d->playerSpriteId].invisible)
+            sprite->invisible = TRUE;
+    }
+    UpdateStatusSprite(&d->crystalSpriteId, sRunExtra.tera && d->phase != PHASE_RESULT, ICON_CRYSTAL,
+                       PX(d->playerX), PX(d->playerY) - 28);
     UpdateStatusSprite(&d->statusSpriteId, d->status != STATUS_NONE && d->phase != PHASE_RESULT, d->status - 1,
                        PX(d->playerX) + 10, PX(d->playerY) - 28);
 
@@ -7743,7 +8166,9 @@ static void OpenAttackMenu(void)
         sDungeon->choices[offered++] = sRun.attackB;
     // One attack of the Pokémon's own type, if there is any. For a fusion, it is that of the partner
     if (sRunExtra.fusion != MON_NONE)
-        type = gInfinityPlayerMon.types[1];
+        type = sPlayerTypes[1];
+    if (sRunExtra.tera)
+        type = gInfinityPlayerMon.types[0];
     pick = count != 0 ? Random() % count : 0;
     for (i = 0; i < count && gInfinityAttacks[pool[pick]].type != type; i++)
         pick = (pick + 1) % count;
@@ -7821,7 +8246,7 @@ static void DrawFusionPreview(void)
     u16 partner = sDungeon->npcs[sDungeon->menuPos].species;
     u8 *str;
 
-    FuseInfinityMons(&fusion, sRun.species, partner);
+    FusePlayerMon(&fusion, partner);
     CopyToWindowPixelBuffer(WIN_HELPERS, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
     PrintHelperTitle(sText_FusionTitle);
     str = StringCopy(gStringVar4, gInfinityMons[sRun.species].name);
@@ -7933,9 +8358,7 @@ static void FuseWithChoice(void)
     sRunExtra.fusion = npc->species;
     sRunExtra.splicers--;
     RemoveNpc(npc);
-    UpdatePlayerMon();
-    FreeAndDestroyMonIconSprite(&gSprites[d->playerSpriteId]);
-    CreatePlayerSprite();
+    RenewPlayerSprite();
     UpdateMaxHp();
     sRun.hp = d->maxHp;
     if (sRun.level >= SPECIAL_B_LEVEL)
@@ -8033,10 +8456,38 @@ static void UpdateHelperMenu(void)
     }
 }
 
+// The first line changes while the game is paused.
+static void ShowPause(u32 page)
+{
+    u8 *str;
+
+    if (page == 0)
+    {
+        str = StringCopyStardust(sText_PauseStardust);
+        if (GetLuck() != 0)
+            str = ConvertIntToDecimalStringN(StringCopy(str, sText_PauseLuck), GetLuck(), STR_CONV_MODE_LEFT_ALIGN, 1);
+        if (sRunExtra.splicers != 0)
+            ConvertIntToDecimalStringN(StringCopy(str, sText_PauseSplicers), sRunExtra.splicers, STR_CONV_MODE_LEFT_ALIGN, 1);
+        ShowBanner(gStringVar4, sText_PauseHelp, 0);
+    }
+    else
+    {
+        ShowBanner(GetTransformationText(page == 1), sText_PauseHelp, 0);
+    }
+}
+
+// The third page is only for Pokémon with a mega evolution.
+static void UpdatePausePages(void)
+{
+    u32 pages = GetMegaForm(sRun.species, sRun.evolutionSeed) != MON_NONE ? 3 : 2;
+
+    if (++sDungeon->pauseTimer % PAUSE_PAGE_FRAMES == 0)
+        ShowPause(sDungeon->pauseTimer / PAUSE_PAGE_FRAMES % pages);
+}
+
 static void UpdateGameplay(void)
 {
     u32 i, cell;
-    u8 *str;
 
     if (sDungeon->chooseHelper) // Nobody moves until the choice is made
     {
@@ -8093,12 +8544,8 @@ static void UpdateGameplay(void)
     else if (JOY_NEW(START_BUTTON))
     {
         PlayInfinitySE(SE_SELECT);
-        str = StringCopyStardust(sText_PauseStardust);
-        if (GetLuck() != 0)
-            str = ConvertIntToDecimalStringN(StringCopy(str, sText_PauseLuck), GetLuck(), STR_CONV_MODE_LEFT_ALIGN, 1);
-        if (sRunExtra.splicers != 0)
-            ConvertIntToDecimalStringN(StringCopy(str, sText_PauseSplicers), sRunExtra.splicers, STR_CONV_MODE_LEFT_ALIGN, 1);
-        ShowBanner(gStringVar4, sText_PauseHelp, 0);
+        sDungeon->pauseTimer = 0;
+        ShowPause(0);
         sDungeon->phase = PHASE_PAUSE;
     }
     else if (JOY_NEW(SELECT_BUTTON) && sRun.area == AREA_DUNGEON)
@@ -8109,6 +8556,9 @@ static void UpdateGameplay(void)
     else if (sNewAchievements != 0 && sDungeon->bannerTimer == 0 && !sDungeon->shopPrompt)
     {
         ShowNextAchievement();
+    }
+    else if (sDungeon->bannerTimer == 0 && !sDungeon->shopPrompt && TryTransform())
+    {
     }
     else if (sRun.canChooseAttack && sDungeon->bannerTimer == 0)
     {
@@ -8183,11 +8633,11 @@ static void CB2_InitVictory(void)
     FreeDungeonPalettes();
     for (i = 0; i < count; i++)
     {
-        spriteId = CreateInfinityMonIcon(i == 0 ? sRun.species : sRun.allies[i - 1], SpriteCB_MonIcon,
+        spriteId = CreateInfinityMonIcon(i == 0 ? MON_PLAYER : sRun.allies[i - 1], SpriteCB_MonIcon,
                                          DISPLAY_WIDTH / 2 - (count - 1) * 20 + i * 40, 84, 1);
         gSprites[spriteId].oam.priority = 0; // In front of the window
         if (i == 0 && sRun.shiny)
-            MakeIconShiny(&gSprites[spriteId], sRun.species, GetPlayerTier());
+            MakeIconShiny(&gSprites[spriteId], MON_PLAYER, GetPlayerTier());
     }
 
     DrawHeader(IsDailyRun() ? sText_Daily : sMenu_NormalMode);
@@ -8291,6 +8741,10 @@ static void CB2_Dungeon(void)
         {
             RecordFloor();
             EndRun();
+        }
+        else
+        {
+            UpdatePausePages();
         }
         break;
     case PHASE_NEXT_FLOOR:

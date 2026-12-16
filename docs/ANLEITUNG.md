@@ -103,6 +103,32 @@ Spielst du mit einem Shiny, hast du mehr Glück, solange der Versuch dauert:
 
 Wie viel Glück du hast, steht in der Pause.
 
+## Mega-Entwicklung und Terakristallisierung
+
+![Mega-Entwicklung](images/megaentwicklung.png)
+
+Beides geht im Normalmodus, im Endlosmodus und in Challenges. Du brauchst dafür jeweils zwei Gegenstände, die es **nur in Truhen** gibt:
+
+| | Mega-Entwicklung | Terakristallisierung |
+| --- | --- | --- |
+| Gegenstände | Mega-Ring und Megastein | Terakristall-Orb und Tera-Stück |
+| Für wen | Pokémon, deren letzte Entwicklung eine Mega-Form hat | Alle |
+| Ab Level | 30, in der Tages-Challenge 20 | 20, in der Tages-Challenge 12 |
+| Wirkung | Neue Gestalt, deutlich bessere Werte, manchmal ein anderer Typ | Dein Pokémon hat nur noch den Typ des Tera-Stücks, und Attacken dieses Typs sind stärker |
+| Zu erkennen an | Violette Flammen | Kristallfarbe und Kristall über dem Kopf |
+
+So geht es:
+
+1. Achte bei der Starterwahl auf den grünen Hinweis **„Mega möglich“**. 86 Pokémon können es. Terakristallisieren können alle.
+2. Öffne Truhen. Du findest nur, was dir noch fehlt, und der Megastein passt immer zu deinem Pokémon.
+3. Hast du beide Gegenstände und das Level erreicht, verwandelt sich dein Pokémon von selbst. Für die Mega-Entwicklung muss es vorher ganz entwickelt sein. Deine KP werden dabei aufgefüllt.
+
+![Starterwahl mit Hinweis](images/megastarter.png)
+
+Attacken vom Tera-Typ machen das 1,5-Fache an Schaden. War es vorher schon der Typ deines Pokémon, machen sie das Doppelte. Der Tera-Typ ist Zufall, aber oft einer, den dein Pokémon schon hat.
+
+Beides zusammen geht auch, im Endlosmodus sogar mit einer Fusion. Verwandlungen und Gegenstände gelten bis zum Ende des Versuchs. In der Pause wechselt die obere Zeile und zeigt, was dir noch fehlt.
+
 ## Fusionen
 
 Im **Endlosmodus** und in Challenges mit eigenen Regeln kannst du dein Pokémon mit einem Helfer verschmelzen. Dafür brauchst du einen **DNA-Keil**. Du bekommst ihn
@@ -353,7 +379,32 @@ Besiegte Gegner lassen Erfahrungskugeln fallen und manchmal eine Beere, die ein 
 | Carbon | Tempo +5 %, höchstens +40 % | 8 % |
 | Beleber | Rettet dich einmal mit halben KP | 7 % |
 
-Im Endlosmodus kann stattdessen ein DNA-Keil in der Truhe sein. Die Boni gelten bis zum Ende des Versuchs.
+Stattdessen kann auch etwas anderes in der Truhe sein:
+
+| Fund | Chance |
+| --- | --- |
+| Falle, ab Etage 3 | Leicht 8 %, Normal 12 %, Schwer 16 % |
+| Mega-Ring, Megastein, Terakristall-Orb oder Tera-Stück | 15 %, in der Tages-Challenge 30 %, +3 % je Stufe Glück |
+| DNA-Keil, nur im Endlosmodus | 4 %, +2 % je Stufe Glück |
+
+### Fallen
+
+![Falle](images/falle.png)
+
+Alle sechs Fallen sind ungefähr gleich häufig. Auf Boss-Etagen und am Rastplatz sind Truhen sicher.
+
+| Falle | Was passiert |
+| --- | --- |
+| Horde | Fünf bis sieben Pokémon greifen dich sofort an |
+| Stärkere Gegner | Alle Gegner der Etage steigen um einige Level |
+| Entwicklung | Alle Gegner, die sich entwickeln können, tun es sofort |
+| Gierspenst | Die Truhe ist selbst ein großer Gegner. Besiegst du es, lässt es eine echte Truhe fallen |
+| Sternenregen | Geschosse fliegen von allen Seiten auf dich zu. Eine Lücke bleibt frei |
+| Überraschungsboss | Ab Etage 6: Ein Boss erscheint, mit Bossmusik und seinen Angriffen. Er lässt eine Truhe fallen |
+
+Nach dem Öffnen bist du kurz unverwundbar, außer beim Sternenregen. Gibt es für eine Falle keine passenden Gegner, kommt stattdessen eine Horde.
+
+Die Boni gelten bis zum Ende des Versuchs.
 
 ## Speichern
 
@@ -423,6 +474,9 @@ Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt 
 | Champion | Den Normalmodus schaffen | 1000 |
 | Eins aus zwei | Zwei Pokémon verschmelzen | 100 |
 | Tagessieger, Stammgast | 1 und 7 Tages-Challenges schaffen | 100, 500 |
+| Mega-Kraft | Dein Pokémon mega-entwickeln | 200 |
+| Kristallglanz | Dein Pokémon terakristallisieren | 200 |
+| Kalt erwischt | Den Boss aus einer Falle besiegen | 200 |
 
 ## Team
 

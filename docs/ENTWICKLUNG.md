@@ -54,7 +54,10 @@ Alles steht in `src/infinity_dungeon.c`:
 | Erfolge | `sAchievements`, ausgelöst mit `UnlockAchievement` |
 | Preis der Starter im Pokédex | `GetDexPrice` |
 | Farben der Minikarte | `MAP_COLOR_FLOOR` und die Werte daneben |
-| Inhalt der Truhen | `sChestItems` |
+| Inhalt der Truhen | `sChestItems`, `OpenChest` |
+| Fallen in Truhen | `sTrapChances`, `SpringTrap` |
+| Level für Mega und Tera | `MEGA_LEVEL`, `TERA_LEVEL`, für die Tages-Challenge mit `_DAILY` |
+| Farben der Tera-Typen | `sTeraColors` |
 | Auswahl der Starter | `GenerateStarters`, `sStarterStatTotals` |
 | Tages-Challenge: Ziele, Belohnung, Bedingungen | `sDailyGoals`, `sDailyStardust`, `sConditions` |
 | Welcher Tag welche Regeln hat | `SetUpDailyChallenge` |
@@ -93,11 +96,13 @@ Die deutschen Namen stehen in `dev_scripts/infinity_dungeon_names_de.txt`, je Ze
 
 Schillernde Pokémon haben keine eigenen Bilder: `LoadInfinityShinyPalette` rechnet die Farben ihrer Palette um, für jede Stufe anders. Mehr als 16 Sprite-Paletten gibt es nicht, deshalb benutzt ein schillernder Gegner die Palette der Totem-Aura. Beide kommen nie auf derselben Etage vor.
 
-Das Pokémon des Spielers steht in `gInfinityPlayerMon`, ob verschmolzen oder nicht. Funktionen, die eine Nummer erwarten, bekommen dafür `MON_PLAYER` und lesen die Werte mit `GetInfinityMon`. `FuseInfinityMons` mischt Werte, Typen und Namen, `LoadInfinityFusionPalette` die Farben. Nach jeder Änderung an `sRun.species` oder `sRunExtra.fusion` muss `UpdatePlayerMon` laufen.
+Das Pokémon des Spielers steht in `gInfinityPlayerMon`, ob verschmolzen oder nicht. Funktionen, die eine Nummer erwarten, bekommen dafür `MON_PLAYER` und lesen die Werte mit `GetInfinityMon`. `FuseInfinityMons` mischt Werte, Typen und Namen, `LoadInfinityFusionPalette` die Farben. Nach jeder Änderung an `sRun.species` oder `sRunExtra.fusion` muss `UpdatePlayerMon` laufen, im Dungeon am besten über `RenewPlayerSprite`.
+
+Die Werte der Mega-Formen stehen in `sMegas`, die Datei erzeugt `infinity_dungeon_mons.py`. Gibt es mehrere, zählt die erste. `FusePlayerMon` mischt Mega-Form und Fusion, danach setzt `UpdatePlayerMon` den Tera-Typ. `sPlayerTypes` behält die Typen davor. `TryTransform` prüft, ob es so weit ist.
 
 ## Spielstand
 
-Rekorde, Optionen, Sternenstaub, Verbesserungen, Pokédex, Erfolge und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0. Deshalb steht Neues zum Versuch in `struct RunExtra` und nicht in `struct Run`.
+Rekorde, Optionen, Sternenstaub, Verbesserungen, Pokédex, Erfolge und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0. Deshalb steht Neues zum Versuch in `struct RunExtra` und nicht in `struct Run`. Auch `struct RunExtra` darf nicht größer werden, denn dahinter steht die Tages-Challenge. Mega und Tera benutzen deshalb freie Bits.
 
 Die Tages-Challenge hat mit `dailyRun` und `dailyExtra` einen eigenen Speicherplatz. Das Datum kommt aus der Echtzeituhr des Moduls (`ReadDailyDay`). Neue Erfolge gehören ans Ende der Liste, neue Optionen hinter `OPTION_MAP`.
 

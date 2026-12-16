@@ -27,6 +27,39 @@ const struct InfinityMon *GetInfinityMon(u16 mon)
     return mon == MON_PLAYER ? &gInfinityPlayerMon : &gInfinityMons[mon];
 }
 
+static const struct InfinityMega *FindMega(u16 mon)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sMegas); i++)
+    {
+        if (sMegas[i].mon == mon)
+            return &sMegas[i];
+    }
+    return NULL;
+}
+
+// The name, attacks and everything else stay the same. Just copies a Pokémon without MON_FLAG_MEGA.
+void MakeInfinityMega(struct InfinityMon *mega, u16 mon)
+{
+    const struct InfinityMega *values = FindMega(mon);
+
+    *mega = gInfinityMons[mon];
+    if (values == NULL)
+        return;
+    mega->baseHP = values->baseHP;
+    mega->baseAttack = values->baseAttack;
+    mega->baseDefense = values->baseDefense;
+    mega->baseSpeed = values->baseSpeed;
+    mega->baseSpAttack = values->baseSpAttack;
+    mega->baseSpDefense = values->baseSpDefense;
+    mega->types[0] = values->types[0];
+    mega->types[1] = values->types[1];
+    mega->flags |= values->flags;
+    mega->icon = values->icon;
+    mega->iconPalette = values->iconPalette;
+}
+
 static u8 FuseStat(u32 own, u32 other)
 {
     return other > own ? (own + other * 2) / 3 : own;
@@ -34,9 +67,8 @@ static u8 FuseStat(u32 own, u32 other)
 
 // The body keeps its shape, its first type and its stats, and gets the better stats and a type of the
 // partner. MON_NONE as the partner just copies the body.
-void FuseInfinityMons(struct InfinityMon *fusion, u16 body, u16 partner)
+void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *a, u16 partner)
 {
-    const struct InfinityMon *a = &gInfinityMons[body];
     const struct InfinityMon *b = &gInfinityMons[partner];
     u32 length;
 
@@ -87,7 +119,7 @@ void LoadInfinityMonPalettes(void)
 
 u8 CreateInfinityMonIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority)
 {
-    const struct InfinityMon *info = &gInfinityMons[mon];
+    const struct InfinityMon *info = GetInfinityMon(mon);
 
     return CreateMonIconFromTiles((const u8 *)info->icon, POKE_ICON_BASE_PAL_TAG + info->iconPalette,
                                   callback, x, y, subpriority);
@@ -96,15 +128,12 @@ u8 CreateInfinityMonIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 
 // All Pokémon with MON_FLAG_MEGA have one.
 u8 CreateInfinityMegaIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority)
 {
-    u32 i;
+    const struct InfinityMega *mega = FindMega(mon);
 
-    for (i = 0; i < ARRAY_COUNT(sMegaIcons); i++)
-    {
-        if (sMegaIcons[i].mon == mon)
-            return CreateMonIconFromTiles((const u8 *)sMegaIcons[i].icon, POKE_ICON_BASE_PAL_TAG + sMegaIcons[i].palette,
-                                          callback, x, y, subpriority);
-    }
-    return CreateInfinityMonIcon(mon, callback, x, y, subpriority);
+    if (mega == NULL)
+        return CreateInfinityMonIcon(mon, callback, x, y, subpriority);
+    return CreateMonIconFromTiles((const u8 *)mega->icon, POKE_ICON_BASE_PAL_TAG + mega->iconPalette,
+                                  callback, x, y, subpriority);
 }
 
 #define RED(color)   ((color) & 31)
@@ -198,7 +227,7 @@ static bool32 IsSimilarHue(u32 hue1, u32 hue2)
 // The color that fills most of the icon, apart from outlines and those similar to exclude. 0 if there is none.
 static u16 FindMainColor(u16 mon, const u16 *colors, u16 exclude)
 {
-    const u8 *icon = (const u8 *)gInfinityMons[mon].icon;
+    const u8 *icon = (const u8 *)GetInfinityMon(mon)->icon;
     u16 counts[16] = {0};
     u32 i, count;
     u32 best = 0;
@@ -239,7 +268,7 @@ u8 LoadInfinityFusionPalette(u16 tag, u16 body, u16 partner, u32 shinyTier)
     u32 i, hue;
 
     for (i = 0; i < ARRAY_COUNT(colors); i++)
-        colors[i] = GetShinyColor(sMonPalettes[gInfinityMons[body].iconPalette][i], shinyTier);
+        colors[i] = GetShinyColor(sMonPalettes[GetInfinityMon(body)->iconPalette][i], shinyTier);
     main = FindMainColor(body, colors, 0);
     second = FindMainColor(body, colors, main);
     partnerMain = FindMainColor(partner, partnerColors, 0);
@@ -257,6 +286,33 @@ u8 LoadInfinityFusionPalette(u16 tag, u16 body, u16 partner, u32 shinyTier)
             colors[i] = TintColor(colors[i], main, partnerMain);
         else if (second != 0 && IsSimilarHue(hue, GetHue(second)))
             colors[i] = TintColor(colors[i], second, partnerSecond);
+    }
+    return LoadColors(tag, colors);
+}
+
+// Takes the sprite palette with the number source, and makes it look like a crystal of the target color.
+u8 LoadInfinityTeraPalette(u16 tag, u8 source, u16 target)
+{
+    const u16 *original = &gPlttBufferUnfaded[OBJ_PLTT_ID(source)];
+    u16 colors[16];
+    u32 i, light, red, green, blue;
+
+    for (i = 0; i < ARRAY_COUNT(colors); i++)
+    {
+        light = GetBrightness(original[i]);
+        if (light < 16)
+        {
+            red = RED(target) * light / 16;
+            green = GREEN(target) * light / 16;
+            blue = BLUE(target) * light / 16;
+        }
+        else // Bright colors turn white
+        {
+            red = RED(target) + (31 - RED(target)) * (light - 16) / 15;
+            green = GREEN(target) + (31 - GREEN(target)) * (light - 16) / 15;
+            blue = BLUE(target) + (31 - BLUE(target)) * (light - 16) / 15;
+        }
+        colors[i] = RGB((red * 3 + RED(original[i])) / 4, (green * 3 + GREEN(original[i])) / 4, (blue * 3 + BLUE(original[i])) / 4);
     }
     return LoadColors(tag, colors);
 }
