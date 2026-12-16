@@ -146,7 +146,12 @@ def load_mons(rom, source, chars):
             continue
         if flags & FLAG_MEGA:
             # The first one is used if there are several
-            megas.setdefault(dex_number, (rom.u32(address + OFF_ICON), rom.data[address + OFF_ICON_PAL - ROM_BASE] & 7))
+            if dex_number not in megas:
+                mega = megas[dex_number] = Mon()
+                mega.icon, mega.icon_pal = rom.u32(address + OFF_ICON), rom.data[address + OFF_ICON_PAL - ROM_BASE] & 7
+                mega.stats = list(rom.read(address, "6B"))
+                mega.types = [t - 1 for t in rom.read(address + OFF_TYPES, "2B")]
+                mega.levitates = ABILITY_LEVITATE in rom.read(address + OFF_ABILITIES, "3H")
             continue
         mon = Mon()
         mon.source, mon.address, mon.dex, mon.flags = number, address, dex_number, flags
@@ -259,7 +264,7 @@ def load_evolutions(rom, source, mons, by_source):
                 later.evolutions = [(t, l if fixed else max(l, min(level + 8, 50)), fixed) for t, l, fixed in later.evolutions]
 
 
-def write_icons(rom, mons):
+def write_icons(rom, mons, type_names):
     folder = "graphics/infinity_dungeon/mons"
     shutil.rmtree(os.path.join(ROOT, folder), ignore_errors=True)
     os.makedirs(os.path.join(ROOT, folder))
@@ -271,7 +276,7 @@ def write_icons(rom, mons):
             f.write("JASC-PAL\n0100\n16\n" + "".join("%d %d %d\n" % c for c in palettes[i]))
         text += f'static const u16 sMonPalette{i}[] = INCGFX_U16("{folder}/palette_{i}.pal", ".gbapal");\n'
     icons = [(mon.const, mon.icon, mon.icon_pal) for mon in mons]
-    icons += [(mon.const + "_MEGA", *mon.mega) for mon in mons if mon.mega is not None]
+    icons += [(mon.const + "_MEGA", mon.mega.icon, mon.mega.icon_pal) for mon in mons if mon.mega is not None]
     for const, icon, icon_pal in icons:
         tiles = rom.data[icon - ROM_BASE:icon - ROM_BASE + 1024]
         rows = [[0] * 32 for _ in range(64)]
@@ -281,10 +286,13 @@ def write_icons(rom, mons):
             rows[y][x], rows[y][x + 1] = byte & 15, byte >> 4
         write_png(os.path.join(ROOT, folder, const.lower() + ".png"), 32, rows, palettes[icon_pal])
         text += f'static const u32 sMonIcon_{camel(const)}[] = INCGFX_U32("{folder}/{const.lower()}.png", ".4bpp");\n'
-    text += "\nstatic const struct InfinityMegaIcon sMegaIcons[] =\n{\n"
+    text += "\nstatic const struct InfinityMega sMegas[] =\n{\n"
     for mon in mons:
         if mon.mega is not None:
-            text += f"    {{MON_{mon.const}, {mon.mega[1]}, sMonIcon_{camel(mon.const + '_MEGA')}}},\n"
+            mega = mon.mega
+            hovers = mega.levitates or "TYPE_FLYING" in (type_names[t] for t in mega.types)
+            text += (f"    {{MON_{mon.const}, {', '.join(map(str, mega.stats))}, {{{type_names[mega.types[0]]}, {type_names[mega.types[1]]}}}, "
+                     f"{'MON_FLAG_HOVERS' if hovers else 0}, {mega.icon_pal}, sMonIcon_{camel(mon.const + '_MEGA')}}},\n")
     text += "};\n"
     write("src/data/infinity_mons/icons.h", text)
 
@@ -410,7 +418,7 @@ def main():
                  f'sMonIcon_{c}, sLevelUp_{c}, sTeachable_{c}, {"sEvolutions_" + c if m.evolutions else "sNoEvolutions"}}},\n')
     write("src/data/infinity_mons/mons.h", text + "};\n")
 
-    write_icons(rom, mons)
+    write_icons(rom, mons, type_names)
     samples = write_cries(rom, source, mons)
     chart = write_type_chart(rom, source)
 
