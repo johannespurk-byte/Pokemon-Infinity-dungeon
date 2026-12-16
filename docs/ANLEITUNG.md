@@ -230,7 +230,7 @@ Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel a
 
 1. Wähle einen von 18 Startern, einen für jeden Typ, oder ein gefangenes Shiny. Die 18 werden bei jedem Versuch neu ausgewürfelt. Du beginnst auf Level 5, mit Verbesserungen höher.
 2. Besiege auf jeder Etage **alle Gegner** und erfülle das **Ziel**. Erst dann öffnet sich das Portal.
-3. Folge dem Stern zum Portal. Beim Durchgehen bekommst du ein Viertel deiner KP zurück.
+3. Folge dem Stern zum Portal. Solange es offen ist und kein Gegner mehr da ist, läufst du **50 % schneller**. Beim Durchgehen bekommst du ein Viertel deiner KP zurück.
 
 Mögliche Ziele sind: drei Sternsplitter sammeln, alle Schatztruhen öffnen oder ein gefangenes Pokémon befreien. Auf Boss-Etagen zählt nur der Kampf.
 
