@@ -481,7 +481,7 @@ UI = hexpal("000000 101018 f8f8f8 48d060 f0c830 e84038 383848 98a0b0 58c8f8 2878
 DIGITS = ["111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001",
           "111100111001111", "111100111101111", "111001010010010", "111101111101111", "111101111001111"]
 
-# Burned, slowed down, paralyzed, poisoned, in the team, shiny. The digits are colors of UI.
+# Burned, slowed down, paralyzed, poisoned, in the team, shiny (three tiers). The digits are colors of UI.
 STATUS_ICONS = [
     "...1.... ..151... ..1551.. .155151. .1545551 .1544551 ..14441. ...111..",
     "...11... .118811. .182281. 18222281 18222281 .182281. .118811. ...11...",
@@ -489,6 +489,8 @@ STATUS_ICONS = [
     "..1111.. .1bbbb1. 1b2bb2b1 1b2bb2b1 1bbbbbb1 .1b22b1. .1bbbb1. ..1111..",
     "...11... ..1dd1.. 111dd111 14dddd41 .14dd41. .144441. 1441.441 .11...1.",
     "...22... ...22... ..2dd2.. 22dddd22 22dddd22 ..2dd2.. ...22... ...22...",
+    "...88... ...88... ..8998.. 88999988 88999988 ..8998.. ...88... ...88...",
+    "...55... ...55... ..5445.. 55444455 55444455 ..5445.. ...55... ...55...",
 ]
 
 
@@ -524,6 +526,7 @@ def make_ui():
 
     berry = grid(16, 16)
     marker = grid(16, 16)
+    ball = grid(16, 16)
     for y in range(16):
         for x in range(16):
             r = math.hypot(x - 7.5, y - 9)
@@ -531,9 +534,17 @@ def make_ui():
                 berry[y][x] = 1 if r > 4.6 else 10 if math.hypot(x - 6, y - 7.5) < 1.8 else 5 if r < 3.6 else 11
             if 2 <= y <= 4 and abs(x - 7.5) < 4.5 - abs(y - 3):
                 berry[y][x] = 12 if y < 4 else 1
+            r = math.hypot(x - 7.5, y - 7.5)
+            if r < 6.6:
+                ball[y][x] = 1 if r > 5.6 or y in (7, 8) else 11 if y < 7 and x > 10 else 5 if y < 7 else 7 if x > 10 else 2
+                if math.hypot(x - 5.5, y - 4.5) < 1:
+                    ball[y][x] = 10
+            if r < 2.6:
+                ball[y][x] = 1 if r > 1.6 else 2
             a = abs(x - 7.5) + abs(y - 7.5)
             marker[y][x] = 0 if a > 7 else 1 if a > 5.6 else 4 if a > 3 else 13
     save("berry", 16, 16, berry, UI)
+    save("ball", 16, 16, ball, UI)
     save("marker", 16, 16, marker, UI)
 
     cursor = grid(32, 32)

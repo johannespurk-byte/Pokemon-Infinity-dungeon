@@ -8,7 +8,7 @@
 | A | Spezialattacke A, bestätigen, am Rastplatz Kecleons Laden öffnen |
 | B | Spezialattacke B von Hand auslösen, in Menüs zurück |
 | START | Pause |
-| SELECT | Minikarte ein- und ausblenden, in der Pause: Versuch beenden |
+| SELECT | Minikarte ein- und ausblenden, in der Pause: Versuch beenden, bei der Helferwahl: Fusion |
 | L und R | Im Pokédex zur vorigen oder nächsten Region |
 
 Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
@@ -20,13 +20,28 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 | Punkt | Inhalt |
 | --- | --- |
 | Fortsetzen | Weiter am letzten Rastplatz. Erscheint, sobald einer gespeichert ist |
-| Neues Spiel | Ein zufälliger Starter für jeden Typ |
-| Challenge | Starter aus nur einem Typ oder einer Region |
+| Normalmodus | 100 Etagen, am Ende wartet der Endboss |
+| Endlosmodus | Es geht immer weiter. Nur hier gibt es Fusionen |
+| Challenge | Endlosmodus mit Startern aus nur einem Typ oder einer Region |
 | Sternenshop | Dauerhafte Verbesserungen für Sternenstaub |
 | Pokédex | Alle Pokémon, die du besiegt oder im Team hattest |
 | Erfolge | Besondere Ziele, die Sternenstaub bringen |
 | Rekorde | Deine höchsten Etagen |
 | Optionen | Schwierigkeit, Ton und Anzeige |
+
+## Normalmodus und Endlosmodus
+
+| | Normalmodus | Endlosmodus |
+| --- | --- | --- |
+| Ende | Nach Etage 100, mit Endynalos als Endboss | Keins |
+| Gegner | Ab Etage 11 schwächer als im Endlosmodus | Werden immer schneller stärker |
+| Fusionen und DNA-Keile | Nein | Ja |
+| Belohnung | Beim Sieg 500 Sternenstaub, beim ersten Mal dazu der Erfolg „Champion“ mit 1000 | Sternenstaub für jeden Gegner, wie im Normalmodus |
+| Rekord | Eigener Rekord je Schwierigkeit | Rekorde für jeden Typ und jede Region |
+
+In beiden Modi beginnst du mit einem von 18 zufälligen Startern oder einem gefangenen Shiny.
+
+![Geschafft](images/sieg.png)
 
 ## Pokémon
 
@@ -43,30 +58,93 @@ Grundwerte, Attacken und Entwicklungslevel stammen aus Gangster Outbreak mit der
 | Schatten | Noch nicht entdeckt |
 | Farbig | Besiegt |
 | Farbig mit Stern | War in deinem Team. Du kannst es **als Starter nehmen** |
-| Andere Farben mit Funkeln | Du hast ein schillerndes davon besiegt |
+| Andere Farben mit Funkeln | Du hast ein schillerndes davon **gefangen**. Weiß ist Stufe 1, Blau Stufe 2, Orange Stufe 3 |
 
-Den Stern bekommt alles, was du spielst, rettest oder fängst, und alles, wozu es sich entwickelt. Auch besiegte Totem-, Mega-, legendäre und schillernde Pokémon sowie Bosse zählen dazu.
+Den Stern bekommt alles, was du spielst, rettest oder fängst, und alles, wozu es sich entwickelt. Auch besiegte Totem-, Mega- und legendäre Pokémon sowie Bosse zählen dazu. Schillernde musst du fangen.
 
-Drücke A, um mit dem Pokémon ein neues Spiel zu beginnen. Schwächere sind kostenlos, stärkere kosten bei jedem Start Sternenstaub, zum Beispiel Mewtu 640. Einige wenige wie Ditto kennen keine passende Attacke und lassen sich nicht spielen.
+Drücke A, um mit dem Pokémon den Endlosmodus zu beginnen. Schwächere und gefangene Shinys sind kostenlos, stärkere kosten bei jedem Start Sternenstaub, zum Beispiel Mewtu 640. Einige wenige wie Ditto kennen keine passende Attacke und lassen sich nicht spielen.
+
+## Shinys
+
+![Shiny fangen](images/fangen.png)
+
+Schillernde Pokémon, kurz Shinys, sind **nicht von Anfang an da**. Du musst jedes selbst im Dungeon finden:
+
+1. **Finden:** Ab Etage 2 taucht auf etwa jeder 25. Etage eins auf. Eine Meldung kündigt es an.
+2. **Besiegen:** Es hat doppelte KP. Danach ist es geschwächt und bleibt stehen.
+3. **Fangen:** Berühre es. Der Fang wird sofort gespeichert, auch wenn du danach verlierst.
+
+Ab dann steht es **bei jeder Starterwahl** unter den 18 Startern. Lauf mit dem Steuerkreuz nach unten. In einer Challenge siehst du nur die Shinys, die zu den Regeln passen.
+
+![Shinys als Starter](images/shinys.png)
+
+Es gibt drei Stufen mit eigenen Farben. Triffst du dasselbe Pokémon später in einer höheren Stufe, behältst du die bessere.
+
+| Stufe | Funkeln | Anteil an allen Shinys | Glück |
+| --- | --- | --- | --- |
+| 1 | Weiß | 60 % | +1 |
+| 2, selten | Blau | 30 % | +2 |
+| 3, episch | Orange | 10 % | +3 |
+
+### Glück
+
+Spielst du mit einem Shiny, hast du mehr Glück, solange der Versuch dauert:
+
+| | Ohne Glück | Je Stufe |
+| --- | --- | --- |
+| Shiny auf einer Etage | 4 % | +2 % |
+| Seltenes Pokémon zum Einholen | 12 % | +4 % |
+| Gegner lässt eine Beere fallen | 17 % | 20, 25 und 33 % |
+| Sternenstaub | normal | +25 % |
+| Trank in der Truhe wird neu ausgelost | nie | 33, 66 und 99 % |
+| DNA-Keil in der Truhe (Endlosmodus) | 4 % | +2 % |
+
+Wie viel Glück du hast, steht in der Pause.
+
+## Fusionen
+
+Im **Endlosmodus** und in Challenges kannst du dein Pokémon mit einem Helfer verschmelzen. Dafür brauchst du einen **DNA-Keil**. Du bekommst ihn
+
+- von jedem Boss,
+- manchmal aus einer Truhe,
+- manchmal in Kecleons Laden für 150 Sternenstaub.
+
+So geht es:
+
+1. Geh mit einem geretteten Pokémon oder Begleiter zum Rastplatz.
+2. Wähle es bei „Wer hilft dir?“ aus und drücke **SELECT**.
+3. Du siehst Name, Typen und Grundwerte der Fusion. A verschmilzt, B geht zurück.
+
+![Fusion](images/fusion.png)
+
+| Was | Ergebnis |
+| --- | --- |
+| Gestalt | Bleibt die deines Pokémon, mit den Farben des anderen |
+| Name | Aus beiden gemischt: Flemmli und Pikachu werden zu Flemachu |
+| Typen | Dein erster Typ und einer des anderen |
+| Werte | Wo das andere besser ist, steigt dein Wert deutlich. Schlechter wird nichts |
+| Attacken | Ab Level 10 wählst du sofort eine neue Attacke B, auch aus denen des anderen |
+
+Die Wahl kommt gleich bei der Ankunft am Rastplatz. Einen dort gekauften Keil kannst du deshalb erst am nächsten Rastplatz benutzen. Das andere Pokémon steht danach nicht mehr als Helfer bereit. Beide Teile entwickeln sich weiter. Jedes Pokémon lässt sich mit jedem verschmelzen. Eine neue Fusion ersetzt die alte. Sie gilt bis zum Ende des Versuchs und wird am nächsten Rastplatz gespeichert. Du kannst bis zu 9 Keile tragen, die Pause zeigt sie als „DNA“.
 
 ## Challenge
 
 ![Challenge](images/challenge.png)
 
-Im Hauptmenü steht unter „Neues Spiel“ der Punkt **Challenge**. Dort legst du die Starter fest:
+Im Hauptmenü steht unter „Endlosmodus“ der Punkt **Challenge**. Dort legst du die Starter fest:
 
 - **Typ:** Alle Starter haben denselben Typ. Es stehen bis zu 18 bereit.
 - **Region:** Alle Starter kommen aus Kanto, Johto, Hoenn, Sinnoh, Einall, Kalos, Alola, Galar, Hisui oder Paldea.
 
 Beides lässt sich verbinden, zum Beispiel Feuer und Hoenn. Nur Hisui mit Fee geht nicht, dort gibt es kein passendes Pokémon. Bei seltenen Verbindungen können auch stärkere Starter dabei sein.
 
-Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im normalen Spiel. Jede Challenge hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
+Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im Endlosmodus. Jede Challenge hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
 
 ## Rekorde
 
 ![Rekorde](images/rekorde.png)
 
-Die Tabelle zeigt deine höchste Etage für jeden Typ und jede Region. „Alle Typen“ und „Alle“ zusammen ist das normale Spiel. Mit dem Steuerkreuz blätterst du, mit A wechselst du die Schwierigkeit.
+Die Tabelle zeigt deine höchste Etage für jeden Typ und jede Region. „Alle Typen“ und „Alle“ zusammen ist der Endlosmodus ohne Regeln. Deine höchste Etage im Normalmodus steht darunter. Mit dem Steuerkreuz blätterst du, mit A wechselst du die Schwierigkeit.
 
 Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel ausschaltest.
 
@@ -88,7 +166,7 @@ Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel a
 
 ## Ablauf
 
-1. Wähle einen von 18 Startern, einen für jeden Typ. Sie werden bei jedem Versuch neu ausgewürfelt. Du beginnst auf Level 5, mit Verbesserungen höher.
+1. Wähle einen von 18 Startern, einen für jeden Typ, oder ein gefangenes Shiny. Die 18 werden bei jedem Versuch neu ausgewürfelt. Du beginnst auf Level 5, mit Verbesserungen höher.
 2. Besiege auf jeder Etage **alle Gegner** und erfülle das **Ziel**. Erst dann öffnet sich das Portal.
 3. Folge dem Stern zum Portal. Beim Durchgehen bekommst du ein Viertel deiner KP zurück.
 
@@ -122,7 +200,7 @@ Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet 
 
 ![Höhlen](images/hoehlen.png)
 
-Es gibt zehn Höhlen mit je 10 Etagen. **Die Reihenfolge ist in jedem Spiel anders.** Nach allen zehn geht es von vorn los, ein Ende gibt es nicht.
+Es gibt zehn Höhlen mit je 10 Etagen. **Die Reihenfolge ist in jedem Spiel anders.** Nach allen zehn ist der Normalmodus geschafft. Im Endlosmodus geht es von vorn los.
 
 | Höhle | Hier leben vor allem |
 | --- | --- |
@@ -158,7 +236,7 @@ Auch die Form wechselt mit jeder Etage: verwinkelte Höhle, Räume mit Gängen, 
 | Trifft jeden Gegner im Bild | 10 s |
 | Heilt ein Drittel deiner KP (automatisch ab zwei Dritteln oder weniger) | 15 s |
 
-Die Typen zählen wie gewohnt: Gelbe Schadenszahlen bedeuten „sehr effektiv“. Attacken vom Typ deines Starters machen zusätzlich 50 % mehr Schaden.
+Die Typen zählen wie gewohnt: Gelbe Schadenszahlen bedeuten „sehr effektiv“. Attacken vom Typ deines Starters machen zusätzlich 50 % mehr Schaden, nach einer Fusion die von beiden Typen.
 
 ## Statuseffekte
 
@@ -179,26 +257,25 @@ Manche Treffer hinterlassen einen Statuseffekt. Das gilt für Gegner und für di
 
 ## Gegner
 
-Die Gegner werden **mit jeder Etage** stärker, und alle 5 Etagen tauchen stärkere Arten auf. Fliegende, schwebende und magnetische Pokémon sind schneller, ebenso alle mit hohem Initiative-Wert. Das gilt auch für dich.
+Die Gegner werden **mit jeder Etage** stärker, und alle 5 Etagen tauchen stärkere Arten auf. Fliegende, schwebende und magnetische Pokémon sind schneller, ebenso alle mit hohem Initiative-Wert. Das gilt auch für dich. Auf den ersten fünf Etagen greifen sie noch seltener an, danach geht es richtig los.
 
-| Etage | Level der normalen Gegner |
-| --- | --- |
-| 1 | ab 4 |
-| 5 | ab 8 |
-| 10 | ab 15 |
-| 15 | ab 23 |
-| 20 | ab 36 |
-| 25 | ab 45 |
-| 30 | ab 55 |
-| 40 | ab 81 |
-| 50 | ab 110 |
+| Etage | Level im Endlosmodus | Level im Normalmodus |
+| --- | --- | --- |
+| 1 | ab 3 | ab 3 |
+| 5 | ab 9 | ab 9 |
+| 10 | ab 17 | ab 17 |
+| 20 | ab 40 | ab 34 |
+| 30 | ab 61 | ab 49 |
+| 40 | ab 89 | ab 64 |
+| 50 | ab 120 | ab 79 |
+| 100 | ab 250 | ab 154 |
 
 Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 
 | Gegner | Ab Etage | Besonderheit |
 | --- | --- | --- |
 | Horde | 2 | 4 bis 6 gleiche Pokémon, einzeln schwächer |
-| Schillerndes Pokémon | 2 | Sehr selten. Doppelte KP, zwanzigfacher Sternenstaub, danach im Pokédex schillernd spielbar |
+| Schillerndes Pokémon | 2 | Sehr selten. Doppelte KP, zwanzigfacher Sternenstaub. Nach dem Sieg kannst du es fangen |
 | Totem-Pokémon | 4 | Dreifache KP, kommt mit zwei Helfern |
 | Mega-Pokémon | 8 | 2,5-fache KP, mehr Schaden |
 | Legendäres Pokémon | 12 | Dreifache KP, schießt fünffach |
@@ -208,7 +285,7 @@ Totem-, Mega- und legendäre Pokémon lassen eine Truhe und eine Beere fallen.
 
 ![Bosskampf](images/boss.png)
 
-Die 22 Bosse der Reihe nach: Lunastein, Sonnfel, Starmie, Bronzong, Metagross, Megalon, Jirachi, Magnezone, Maritellit, Deoxys, Anego, Pixi, Mewtu, Palkia, Dialga, Kaguron, Lunala, Solgaleo, Giratina, Rayquaza, Necrozma, Endynalos. Danach beginnt die Reihe von vorn.
+Die 22 Bosse der Reihe nach: Lunastein, Sonnfel, Starmie, Bronzong, Metagross, Megalon, Jirachi, Magnezone, Maritellit, Deoxys, Anego, Pixi, Mewtu, Palkia, Dialga, Kaguron, Lunala, Solgaleo, Giratina, Rayquaza, Necrozma, Endynalos. Danach beginnt die Reihe von vorn. Im Normalmodus ist Endynalos der Boss auf Etage 100.
 
 Jeder Boss hat zwei eigene Angriffe, die er abwechselnd einsetzt. Vorher **flackert seine Aura** kurz. Unter der Hälfte seiner KP greift er öfter und härter an.
 
@@ -240,7 +317,7 @@ Besiegte Gegner lassen Erfahrungskugeln fallen und manchmal eine Beere, die ein 
 | Carbon | Tempo +5 %, höchstens +40 % | 8 % |
 | Beleber | Rettet dich einmal mit halben KP | 7 % |
 
-Die Boni gelten bis zum Ende des Versuchs.
+Im Endlosmodus kann stattdessen ein DNA-Keil in der Truhe sein. Die Boni gelten bis zum Ende des Versuchs.
 
 ## Speichern
 
@@ -267,6 +344,7 @@ An jedem Rastplatz steht links ein Kecleon. Stell dich daneben und drücke A. Ab
 | Carbon | 40, jedes weitere 40 mehr |
 | Beleber | 80, jeder weitere 80 mehr |
 | Sonderbonbon | 20 und das Doppelte deines Levels |
+| DNA-Keil, nur im Endlosmodus und nicht immer da | 150 |
 
 Gekauftes gilt bis zum Ende des Versuchs und bleibt beim Fortsetzen erhalten.
 
@@ -301,10 +379,13 @@ Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt 
 | Harter Brocken | Etage 20 auf Schwer erreichen | 300 |
 | Unberührt | Eine Etage ohne Treffer schaffen | 50 |
 | Ausweichmeister | Eine Boss-Etage ohne Treffer schaffen | 500 |
-| Mega-Jäger, Legende, Glücksstern | Ein Mega-, legendäres und schillerndes Pokémon besiegen | 100, 150, 200 |
+| Mega-Jäger, Legende | Ein Mega- und ein legendäres Pokémon besiegen | 100, 150 |
+| Glücksstern | Ein schillerndes Pokémon fangen | 200 |
 | Ganz groß | Level 50 erreichen | 200 |
 | Unermüdlich | Insgesamt 1000 Gegner besiegen | 300 |
 | Sammler, Professor | 100 und 500 Pokémon in den Pokédex eintragen | 200, 1000 |
+| Champion | Den Normalmodus schaffen | 1000 |
+| Eins aus zwei | Zwei Pokémon verschmelzen | 100 |
 
 ## Team
 

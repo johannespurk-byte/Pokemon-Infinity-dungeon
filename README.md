@@ -1,10 +1,10 @@
 # Pokémon Infinity Dungeon
 
-Ein endloser Dungeon-Crawler im Weltraum für den Game Boy Advance, gebaut auf Basis von [pret/pokeemerald](https://github.com/pret/pokeemerald).
+Ein Dungeon-Crawler im Weltraum für den Game Boy Advance, gebaut auf Basis von [pret/pokeemerald](https://github.com/pret/pokeemerald).
 
 ![Titelbild](docs/images/titel.png)
 
-Du wählst einen zufällig ausgewürfelten Starter und kämpfst dich in Echtzeit durch zehn verschiedene Höhlen, die jedes Mal anders aussehen. Wer verliert, fängt von vorn an. Dabei sind alle 1025 Pokémon von Kanto bis Paldea und die Regionalformen. Im Challenge-Modus legst du Typ und Region der Starter fest. Was du besiegst und rettest, landet im Pokédex und wird als Starter spielbar. Bosse haben eigene Angriffe, Helfer eigene Rollen, und 17 Erfolge warten.
+Du wählst einen zufällig ausgewürfelten Starter und kämpfst dich in Echtzeit durch zehn verschiedene Höhlen, die jedes Mal anders aussehen. Der Normalmodus endet nach 100 Etagen mit einem Endboss, der Endlosmodus hört nie auf. Wer verliert, macht am letzten Rastplatz weiter. Dabei sind alle 1025 Pokémon von Kanto bis Paldea und die Regionalformen. Im Challenge-Modus legst du Typ und Region der Starter fest. Was du besiegst und rettest, landet im Pokédex und wird als Starter spielbar. Schillernde Pokémon gibt es in drei Stufen, sie lassen sich fangen und bringen Glück. Im Endlosmodus kannst du Pokémon mit DNA-Keilen verschmelzen. Bosse haben eigene Angriffe, Helfer eigene Rollen, und 19 Erfolge warten.
 
 | Starterwahl | Attacke wählen | Bosskampf |
 | --- | --- | --- |

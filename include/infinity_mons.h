@@ -76,6 +76,9 @@ struct InfinityMon
     const struct InfinityEvolution *evolutions;  // Ends with MON_NONE
 };
 
+#define MON_PLAYER MON_COUNT // Stands for gInfinityPlayerMon where a number of a Pokémon is expected
+#define SHINY_TIERS 3
+
 struct InfinityMegaIcon
 {
     u16 mon;
@@ -84,13 +87,17 @@ struct InfinityMegaIcon
 };
 
 extern const struct InfinityMon gInfinityMons[MON_COUNT];
+extern struct InfinityMon gInfinityPlayerMon;
 extern const struct InfinityAttack gInfinityAttacks[ATTACK_COUNT];
 
+const struct InfinityMon *GetInfinityMon(u16 mon);
+void FuseInfinityMons(struct InfinityMon *fusion, u16 body, u16 partner);
+u8 LoadInfinityFusionPalette(u16 tag, u16 body, u16 partner, u32 shinyTier);
 u32 GetInfinityTypeModifier(u8 attackType, u16 defender);
 void LoadInfinityMonPalettes(void);
 u8 CreateInfinityMonIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority);
 u8 CreateInfinityMegaIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority);
-u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette);
+u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette, u32 tier);
 void PlayInfinityMonCry(u16 mon);
 
 #endif // GUARD_INFINITY_MONS_H

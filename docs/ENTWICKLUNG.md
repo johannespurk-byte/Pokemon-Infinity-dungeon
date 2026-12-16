@@ -34,6 +34,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | Was | Wo |
 | --- | --- |
 | Abstand der Rastplätze, Bosse und Höhlen | `FLOORS_PER_BLOCK`, `BOSS_INTERVAL`, `FLOORS_PER_CAVE` |
+| Länge des Normalmodus, Belohnung beim Sieg | `NORMAL_MODE_FLOORS`, `VICTORY_STARDUST` |
 | Startlevel | `START_LEVEL` |
 | Ab wann und wie oft B gewählt wird | `SPECIAL_B_LEVEL`, `ATTACK_CHOICE_INTERVAL` |
 | Level und Stärke von A | `sLevelsA`, `sPowersA`, `sMaxMovePowersA` |
@@ -41,7 +42,10 @@ Alles steht in `src/infinity_dungeon.c`:
 | Welche Attacke welche Wirkung hat | `sAttackPatterns`, sonst `GetAttackPattern` |
 | Lauftempo | `CalcPlayerSpeed`, `CalcEnemySpeed` |
 | Anzahl und Level der Gegner | `SpawnEnemies` |
-| Horden, Totems, Megas und Legendäre | `SpawnSpecials`, `sEnemyKinds` |
+| Horden, Totems, Megas und Legendäre, Häufigkeit und Stufe der Shinys | `SpawnSpecials`, `sEnemyKinds` |
+| Was Glück bewirkt | `GetLuck` und alle Stellen, die es benutzen |
+| Wie oft Gegner angreifen | `shootTimer` und `attackTimer` in den Funktionen der Gegner |
+| Preis und Höchstzahl der DNA-Keile | `SPLICER_PRICE`, `MAX_SPLICERS`, Chance in `OpenChest` |
 | Wie starke Arten auf welcher Etage vorkommen | `sEnemyStatTotals` |
 | Bosse und ihre beiden Angriffe | `sBosses` |
 | Ablauf der Boss-Angriffe | `UpdateBossAttack`, Pause dazwischen in `UpdateBoss` |
@@ -84,11 +88,13 @@ Die Positionen der Werte stehen oben im Skript und passen zur pokeemerald-expans
 
 Die deutschen Namen stehen in `dev_scripts/infinity_dungeon_names_de.txt`, je Zeile `Englisch=Deutsch`. Ein Pokémon-Name darf höchstens 12 Zeichen haben, eine Attacke 16. Nach einer Änderung muss das Skript neu laufen.
 
-Schillernde Pokémon haben keine eigenen Bilder: `LoadInfinityShinyPalette` vertauscht die Farben ihrer Palette. Mehr als 16 Sprite-Paletten gibt es nicht, deshalb benutzt ein schillernder Gegner die Palette der Totem-Aura. Beide kommen nie auf derselben Etage vor.
+Schillernde Pokémon haben keine eigenen Bilder: `LoadInfinityShinyPalette` rechnet die Farben ihrer Palette um, für jede Stufe anders. Mehr als 16 Sprite-Paletten gibt es nicht, deshalb benutzt ein schillernder Gegner die Palette der Totem-Aura. Beide kommen nie auf derselben Etage vor.
+
+Das Pokémon des Spielers steht in `gInfinityPlayerMon`, ob verschmolzen oder nicht. Funktionen, die eine Nummer erwarten, bekommen dafür `MON_PLAYER` und lesen die Werte mit `GetInfinityMon`. `FuseInfinityMons` mischt Werte, Typen und Namen, `LoadInfinityFusionPalette` die Farben. Nach jeder Änderung an `sRun.species` oder `sRunExtra.fusion` muss `UpdatePlayerMon` laufen.
 
 ## Spielstand
 
-Rekorde, Optionen, Sternenstaub, Verbesserungen, Pokédex, Erfolge und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0. Neue Erfolge gehören ans Ende der Liste, neue Optionen hinter `OPTION_MAP`.
+Rekorde, Optionen, Sternenstaub, Verbesserungen, Pokédex, Erfolge und der Versuch vom letzten Rastplatz (`SaveRun`) stehen in `struct SaveData` und liegen im Speichersektor, den das Originalspiel für aufgezeichnete Kämpfe benutzt. Ändert sich die Struktur oder `struct Run`, muss `SAVE_VERSION` erhöht werden. Alte Spielstände gehen dann verloren. Nur neue Felder am Ende von `struct SaveData` gehen ohne neue Version, sie sind in alten Spielständen 0. Deshalb steht Neues zum Versuch in `struct RunExtra` und nicht in `struct Run`. Neue Erfolge gehören ans Ende der Liste, neue Optionen hinter `OPTION_MAP`.
 
 ## Grafik und Musik ändern
 

@@ -32,8 +32,10 @@
 #include "constants/songs.h"
 
 /*
- * Infinity Dungeon: an endless real-time roguelike that replaces "New Game".
+ * Infinity Dungeon: a real-time roguelike that replaces "New Game".
  *
+ *  - The normal mode ends after NORMAL_MODE_FLOORS with a final boss. The endless mode goes
+ *    on until the player loses. Challenges belong to it as well.
  *  - Starter select: one random Pokémon per type, new ones each time. Their attacks
  *    are derived from what they can learn.
  *  - Each floor is generated at random. The portal to the next floor opens once every
@@ -69,6 +71,10 @@
  *  - Bosses have two attacks of their own, see UpdateBoss.
  *  - The Pokédex in the main menu shows which Pokémon the player has defeated or had in the
  *    team. Those from the team can be the starter. Achievements give stardust.
+ *  - Shiny Pokémon are caught after their defeat and can be the starter from then on. They
+ *    come in SHINY_TIERS tiers. The higher the tier, the luckier the player, see GetLuck.
+ *  - In the endless mode, a DNA splicer fuses the player's Pokémon with one of the helpers
+ *    in the rest area. See FuseInfinityMons.
  *  - Rare Pokémon flee. When they are caught, they come along until the next rest area.
  *  - Allies walk beside and behind the player and attack by themselves. They cannot be hurt.
  *  - Losing ends the run. It can be continued from its last rest area in the main menu.
@@ -95,6 +101,8 @@
 #define MAX_RESCUED       4
 #define SHOP_NPC          (MAX_ALLIES + MAX_RESCUED) // The others line up in the rest area
 #define MAX_NPCS          (SHOP_NPC + 1)
+#define SHINY_NPC         2   // In the dungeon, after the captive and the rare one
+#define CATCH_FRAMES      100
 #define SHOP_OFFERS       4
 #define MAX_STARDUST      50000
 #define MAX_BOOSTS        20
@@ -123,6 +131,10 @@
 #define ATTACK_CHOICES    4 // The first one is the attack that the player already has
 #define MAX_ATTACK_POOL   80
 #define MAX_ENEMY_LEVEL   250
+#define NORMAL_MODE_FLOORS 100 // The endless mode has no end
+#define MAX_SPLICERS      9
+#define SPLICER_PRICE     150
+#define VICTORY_STARDUST  500
 #define UNREACHED         0xFF
 
 #define POWER_AUTO        40
@@ -154,8 +166,9 @@
 #define TAG_AURA          0x201A // Also the first of 3 palette tags
 #define TAG_STATUS        0x201D
 #define TAG_MAP           0x201E
-#define TAG_SHINY         0x201F // First of 6 palette tags. Only the first one in the dungeon, for the player
-#define TAG_SILHOUETTE    0x2025
+#define TAG_SHINY         0x201F // First of 6 palette tags for each tier. Only the first one in the dungeon, for the player
+#define TAG_SILHOUETTE    0x2035
+#define TAG_BALL          0x2036
 #define TAG_SHINY_ENEMY   (TAG_AURA + 1) // Replaces that of totem Pokémon, as there is no other one left
 
 #define CHARBASE_TILES    1
@@ -265,7 +278,8 @@ enum {
 
 enum {
     ITEM_CONTINUE, // Only there if a run is saved
-    ITEM_NEW_GAME,
+    ITEM_NORMAL_MODE,
+    ITEM_ENDLESS_MODE,
     ITEM_CHALLENGE,
     ITEM_UPGRADES,
     ITEM_DEX,
@@ -308,7 +322,7 @@ enum {
 
 enum {
     ICON_TEAM = STATUS_COUNT - 1, // Other images in status.png
-    ICON_SHINY,
+    ICON_SHINY, // One for each tier
 };
 
 // What an ally does, see sTypeRoles
@@ -324,7 +338,7 @@ enum {
 enum {
     DEX_SEEN,
     DEX_OWNED, // Was in the team, or is a strong one that was defeated
-    DEX_SHINY,
+    DEX_SHINY, // Caught. These can always be chosen as starters
     DEX_LIST_COUNT
 };
 
@@ -347,6 +361,8 @@ enum {
     ACHIEVEMENT_DEFEATED_1000,
     ACHIEVEMENT_DEX_100,
     ACHIEVEMENT_DEX_500,
+    ACHIEVEMENT_NORMAL_MODE,
+    ACHIEVEMENT_FUSION,
     ACHIEVEMENT_COUNT
 };
 
@@ -384,6 +400,7 @@ enum {
     NPC_RARE,       // Runs away. Touch to catch
     NPC_RESCUED,    // Waits in the rest area
     NPC_SHOP,       // Press A to open its shop
+    NPC_SHINY,      // Defeated. Touch to catch it in a ball
 };
 
 enum {
@@ -396,6 +413,7 @@ enum {
     CHEST_REVIVE,
     CHEST_ITEM_COUNT,
     SHOP_ATTACK_B = CHEST_ITEM_COUNT, // Only in the shop: another choice for attack B
+    ITEM_SPLICER,   // Only in the endless mode. Counted in struct RunExtra
 };
 
 // Bought with stardust in the main menu. They count in every run.
@@ -545,7 +563,7 @@ struct Npc
     u8 kind;
     u8 spriteId;
     u8 extraSpriteId; // Cage or star
-    u8 angle;
+    u8 angle;       // Frames since the ball was thrown for NPC_SHINY
     bool8 noticed;
 };
 
@@ -637,6 +655,8 @@ struct Dungeon
     u16 markerCells[MAX_MAP_MARKERS];
     bool8 explored[MAP_SIZE][MAP_SIZE];
     u32 mapGfx[64 * 64 / 2 / sizeof(u32)];
+    u8 shinyTier;       // Of the only one on the floor
+    bool8 confirmFusion;
 };
 
 struct Run
@@ -660,9 +680,18 @@ struct Run
     u8 canChooseAttack:1; // The following ones are 0 in older saves
     u8 hadHelper:1;       // Anybody who came along
     u8 shiny:1;
+    u8 normalMode:1;      // Ends after NORMAL_MODE_FLOORS
+    u8 shinyTier:2;       // 0 in older saves, which only have the first one
     u8 evolutionSeed;   // Decides between several possible evolutions
     u16 starter;
     struct StarterMoves moves;
+};
+
+// What would belong to struct Run, but cannot be added there without a new SAVE_VERSION
+struct RunExtra
+{
+    u16 fusion;     // The Pokémon that the player's one was fused with, or MON_NONE
+    u8 splicers;    // Items that allow a fusion
 };
 
 // What stays after the game is turned off. Changes to it or struct Run need a new SAVE_VERSION,
@@ -681,11 +710,18 @@ struct SaveData
     u16 defeated;       // In all runs
     u32 achievements;   // One bit for each
     u8 dex[DEX_LIST_COUNT][DEX_BYTES];
+    u8 shinyTiers[SHINY_TIERS - 1][DEX_BYTES]; // Which ones of DEX_SHINY are of the second or third tier
+    u16 normalBest[DIFFICULTY_COUNT];   // Floors reached in the normal mode
+    u16 victories;                      // In the normal mode
+    struct RunExtra runExtra;           // Saved together with run
 };
 
 static EWRAM_DATA struct Dungeon *sDungeon = NULL;
 static EWRAM_DATA struct Run sRun = {0};
-static EWRAM_DATA u8 sCursorPos = 0;
+static EWRAM_DATA struct RunExtra sRunExtra = {0};
+static EWRAM_DATA u16 sCursorPos = 0;
+static EWRAM_DATA u16 sStarterTop = 0;      // The first one in view
+static EWRAM_DATA u16 sShinyCount = 0;      // Caught ones that can be chosen after the starters
 static EWRAM_DATA u8 sChallengeRow = 0;
 static EWRAM_DATA u8 sMenuRow = 0;
 static EWRAM_DATA u8 sMenuTop = 0; // The first item in view
@@ -715,6 +751,8 @@ static EWRAM_DATA MainCallback sNextScreen = NULL;
 
 static void CB2_InitStarterSelect(void);
 static void CB2_StarterSelect(void);
+static void CB2_InitVictory(void);
+static void CB2_Victory(void);
 static void CB2_InitChallengeSelect(void);
 static void CB2_ChallengeSelect(void);
 static void CB2_Menu(void);
@@ -733,6 +771,8 @@ static void UnlockAchievement(u32 id);
 static void RecordFloorReached(void);
 static const struct TypeKit *GetKitOfType(u8 type);
 static bool32 IsSpecialSpecies(u16 species);
+static bool32 FindDexKit(u16 species, u8 *kit);
+static void DestroyDexIcons(void);
 static void CB2_InitFloor(void);
 static void MoveAllies(bool32 atOnce);
 static void CB2_Dungeon(void);
@@ -777,6 +817,7 @@ static const u16 sProjectilesPal3[] = INCGFX_U16("graphics/infinity_dungeon/proj
 static const u8 sHpBarsGfx[] = INCGFX_U8("graphics/infinity_dungeon/hp_bars.png", ".4bpp");
 static const u8 sDigitsGfx[] = INCGFX_U8("graphics/infinity_dungeon/digits.png", ".4bpp");
 static const u8 sBerryGfx[] = INCGFX_U8("graphics/infinity_dungeon/berry.png", ".4bpp");
+static const u8 sBallGfx[] = INCGFX_U8("graphics/infinity_dungeon/ball.png", ".4bpp");
 static const u8 sMarkerGfx[] = INCGFX_U8("graphics/infinity_dungeon/marker.png", ".4bpp");
 static const u8 sCursorGfx[] = INCGFX_U8("graphics/infinity_dungeon/cursor.png", ".4bpp");
 static const u8 sExpOrbGfx[] = INCGFX_U8("graphics/infinity_dungeon/exp_orb.png", ".4bpp");
@@ -881,12 +922,14 @@ static const u8 *const sThemeNames[THEME_COUNT] = {sText_Moon, sText_Asteroid, s
 static const u8 sText_ChooseStarter[] = _("Wähle deinen Starter!");
 static const u8 sText_GameName[] = _("Pokémon Infinity Dungeon");
 static const u8 sText_SavedLevel[] = _(", Lv");
-static const u8 sText_SavedFloor[] = _(", Rastplatz nach Etage ");
+static const u8 sText_SavedFloor[] = _(", Etage ");
 static const u8 sMenu_Continue[] = _("Fortsetzen");
-static const u8 sMenu_NewGame[] = _("Neues Spiel");
-static const u8 sMenu_NewGameHelp[] = _("Zufällige Starter, einer für jeden Typ");
+static const u8 sMenu_NormalMode[] = _("Normalmodus");
+static const u8 sMenu_NormalModeHelp[] = _("100 Etagen bis zum Endboss");
+static const u8 sMenu_EndlessMode[] = _("Endlosmodus");
+static const u8 sMenu_EndlessModeHelp[] = _("Immer weiter, mit Fusionen");
 static const u8 sMenu_Challenge[] = _("Challenge");
-static const u8 sMenu_ChallengeHelp[] = _("Starter aus nur einem Typ oder einer Region");
+static const u8 sMenu_ChallengeHelp[] = _("Endlosmodus mit Regeln für deinen Starter");
 static const u8 sMenu_Upgrades[] = _("Sternenshop");
 static const u8 sMenu_UpgradesHelp[] = _("Dauerhafte Verbesserungen für Sternenstaub");
 static const u8 sMenu_Dex[] = _("Pokédex");
@@ -902,7 +945,7 @@ static const u8 sText_Unknown[] = _("???");
 static const u8 sText_DexUnknown[] = _("Noch nicht entdeckt");
 static const u8 sText_DexSeen[] = _("Besiegt. Hol es in dein Team, um es zu spielen.");
 static const u8 sText_DexOwned[] = _("Du kannst es als Starter nehmen.");
-static const u8 sText_DexShiny[] = _("Schillernd! Du kannst es als Starter nehmen.");
+static const u8 sText_DexShiny[] = _("Als Starter wählbar. Shiny-Stufe ");
 static const u8 sText_DexNoAttacks[] = _("Es kennt keine Attacke für den Dungeon.");
 static const u8 sText_DexPlay[] = _("Spielen");
 static const u8 sText_DexPrice[] = _("Für ");
@@ -934,7 +977,7 @@ static const u8 sAchievement_MegaHelp[] = _("Besiege ein Mega-Pokémon.");
 static const u8 sAchievement_Legendary[] = _("Legende");
 static const u8 sAchievement_LegendaryHelp[] = _("Besiege ein legendäres Pokémon.");
 static const u8 sAchievement_Shiny[] = _("Glücksstern");
-static const u8 sAchievement_ShinyHelp[] = _("Besiege ein schillerndes Pokémon.");
+static const u8 sAchievement_ShinyHelp[] = _("Fange ein schillerndes Pokémon.");
 static const u8 sAchievement_Level50[] = _("Ganz groß");
 static const u8 sAchievement_Level50Help[] = _("Erreiche Level 50.");
 static const u8 sAchievement_Defeated1000[] = _("Unermüdlich");
@@ -943,6 +986,10 @@ static const u8 sAchievement_Dex100[] = _("Sammler");
 static const u8 sAchievement_Dex100Help[] = _("Trage 100 Pokémon in den Pokédex ein.");
 static const u8 sAchievement_Dex500[] = _("Professor");
 static const u8 sAchievement_Dex500Help[] = _("Trage 500 Pokémon in den Pokédex ein.");
+static const u8 sAchievement_NormalMode[] = _("Champion");
+static const u8 sAchievement_NormalModeHelp[] = _("Schaffe den Normalmodus.");
+static const u8 sAchievement_Fusion[] = _("Eins aus zwei");
+static const u8 sAchievement_FusionHelp[] = _("Verschmilz zwei Pokémon im Endlosmodus.");
 static const u8 sRole_Attacker[] = _("Angreifer: trifft härter");
 static const u8 sRole_Healer[] = _("Heiler: füllt deine KP auf");
 static const u8 sRole_Slower[] = _("Bremser: hält Gegner auf");
@@ -989,13 +1036,13 @@ static const u8 sMenu_RecordsHelp[] = _("Deine höchsten Etagen");
 static const u8 sText_AllTypes[] = _("Alle Typen");
 static const u8 sText_NoRecord[] = _("-");
 static const u8 sText_ChangeDifficulty[] = _("Schwierigkeit");
-static const u8 sText_RecordsHelp[] = _("Alle Typen, alle Regionen: das normale Spiel");
+static const u8 sText_RecordsHelp[] = _("Endlosmodus. Im Normalmodus: ");
 static const u8 sText_ArrowUp[] = _("{UP_ARROW}");
 static const u8 sText_ArrowDown[] = _("{DOWN_ARROW}");
 static const u8 sMenu_Options[] = _("Optionen");
 static const u8 sMenu_OptionsHelp[] = _("Schwierigkeit, Ton und Anzeige");
 static const u8 sText_Select[] = _("Auswählen");
-static const u8 sText_TitleScreen[] = _("Titelbild");
+static const u8 sText_TitleScreen[] = _("Titel");
 static const u8 sText_No[] = _("Aus");
 static const u8 sText_Yes[] = _("An");
 static const u8 sText_Easy[] = _("Leicht");
@@ -1071,6 +1118,9 @@ static const u8 sText_PauseStardust[] = _("Pause, Sternenstaub ");
 static const u8 sText_PauseHelp[] = _("START: Weiter   SELECT: Aufgeben");
 static const u8 sText_Defeated[] = _("Besiegt auf Etage ");
 static const u8 sText_FromLevelShort[] = _("Ab Lv10"); // SPECIAL_B_LEVEL
+static const u8 sText_ShinyTier[] = _("Stufe ");
+static const u8 sText_Luck[] = _(", Glück +");
+static const u8 sText_Shinies[] = _("Shinys: ");
 static const u8 sText_FromLevel[] = _("Ab Lv10 frei wählbar");
 static const u8 sText_ChooseAttack[] = _("Wähle deine Attacke für B!");
 static const u8 sText_Cursor[] = _("▶");
@@ -1107,7 +1157,7 @@ static const u8 *const sGoalHudTexts[] =
 };
 
 static const u8 sText_Horde[] = _("Eine ganze Horde greift an!");
-static const u8 sText_Shiny[] = _("Es schillert! Besiege es!");
+static const u8 sText_Shiny[] = _("Es schillert! Besiege und fang es!");
 static const u8 sText_Mega[] = _("Ein Mega-Pokémon!");
 static const u8 sText_MegaPrefix[] = _("MEGA-");
 static const u8 sText_Totem[] = _("Ein Totem-Pokémon mit Helfern!");
@@ -1124,8 +1174,34 @@ static const u8 sText_Joined[] = _("Hilft dir bis zum nächsten Rastplatz.");
 static const u8 sText_Rescued[] = _("Gerettet! Wartet am Rastplatz.");
 static const u8 sText_Rare[] = _("Ein seltenes Pokémon!");
 static const u8 sText_RareHelp[] = _("Lauf ihm nach und fang es!");
+static const u8 sText_Shiny2[] = _("Seltenes Shiny! Besiege und fang es!");
+static const u8 sText_Shiny3[] = _("Episches Shiny! Besiege und fang es!");
+static const u8 sText_ShinyWeak[] = _("Es ist geschwächt! Fang es ein!");
+static const u8 sText_ShinyCaught[] = _("Gefangen! Nimm es als Starter!");
 static const u8 sText_Caught[] = _("Gefangen! Hilft bis zum Rastplatz.");
 static const u8 sText_Revived[] = _("Der Beleber rettet dich!");
+
+static const u8 sItem_Splicer[] = _("DNA-Keil");
+static const u8 sItem_SplicerHelp[] = _("Für eine Fusion");
+static const u8 sText_GotSplicer[] = _("Für eine Fusion am Rastplatz");
+static const u8 sText_FusionHint[] = _("Wer hilft dir?   SELECT: Fusion, DNA-Keile: ");
+static const u8 sText_FusionTitle[] = _("Mit einem DNA-Keil verschmelzen?");
+static const u8 sText_FusionPlus[] = _(" + ");
+static const u8 sText_FusionStats[] = _("Grundwerte: ");
+static const u8 sText_FusionTo[] = _(" wird zu ");
+static const u8 sText_FusionHelp[] = _("A: Verschmelzen   B: Zurück");
+static const u8 sText_Fused[] = _("Die Fusion ist gelungen!");
+static const u8 sText_Of[] = _(" von ");
+static const u8 sText_PauseLuck[] = _(", Glück ");
+static const u8 sText_PauseSplicers[] = _(", DNA ");
+static const u8 sText_Victory[] = _("Geschafft!");
+static const u8 sText_VictoryLine1[] = _("Du hast alle 100 Etagen gemeistert"); // NORMAL_MODE_FLOORS
+static const u8 sText_VictoryLine2[] = _("und den Endboss besiegt!");
+static const u8 sText_VictoryLevel[] = _("Level ");
+static const u8 sText_VictoryDefeated[] = _(", besiegte Gegner: ");
+static const u8 sText_VictoryReward[] = _("Belohnung: 500 Sternenstaub"); // VICTORY_STARDUST
+static const u8 sText_VictoryCount[] = _("Siege: ");
+static const u8 sText_MainMenu[] = _("Hauptmenü");
 
 static const u8 sItem_Potion[] = _("Top-Trank");
 static const u8 sItem_PotionHelp[] = _("Alle KP aufgefüllt");
@@ -1237,6 +1313,8 @@ static const struct Achievement sAchievements[ACHIEVEMENT_COUNT] =
     [ACHIEVEMENT_DEFEATED_1000] = {sAchievement_Defeated1000, sAchievement_Defeated1000Help, 300},
     [ACHIEVEMENT_DEX_100] = {sAchievement_Dex100, sAchievement_Dex100Help, 200},
     [ACHIEVEMENT_DEX_500] = {sAchievement_Dex500, sAchievement_Dex500Help, 1000},
+    [ACHIEVEMENT_NORMAL_MODE] = {sAchievement_NormalMode, sAchievement_NormalModeHelp, 1000},
+    [ACHIEVEMENT_FUSION] = {sAchievement_Fusion, sAchievement_FusionHelp, 100},
 };
 
 static const struct Role sRoles[ROLE_COUNT] =
@@ -1302,7 +1380,8 @@ static const u8 *const sBossAttackNames[BOSS_ATTACK_COUNT] =
 static const struct MenuItem sMenuItems[MENU_ITEM_COUNT] =
 {
     [ITEM_CONTINUE] =  {sMenu_Continue,  NULL,                MON_NONE}, // Shows the saved run
-    [ITEM_NEW_GAME] =  {sMenu_NewGame,   sMenu_NewGameHelp,   MON_JIRACHI},
+    [ITEM_NORMAL_MODE] = {sMenu_NormalMode, sMenu_NormalModeHelp, MON_JIRACHI},
+    [ITEM_ENDLESS_MODE] = {sMenu_EndlessMode, sMenu_EndlessModeHelp, MON_COSMOG},
     [ITEM_CHALLENGE] = {sMenu_Challenge, sMenu_ChallengeHelp, MON_METAGROSS},
     [ITEM_UPGRADES] =  {sMenu_Upgrades,  sMenu_UpgradesHelp,  MON_KECLEON},
     [ITEM_DEX] =       {sMenu_Dex,       sMenu_DexHelp,       MON_ROTOM},
@@ -1610,6 +1689,7 @@ static const struct SpriteSheet sSpriteSheets[] =
     {sHpBarsGfx, sizeof(sHpBarsGfx), TAG_HP_BAR},
     {sDigitsGfx, sizeof(sDigitsGfx), TAG_DIGITS},
     {sBerryGfx, sizeof(sBerryGfx), TAG_BERRY},
+    {sBallGfx, sizeof(sBallGfx), TAG_BALL},
     {sMarkerGfx, sizeof(sMarkerGfx), TAG_MARKER},
     {sCursorGfx, sizeof(sCursorGfx), TAG_CURSOR},
     {sPortalGfx, sizeof(sPortalGfx), TAG_PORTAL},
@@ -1685,6 +1765,7 @@ static const struct SpriteTemplate sProjectileTemplate = SIMPLE_TEMPLATE(TAG_PRO
 static const struct SpriteTemplate sHpBarTemplate = SIMPLE_TEMPLATE(TAG_HP_BAR, TAG_UI, sOam_16x8, SpriteCallbackDummy);
 static const struct SpriteTemplate sDigitTemplate = SIMPLE_TEMPLATE(TAG_DIGITS, TAG_UI, sOam_8x8, SpriteCB_Digit);
 static const struct SpriteTemplate sBerryTemplate = SIMPLE_TEMPLATE(TAG_BERRY, TAG_UI, sOam_16x16, SpriteCallbackDummy);
+static const struct SpriteTemplate sBallTemplate = SIMPLE_TEMPLATE(TAG_BALL, TAG_UI, sOam_16x16, SpriteCallbackDummy);
 static const struct SpriteTemplate sMarkerTemplate = SIMPLE_TEMPLATE(TAG_MARKER, TAG_UI, sOam_16x16, SpriteCallbackDummy);
 static const struct SpriteTemplate sCursorTemplate = SIMPLE_TEMPLATE(TAG_CURSOR, TAG_UI, sOam_32x32, SpriteCallbackDummy);
 static const struct SpriteTemplate sPortalTemplate = SIMPLE_TEMPLATE(TAG_PORTAL, TAG_PORTAL, sOam_Portal, SpriteCallbackDummy);
@@ -2028,8 +2109,37 @@ static void AddToDex(u32 list, u16 species)
         UnlockAchievement(ACHIEVEMENT_DEX_500);
 }
 
+// 0 if the player has not caught a shiny one, or else the best tier
+static u32 GetCaughtTier(u16 species)
+{
+    u32 tier;
+
+    if (!IsInDex(DEX_SHINY, species))
+        return 0;
+    for (tier = SHINY_TIERS; tier > 1; tier--)
+    {
+        if ((sSave.shinyTiers[tier - 2][species / 8] >> (species % 8)) & 1)
+            break;
+    }
+    return tier;
+}
+
+static void RecordShiny(u16 species, u32 tier)
+{
+    AddToDex(DEX_OWNED, species);
+    AddToDex(DEX_SHINY, species);
+    if (tier > 1)
+        sSave.shinyTiers[tier - 2][species / 8] |= 1 << (species % 8);
+}
+
+// 0 to SHINY_TIERS. A shiny Pokémon brings luck to the player.
+static u32 GetLuck(void)
+{
+    return sRun.shiny ? max(sRun.shinyTier, 1) : 0;
+}
+
 // For the screens outside of the dungeon, which do not need the palettes of it.
-static void LoadShinyPalettes(void)
+static void FreeDungeonPalettes(void)
 {
     u32 i;
 
@@ -2038,17 +2148,39 @@ static void LoadShinyPalettes(void)
     for (i = 0; i < 4; i++)
         FreeSpritePaletteByTag(TAG_PROJECTILES + i);
     FreeSpritePaletteByTag(TAG_PORTAL);
-    for (i = 0; i < 6; i++)
-        LoadInfinityShinyPalette(TAG_SHINY + i, i);
 }
 
-// Shows the shiny form if the player has defeated one.
+static void FreeShinyPalettes(void)
+{
+    u32 i;
+
+    for (i = 0; i < 6 * SHINY_TIERS; i++)
+        FreeSpritePaletteByTag(TAG_SHINY + i);
+}
+
+// Loads the colors if they are not there yet. If there is no room left, another tier has to do.
+static void MakeIconShiny(struct Sprite *sprite, u16 species, u32 tier)
+{
+    u8 iconPalette = gInfinityMons[species].iconPalette;
+    u16 tag = TAG_SHINY + iconPalette;
+    u8 index = IndexOfSpritePaletteTag(tag + 6 * (tier - 1));
+    u32 i;
+
+    if (index == 0xFF)
+        index = LoadInfinityShinyPalette(tag + 6 * (tier - 1), iconPalette, tier);
+    for (i = 0; i < SHINY_TIERS && index == 0xFF; i++)
+        index = IndexOfSpritePaletteTag(tag + 6 * i);
+    if (index != 0xFF)
+        sprite->oam.paletteNum = index;
+}
+
+// Shows the shiny form if the player has caught one.
 static u8 CreateDexIcon(u16 species, s16 x, s16 y)
 {
     u8 spriteId = CreateInfinityMonIcon(species, SpriteCallbackDummy, x, y, 1);
 
     if (IsInDex(DEX_SHINY, species))
-        gSprites[spriteId].oam.paletteNum = IndexOfSpritePaletteTag(TAG_SHINY + gInfinityMons[species].iconPalette);
+        MakeIconShiny(&gSprites[spriteId], species, GetCaughtTier(species));
     return spriteId;
 }
 
@@ -2060,7 +2192,9 @@ static u8 CreateDexIcon(u16 species, s16 x, s16 y)
 
 static bool32 HasType(u16 species, u8 type)
 {
-    return gInfinityMons[species].types[0] == type || gInfinityMons[species].types[1] == type;
+    const u8 *types = GetInfinityMon(species)->types;
+
+    return types[0] == type || types[1] == type;
 }
 
 // Whether the rules of the challenge allow the species as a starter
@@ -2078,12 +2212,15 @@ static bool32 IsEvolvedStarter(u16 species)
     return preEvolution != MON_NONE && IsAllowedStarter(preEvolution);
 }
 
-static u32 GetBaseStatTotal(u16 species)
+static u32 SumBaseStats(const struct InfinityMon *info)
 {
-    const struct InfinityMon *info = &gInfinityMons[species];
-
     return info->baseHP + info->baseAttack + info->baseDefense
          + info->baseSpeed + info->baseSpAttack + info->baseSpDefense;
+}
+
+static u32 GetBaseStatTotal(u16 species)
+{
+    return SumBaseStats(&gInfinityMons[species]);
 }
 
 // Returns the level at which the species evolves and sets the target. 0 if it does not evolve.
@@ -2261,15 +2398,80 @@ static void GenerateStarters(void)
     Free(pool);
 }
 
-static void DrawStarterInfo(void)
+// The caught shiny Pokémon that the challenge allows, in the order of their numbers.
+// MON_NONE if there are not as many.
+static u16 GetCaughtShiny(u32 index)
 {
-    const struct TypeKit *kit = &sKits[sStarterKits[sCursorPos]];
-    struct StarterMoves moves;
+    u32 i;
+
+    for (i = 1; i < MON_COUNT; i++)
+    {
+        if (i % 8 == 0 && sSave.dex[DEX_SHINY][i / 8] == 0)
+            i += 7; // Quickly skips most of them
+        else if (IsInDex(DEX_SHINY, i) && IsAllowedStarter(i) && index-- == 0)
+            return i;
+    }
+    return MON_NONE;
+}
+
+static u16 GetStarterChoice(u32 pos)
+{
+    return pos < sStarterCount ? sStarters[pos] : GetCaughtShiny(pos - sStarterCount);
+}
+
+// Returns FALSE for a Pokémon without fitting attacks.
+static bool32 FindStarterKit(u32 pos, u8 *kit, struct StarterMoves *moves)
+{
+    u16 species = GetStarterChoice(pos);
+
+    if (pos < sStarterCount)
+    {
+        *kit = sStarterKits[pos];
+        return FindStarterMoves(species, sKits[*kit].type, sEvolutionSeed, moves);
+    }
+    if (sRun.challengeType != 0)
+    {
+        *kit = sRun.challengeType - 1;
+        if (FindStarterMoves(species, sKits[*kit].type, sEvolutionSeed, moves))
+            return TRUE;
+    }
+    return FindDexKit(species, kit) && FindStarterMoves(species, sKits[*kit].type, sEvolutionSeed, moves);
+}
+
+// The number of caught shiny Pokémon, and whether there is more to see above or below
+static void PrintShinyCount(void)
+{
     u8 *str;
 
-    FindStarterMoves(sStarters[sCursorPos], kit->type, sEvolutionSeed, &moves);
+    if (sShinyCount == 0)
+        return;
+    str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_Shinies), sShinyCount, STR_CONV_MODE_LEFT_ALIGN, 4);
+    Print(WIN_BOTTOM, 168, 26, sTextYellow, gStringVar4);
+    if (sStarterTop != 0)
+        Print(WIN_BOTTOM, 148, 26, sTextYellow, sText_ArrowUp);
+    if (sStarterTop + MAX_STARTERS < sStarterCount + sShinyCount)
+        Print(WIN_BOTTOM, 157, 26, sTextYellow, sText_ArrowDown);
+}
+
+static void DrawStarterInfo(void)
+{
+    const struct TypeKit *kit;
+    struct StarterMoves moves;
+    u8 kitId;
+    u8 *str;
+    bool32 canPlay = FindStarterKit(sCursorPos, &kitId, &moves);
+    u32 tier = GetCaughtTier(GetStarterChoice(sCursorPos));
+
+    kit = &sKits[kitId];
     CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, sizeof(sHudInfoGfx), 0);
-    Print(WIN_BOTTOM, 6, 1, sTextYellow, gInfinityMons[sStarters[sCursorPos]].name);
+    Print(WIN_BOTTOM, 6, 1, sTextYellow, gInfinityMons[GetStarterChoice(sCursorPos)].name);
+    PrintShinyCount();
+    if (!canPlay)
+    {
+        Print(WIN_BOTTOM, 6, 13, sTextWhite, sText_DexNoAttacks);
+        CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
+        return;
+    }
     str = StringCopy(gStringVar4, sText_Type);
     StringCopy(str, kit->name);
     Print(WIN_BOTTOM, 78, 1, sTextWhite, gStringVar4);
@@ -2278,6 +2480,12 @@ static void DrawStarterInfo(void)
     PrintShort(WIN_BOTTOM, 148, 1, 88, sTextWhite, gStringVar4);
     DrawButtonIcon(WIN_BOTTOM, 0, 6, 13);
     Print(WIN_BOTTOM, 21, 13, sTextWhite, gInfinityAttacks[moves.a[0]].name);
+    if (tier != 0)
+    {
+        str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_ShinyTier), tier, STR_CONV_MODE_LEFT_ALIGN, 1);
+        ConvertIntToDecimalStringN(StringCopy(str, sText_Luck), tier, STR_CONV_MODE_LEFT_ALIGN, 1);
+        Print(WIN_BOTTOM, 148, 13, sTextGreen, gStringVar4);
+    }
     DrawButtonIcon(WIN_BOTTOM, 1, 6, 26);
     Print(WIN_BOTTOM, 21, 26, sTextGray, sText_FromLevel);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
@@ -2288,11 +2496,49 @@ static void MoveStarterCursor(void)
     struct Sprite *sprite = &gSprites[sCursorSpriteId];
 
     sprite->x = 20 + (sCursorPos % STARTER_COLUMNS) * 40;
-    sprite->y = 34 + (sCursorPos / STARTER_COLUMNS) * 32;
+    sprite->y = 34 + ((sCursorPos - sStarterTop) / STARTER_COLUMNS) * 32;
+}
+
+static void CreateStarterIcons(void)
+{
+    u32 i;
+    u16 species;
+    s32 x, y;
+
+    for (i = 0; i < MAX_STARTERS; i++)
+    {
+        sStarterSpriteIds[i] = MAX_SPRITES;
+        sDexStarIds[i] = MAX_SPRITES;
+        if (sStarterTop + i >= sStarterCount + sShinyCount)
+            continue;
+        species = GetStarterChoice(sStarterTop + i);
+        x = 20 + (i % STARTER_COLUMNS) * 40;
+        y = 32 + (i / STARTER_COLUMNS) * 32;
+        sStarterSpriteIds[i] = CreateDexIcon(species, x, y);
+        if (IsInDex(DEX_SHINY, species))
+        {
+            sDexStarIds[i] = CreateSprite(&sStatusTemplate, x + 14, y - 8, 0);
+            gSprites[sDexStarIds[i]].oam.tileNum += ICON_SHINY + GetCaughtTier(species) - 1;
+        }
+    }
+}
+
+// Scrolls so that the cursor is in view. Returns whether other Pokémon are shown now.
+static bool32 ScrollStarters(void)
+{
+    u32 oldTop = sStarterTop;
+
+    if (sCursorPos < sStarterTop)
+        sStarterTop = sCursorPos / STARTER_COLUMNS * STARTER_COLUMNS;
+    else if (sCursorPos >= sStarterTop + MAX_STARTERS)
+        sStarterTop = (sCursorPos / STARTER_COLUMNS + 1) * STARTER_COLUMNS - MAX_STARTERS;
+    return sStarterTop != oldTop;
 }
 
 static u16 *GetBestFloor(void)
 {
+    if (sRun.normalMode)
+        return &sSave.normalBest[GetSetting(OPTION_DIFFICULTY)];
     return &sSave.bestFloors[GetSetting(OPTION_DIFFICULTY)][sRun.challengeType][sRun.challengeRegion];
 }
 
@@ -2300,6 +2546,7 @@ static u16 *GetBestFloor(void)
 static void SaveRun(void)
 {
     sSave.run = sRun;
+    sSave.runExtra = sRunExtra;
     sSave.runDifficulty = GetSetting(OPTION_DIFFICULTY);
     sSave.hasRun = TRUE;
     *GetBestFloor() = max(*GetBestFloor(), sRun.floor);
@@ -2309,6 +2556,7 @@ static void SaveRun(void)
 static void ContinueRun(void)
 {
     sRun = sSave.run;
+    sRunExtra = sSave.runExtra;
     sNewAchievements = 0;
     sSave.settings[OPTION_DIFFICULTY] = sSave.runDifficulty;
     SeedRng(Random() ^ gMain.vblankCounter1);
@@ -2370,7 +2618,6 @@ static void DrawButtonHelp(u32 y, const u8 *textA, const u8 *colorA, const u8 *t
 
 static void CB2_InitStarterSelect(void)
 {
-    u32 i;
     u8 *str;
 
     SetUpScreen(THEME_CRYSTAL, sStarterWindows, TRUE);
@@ -2378,12 +2625,15 @@ static void CB2_InitStarterSelect(void)
     if (!sKeepStarters)
         GenerateStarters();
     sKeepStarters = FALSE;
-    if (sCursorPos >= sStarterCount)
+    for (sShinyCount = 0; GetCaughtShiny(sShinyCount) != MON_NONE; sShinyCount++)
+        ;
+    if (sCursorPos >= sStarterCount + sShinyCount)
         sCursorPos = 0;
+    sStarterTop = 0;
+    ScrollStarters();
 
-    LoadShinyPalettes();
-    for (i = 0; i < sStarterCount; i++)
-        sStarterSpriteIds[i] = CreateDexIcon(sStarters[i], 20 + (i % STARTER_COLUMNS) * 40, 32 + (i / STARTER_COLUMNS) * 32);
+    FreeDungeonPalettes();
+    CreateStarterIcons();
     sCursorSpriteId = CreateSprite(&sCursorTemplate, 0, 0, 0);
     MoveStarterCursor();
 
@@ -2418,14 +2668,18 @@ static void StartRun(u16 starter, u8 kit)
 {
     u8 type = sRun.challengeType;
     u8 region = sRun.challengeRegion;
+    bool32 normalMode = sRun.normalMode;
 
     memset(&sRun, 0, sizeof(sRun));
+    memset(&sRunExtra, 0, sizeof(sRunExtra));
+    sRun.normalMode = normalMode;
     sRun.challengeType = type;
     sRun.challengeRegion = region;
     sRun.kit = kit;
     sRun.starter = starter;
     sRun.species = starter;
     sRun.shiny = IsInDex(DEX_SHINY, starter);
+    sRun.shinyTier = GetCaughtTier(starter);
     sRun.evolutionSeed = sEvolutionSeed;
     FindStarterMoves(sRun.starter, sKits[sRun.kit].type, sRun.evolutionSeed, &sRun.moves);
     sRun.level = START_LEVEL + sSave.upgrades[UPGRADE_LEVEL];
@@ -2438,6 +2692,8 @@ static void StartRun(u16 starter, u8 kit)
 static void CB2_StarterSelect(void)
 {
     s32 pos = sCursorPos;
+    u8 kit;
+    struct StarterMoves moves;
 
     SetGpuReg(REG_OFFSET_BG2HOFS, gMain.vblankCounter1 >> 3);
     SetGpuReg(REG_OFFSET_BG2VOFS, 66); // Hides the large planet, which would distract from the Pokémon
@@ -2449,27 +2705,39 @@ static void CB2_StarterSelect(void)
             return;
         }
 
-        if (JOY_NEW(DPAD_LEFT))
+        if (JOY_REPEAT(DPAD_LEFT))
             pos--;
-        else if (JOY_NEW(DPAD_RIGHT))
+        else if (JOY_REPEAT(DPAD_RIGHT))
             pos++;
-        else if (JOY_NEW(DPAD_UP))
+        else if (JOY_REPEAT(DPAD_UP))
             pos -= STARTER_COLUMNS;
-        else if (JOY_NEW(DPAD_DOWN))
+        else if (JOY_REPEAT(DPAD_DOWN))
             pos += STARTER_COLUMNS;
 
-        if (pos != sCursorPos && pos >= 0 && pos < sStarterCount)
+        if (pos != sCursorPos && pos >= 0 && pos < sStarterCount + sShinyCount)
         {
             sCursorPos = pos;
             PlayInfinitySE(SE_SELECT);
+            if (ScrollStarters())
+            {
+                DestroyDexIcons();
+                CreateStarterIcons();
+            }
             MoveStarterCursor();
             DrawStarterInfo();
         }
         else if (JOY_NEW(A_BUTTON))
         {
-            PlayInfinityCry(sStarters[sCursorPos]);
-            StartRun(sStarters[sCursorPos], sStarterKits[sCursorPos]);
-            LeaveScreenTo(CB2_InitFloor);
+            if (FindStarterKit(sCursorPos, &kit, &moves))
+            {
+                PlayInfinityCry(GetStarterChoice(sCursorPos));
+                StartRun(GetStarterChoice(sCursorPos), kit);
+                LeaveScreenTo(CB2_InitFloor);
+            }
+            else
+            {
+                PlayInfinitySE(SE_FAILURE);
+            }
         }
         else if (JOY_NEW(B_BUTTON))
         {
@@ -2477,7 +2745,7 @@ static void CB2_StarterSelect(void)
             LeaveScreenTo(IsChallenge() ? CB2_InitChallengeSelect : CB2_InitInfinityMenu);
         }
     }
-    UpdateMonIconFrame(&gSprites[sStarterSpriteIds[sCursorPos]]);
+    UpdateMonIconFrame(&gSprites[sStarterSpriteIds[sCursorPos - sStarterTop]]);
     RunScreen();
 }
 
@@ -2708,7 +2976,10 @@ static void CB2_Options(void)
             if (JOY_NEW(A_BUTTON) && sDeleteStep < 2)
             {
                 if (++sDeleteStep == 2) // Written when the player leaves the screen
+                {
                     memset(sSave.bestFloors, 0, sizeof(sSave.bestFloors));
+                    memset(sSave.normalBest, 0, sizeof(sSave.normalBest));
+                }
                 PlayInfinitySE(sDeleteStep == 2 ? SE_SUCCESS : SE_SELECT);
                 DrawOptions();
             }
@@ -2739,6 +3010,7 @@ static void CB2_Options(void)
 static void DrawRecords(void)
 {
     u32 i, column, type, y, floor;
+    u8 *str;
 
     CopyToWindowPixelBuffer(WIN_OPTIONS, sHudOptionsGfx, sizeof(sHudOptionsGfx), 0);
     for (column = 0; column < RECORD_COLUMNS; column++)
@@ -2773,6 +3045,19 @@ static void DrawRecords(void)
     Print(WIN_TOP, 232 - GetStringWidth(FONT_SMALL_NARROW, sDifficulties[sRecordDifficulty], 0), 1,
           sTextYellow, sDifficulties[sRecordDifficulty]);
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
+
+    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, 30 * 4 * TILE_SIZE_4BPP, 0);
+    str = StringCopy(gStringVar4, sText_RecordsHelp);
+    if (sSave.normalBest[sRecordDifficulty] != 0)
+        ConvertIntToDecimalStringN(StringCopy(str, sText_Floor), sSave.normalBest[sRecordDifficulty], STR_CONV_MODE_LEFT_ALIGN, 3);
+    else
+        StringCopy(str, sText_NoRecord);
+    Print(WIN_BOTTOM, 6, 3, sTextWhite, gStringVar4);
+    DrawButtonIcon(WIN_BOTTOM, 0, 6, 18);
+    Print(WIN_BOTTOM, 21, 18, sTextWhite, sText_ChangeDifficulty);
+    DrawButtonIcon(WIN_BOTTOM, 1, 120, 18);
+    Print(WIN_BOTTOM, 135, 18, sTextWhite, sText_Back);
+    CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
 
 static void CB2_InitRecords(void)
@@ -2783,13 +3068,6 @@ static void CB2_InitRecords(void)
     sRecordRegion = 0;
     sRecordDifficulty = GetSetting(OPTION_DIFFICULTY);
     DrawRecords();
-    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, 30 * 4 * TILE_SIZE_4BPP, 0);
-    Print(WIN_BOTTOM, 6, 3, sTextWhite, sText_RecordsHelp);
-    DrawButtonIcon(WIN_BOTTOM, 0, 6, 18);
-    Print(WIN_BOTTOM, 21, 18, sTextWhite, sText_ChangeDifficulty);
-    DrawButtonIcon(WIN_BOTTOM, 1, 120, 18);
-    Print(WIN_BOTTOM, 135, 18, sTextWhite, sText_Back);
-    CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
     PutWindowTilemap(WIN_TOP);
     PutWindowTilemap(WIN_BOTTOM);
     PutWindowTilemap(WIN_OPTIONS);
@@ -3082,7 +3360,7 @@ static void CreateDexIcons(void)
         if (IsInDex(DEX_OWNED, species))
         {
             sDexStarIds[i] = CreateSprite(&sStatusTemplate, x + 14, y - 8, 0);
-            gSprites[sDexStarIds[i]].oam.tileNum += IsInDex(DEX_SHINY, species) ? ICON_SHINY : ICON_TEAM;
+            gSprites[sDexStarIds[i]].oam.tileNum += IsInDex(DEX_SHINY, species) ? ICON_SHINY + GetCaughtTier(species) - 1 : ICON_TEAM;
         }
     }
 }
@@ -3098,12 +3376,16 @@ static void DestroyDexIcons(void)
         if (sDexStarIds[i] != MAX_SPRITES)
             DestroySprite(&gSprites[sDexStarIds[i]]);
     }
+    FreeShinyPalettes();
 }
 
+// A caught shiny Pokémon is always free.
 static u32 GetDexPrice(u16 species)
 {
     u32 total = GetBaseStatTotal(species);
 
+    if (IsInDex(DEX_SHINY, species))
+        return 0;
     return total > DEX_FREE_TOTAL ? (total - DEX_FREE_TOTAL) / 5 * 10 : 0;
 }
 
@@ -3150,10 +3432,15 @@ static void DrawDexInfo(void)
         }
         Print(WIN_BOTTOM, 128, 1, sTextWhite, gStringVar4);
         text = sText_DexSeen;
+        if (IsInDex(DEX_SHINY, species))
+        {
+            str = ConvertIntToDecimalStringN(StringCopy(gStringVar1, sText_DexShiny), GetCaughtTier(species), STR_CONV_MODE_LEFT_ALIGN, 1);
+            ConvertIntToDecimalStringN(StringCopy(str, sText_Luck), GetCaughtTier(species), STR_CONV_MODE_LEFT_ALIGN, 1);
+        }
         if (IsInDex(DEX_OWNED, species))
         {
             canPlay = FindDexKit(species, &kit);
-            text = !canPlay ? sText_DexNoAttacks : IsInDex(DEX_SHINY, species) ? sText_DexShiny : sText_DexOwned;
+            text = !canPlay ? sText_DexNoAttacks : IsInDex(DEX_SHINY, species) ? gStringVar1 : sText_DexOwned;
         }
     }
     Print(WIN_BOTTOM, 6, 13, sTextWhite, text);
@@ -3257,7 +3544,7 @@ static void CB2_InitDex(void)
     sNextScreen = NULL;
     sDexConfirm = FALSE;
     sEvolutionSeed = Random();
-    LoadShinyPalettes();
+    FreeDungeonPalettes();
     palette.data = sSilhouette;
     palette.tag = TAG_SILHOUETTE;
     LoadSpritePalette(&palette);
@@ -3327,7 +3614,7 @@ static void CB2_Dex(void)
 
 static u32 GetFirstMenuItem(void)
 {
-    return sSave.hasRun ? ITEM_CONTINUE : ITEM_NEW_GAME;
+    return sSave.hasRun ? ITEM_CONTINUE : ITEM_NORMAL_MODE;
 }
 
 static void DrawMenuItem(u32 item)
@@ -3360,6 +3647,8 @@ static void DrawMenuHelp(void)
         str = ConvertIntToDecimalStringN(str, run->level, STR_CONV_MODE_LEFT_ALIGN, 3);
         str = StringCopy(str, sText_SavedFloor);
         str = ConvertIntToDecimalStringN(str, run->floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+        str = StringCopy(str, sText_Comma);
+        str = StringCopy(str, run->normalMode ? sMenu_NormalMode : sMenu_EndlessMode);
         str = StringCopy(str, sText_Comma);
         StringCopy(str, sDifficulties[sSave.runDifficulty]);
     }
@@ -3436,6 +3725,7 @@ static void SelectMenuItem(void)
 {
     sRun.challengeType = 0;
     sRun.challengeRegion = REGION_ANY;
+    sRun.normalMode = sMenuRow == ITEM_NORMAL_MODE;
     sKeepStarters = FALSE;
     switch (sMenuRow)
     {
@@ -3443,7 +3733,8 @@ static void SelectMenuItem(void)
         ContinueRun();
         LeaveScreenTo(CB2_InitFloor);
         break;
-    case ITEM_NEW_GAME:
+    case ITEM_NORMAL_MODE:
+    case ITEM_ENDLESS_MODE:
         LeaveScreenTo(CB2_InitStarterSelect);
         break;
     case ITEM_CHALLENGE:
@@ -3970,6 +4261,11 @@ static u32 RandomFloorCell(u32 minDistance)
 // Stats and damage
 // ---------------------------------------------------------------------------
 
+static void UpdatePlayerMon(void)
+{
+    FuseInfinityMons(&gInfinityPlayerMon, sRun.species, sRunExtra.fusion);
+}
+
 static u32 CalcStat(u32 base, u32 level)
 {
     return base * 2 * level / 100 + 5;
@@ -3977,20 +4273,20 @@ static u32 CalcStat(u32 base, u32 level)
 
 static u32 CalcMaxHp(u16 species, u32 level)
 {
-    return gInfinityMons[species].baseHP * 2 * level / 100 + level + 10;
+    return GetInfinityMon(species)->baseHP * 2 * level / 100 + level + 10;
 }
 
 // Fights last many hits here, so the player has more HP than a Pokémon of that level.
 static u32 CalcPlayerMaxHp(void)
 {
-    return CalcMaxHp(sRun.species, sRun.level) * 2 * (10 + sRun.boosts[CHEST_HP_BOOST]) / 10
+    return CalcMaxHp(MON_PLAYER, sRun.level) * 2 * (10 + sRun.boosts[CHEST_HP_BOOST]) / 10
          * (20 + sSave.upgrades[UPGRADE_HP]) / 20;
 }
 
 static u32 CalcDamage(u16 attacker, u32 attackerLevel, u16 defender, u32 defenderLevel, u32 power, u8 type, u32 *modifier)
 {
-    const struct InfinityMon *atk = &gInfinityMons[attacker];
-    const struct InfinityMon *def = &gInfinityMons[defender];
+    const struct InfinityMon *atk = GetInfinityMon(attacker);
+    const struct InfinityMon *def = GetInfinityMon(defender);
     u32 attack, defense, damage;
 
     if (type < TYPE_MYSTERY) // Physical type
@@ -4012,7 +4308,7 @@ static u32 CalcDamage(u16 attacker, u32 attackerLevel, u16 defender, u32 defende
 
 static bool32 DoesSpeciesHover(u16 species)
 {
-    const struct InfinityMon *info = &gInfinityMons[species];
+    const struct InfinityMon *info = GetInfinityMon(species);
     u32 i;
 
     if (info->flags & MON_FLAG_HOVERS) // Flying type or Levitate
@@ -4028,7 +4324,7 @@ static bool32 DoesSpeciesHover(u16 species)
 // In 1/256 pixels per frame
 static u32 CalcPlayerSpeed(u16 species)
 {
-    u32 speed = (130 + gInfinityMons[species].baseSpeed) * 6 / 5;
+    u32 speed = (130 + GetInfinityMon(species)->baseSpeed) * 6 / 5;
 
     if (DoesSpeciesHover(species))
         speed = speed * 5 / 4;
@@ -4040,9 +4336,20 @@ static u32 CalcEnemySpeed(u16 species)
     return CalcPlayerSpeed(species) * 25 / 48;
 }
 
+static bool32 IsFinalFloor(void)
+{
+    return sRun.normalMode && sRun.area == AREA_DUNGEON && sRun.floor == NORMAL_MODE_FLOORS;
+}
+
 static bool32 IsBossFloor(void)
 {
     return sRun.area == AREA_DUNGEON && sRun.floor % BOSS_INTERVAL == 0;
+}
+
+// The enemies attack less often on the first floors.
+static u32 GetEarlyDelay(void)
+{
+    return sRun.floor < 6 ? (6 - sRun.floor) * 10 : 0;
 }
 
 static u32 GetFloorBlock(void)
@@ -4158,7 +4465,7 @@ static void DrawTopWindow(void)
     u32 maxHp = sDungeon->maxHp;
 
     CopyToWindowPixelBuffer(WIN_TOP, sHudTopGfx, sizeof(sHudTopGfx), 0);
-    PrintShort(WIN_TOP, 3, 0, 52, sTextWhite, gInfinityMons[sRun.species].name);
+    PrintShort(WIN_TOP, 3, 0, 52, sTextWhite, gInfinityPlayerMon.name);
     str = StringCopy(gStringVar4, sText_Lv);
     ConvertIntToDecimalStringN(str, sRun.level, STR_CONV_MODE_LEFT_ALIGN, 3);
     Print(WIN_TOP, 58, 0, sTextYellow, gStringVar4);
@@ -4446,7 +4753,7 @@ static void SpawnEnemy(u8 kind, u8 group, u16 species, u32 level, u32 cell)
     enemy->ranged = enemy->big || gInfinityMons[species].baseSpAttack > gInfinityMons[species].baseAttack;
     enemy->speed = CalcEnemySpeed(species);
     enemy->hovers = DoesSpeciesHover(species);
-    enemy->shootTimer = 60 + Random() % 60;
+    enemy->shootTimer = 30 + Random() % 50 + GetEarlyDelay();
     enemy->spriteId = MAX_SPRITES;
     enemy->barSpriteId = MAX_SPRITES;
     enemy->auraSpriteId = MAX_SPRITES;
@@ -4557,16 +4864,20 @@ static void SpawnSpecials(u32 block, u32 level)
     u32 floor = sRun.floor;
     u32 cell, group;
     u16 species;
+    u8 kit;
 
     if (floor >= 2 && Chance(min(15 + floor * 2, 85)))
         SpawnHorde(block, level);
     if (floor >= 20 && Chance(min(floor, 70)))
         SpawnHorde(block, level);
-    if (floor >= 2 && Chance(4))
+    if (floor >= 2 && Chance(4 + GetLuck() * 2))
     {
-        species = RandomSpecies(block);
-        LoadInfinityShinyPalette(TAG_SHINY_ENEMY, gInfinityMons[species].iconPalette);
-        SpawnEnemy(KIND_SHINY, StartGroup(), species, level, RandomFloorCell(8));
+        do
+            species = RandomSpecies(block);
+        while (!FindDexKit(species, &kit)); // It has to be good as a starter
+        sDungeon->shinyTier = Chance(10) ? 3 : Chance(33) ? 2 : 1;
+        LoadInfinityShinyPalette(TAG_SHINY_ENEMY, gInfinityMons[species].iconPalette, sDungeon->shinyTier);
+        SpawnEnemy(KIND_SHINY, StartGroup(), species, level + sDungeon->shinyTier - 1, RandomFloorCell(8));
     }
     else if (floor >= 4 && Chance(min(5 + floor, 45))) // The palette is taken if there is a shiny one
     {
@@ -4595,16 +4906,22 @@ static void SpawnEnemies(void)
     u32 block = GetFloorBlock();
     u32 count = min(9 + sRun.floor / 4, 14);
     // The level rises on every floor. It goes on from the one before where a new block starts
-    u32 level = min(4 + block * 7 + block * block / 3 + (sRun.floor - 1) % FLOORS_PER_BLOCK * (1 + block / 3),
+    u32 level = min(5 + block * 8 + block * block / 3 + (sRun.floor - 1) % FLOORS_PER_BLOCK * (1 + block / 3),
                     MAX_ENEMY_LEVEL);
     u32 boss;
+
+    if (sRun.normalMode) // It has to be possible to win
+        level = min(level, 4 + sRun.floor * 3 / 2);
+    if (sRun.floor < 5)
+        level -= (5 - sRun.floor) / 2; // For an easier start, see GetEarlyDelay as well
 
     if (IsBossFloor())
     {
         boss = sRun.floor / BOSS_INTERVAL - 1;
         cell = RandomFloorCell(10);
         group = StartGroup();
-        SpawnEnemy(KIND_BOSS, group, sBosses[boss % ARRAY_COUNT(sBosses)].species, level + 3, cell);
+        SpawnEnemy(KIND_BOSS, group, sBosses[IsFinalFloor() ? ARRAY_COUNT(sBosses) - 1 : boss % ARRAY_COUNT(sBosses)].species,
+                   level + 3, cell);
         sDungeon->bossTimer = 120;
         count = min(5 + boss, 10);
         for (i = 0; i < count; i++)
@@ -4694,7 +5011,7 @@ static void SpawnFinds(void)
 
     for (i = 0; i < chests; i++)
         SpawnPickupInRandomCell(PICKUP_CHEST, 6);
-    if (Random() % 100 < 12)
+    if (Chance(12 + GetLuck() * 4))
         SpawnNpc(1, NPC_RARE, RandomSpecies(block + 2), RandomFloorCell(9));
 
     if (Random() % 100 < 40)
@@ -4786,6 +5103,8 @@ static void ChooseOffers(void)
         sDungeon->offers[sDungeon->offerCount++] = items[pick];
         items[pick] = items[--count];
     }
+    if (!sRun.normalMode && Chance(40))
+        sDungeon->offers[SHOP_OFFERS - 1] = ITEM_SPLICER;
 }
 
 static void SetUpRestArea(void)
@@ -4977,9 +5296,12 @@ static void UpdateCamera(void)
 static void CreatePlayerSprite(void)
 {
     sDungeon->playerSpriteId = CreateInfinityMonIcon(sRun.species, SpriteCallbackDummy, 0, 0, 100);
-    if (sRun.shiny)
+    if (sRunExtra.fusion != MON_NONE)
         gSprites[sDungeon->playerSpriteId].oam.paletteNum =
-            LoadInfinityShinyPalette(TAG_SHINY, gInfinityMons[sRun.species].iconPalette);
+            LoadInfinityFusionPalette(TAG_SHINY, sRun.species, sRunExtra.fusion, GetLuck());
+    else if (sRun.shiny)
+        gSprites[sDungeon->playerSpriteId].oam.paletteNum =
+            LoadInfinityShinyPalette(TAG_SHINY, gInfinityMons[sRun.species].iconPalette, GetLuck());
 }
 
 static void UpdateSpritePositions(void);
@@ -5035,6 +5357,7 @@ static void CB2_InitFloor(void)
     sDungeon->portalX = (cell % MAP_SIZE) * 16 + 8;
     sDungeon->portalY = (cell / MAP_SIZE) * 16 + 8;
 
+    UpdatePlayerMon();
     sDungeon->maxHp = CalcPlayerMaxHp();
     if (sRun.hp == 0)
         sRun.hp = sDungeon->maxHp;
@@ -5082,7 +5405,9 @@ static void CB2_InitFloor(void)
     else
     {
         str = StringCopy(gStringVar4, sText_Floor);
-        ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+        str = ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+        if (sRun.normalMode)
+            ConvertIntToDecimalStringN(StringCopy(str, sText_Of), NORMAL_MODE_FLOORS, STR_CONV_MODE_LEFT_ALIGN, 3);
         ShowBanner(gStringVar4, IsBossFloor() ? sText_Boss : sThemeNames[theme], 120);
         PlaySongIfNew(IsBossFloor() ? MUS_INFINITY_BOSS : sThemeSongs[theme]);
     }
@@ -5237,15 +5562,23 @@ static void TryEvolveTeam(void)
     }
     CreateAllySprites();
 
+    if (sRunExtra.fusion != MON_NONE)
+    {
+        species = GetEvolution(sRunExtra.fusion);
+        if (species != MON_NONE)
+            sRunExtra.fusion = species; // The colors change on the next floor, or with the evolution below
+        UpdatePlayerMon();
+    }
     species = GetEvolution(sRun.species);
     if (species != MON_NONE)
     {
         sRun.species = species;
+        UpdatePlayerMon();
         AddToDex(DEX_OWNED, species);
         FreeAndDestroyMonIconSprite(&gSprites[sDungeon->playerSpriteId]);
         CreatePlayerSprite();
         PlayInfinityCry(species);
-        ShowBanner(sText_Evolved, gInfinityMons[species].name, 150);
+        ShowBanner(sText_Evolved, gInfinityPlayerMon.name, 150);
     }
 }
 
@@ -5287,7 +5620,7 @@ static void GainExp(u32 amount)
         if (GetMoveA() != oldMoveA)
             ShowBanner(sText_NewAttackA, gInfinityAttacks[GetMoveA()].name, 120);
         else
-            ShowBanner(sText_LevelUp, gInfinityMons[sRun.species].name, 60);
+            ShowBanner(sText_LevelUp, gInfinityPlayerMon.name, 60);
         TryEvolveTeam();
         UpdateMaxHp();
         sDungeon->redrawBottom = TRUE;
@@ -5314,7 +5647,16 @@ static void DropExpOrbs(struct Enemy *enemy)
     }
 }
 
-static void OpenChest(void)
+static void GiveSplicer(void)
+{
+    if (sRun.normalMode)
+        return;
+    sRunExtra.splicers = min(sRunExtra.splicers + 1, MAX_SPLICERS);
+    PlayInfinitySE(SE_SUCCESS);
+    ShowBanner(sItem_Splicer, sText_GotSplicer, 150);
+}
+
+static u32 RandomChestItem(void)
 {
     u32 roll = Random() % 100;
     u32 item = 0;
@@ -5324,6 +5666,20 @@ static void OpenChest(void)
         roll -= sChestItems[item].weight;
         item++;
     }
+    return item;
+}
+
+static void OpenChest(void)
+{
+    u32 item = RandomChestItem();
+
+    if (!sRun.normalMode && Chance(4 + GetLuck() * 2))
+    {
+        GiveSplicer();
+        return;
+    }
+    if (item == CHEST_POTION && Chance(GetLuck() * 33)) // Luck turns it into something that lasts
+        item = RandomChestItem();
     PlayInfinitySE(SE_SUCCESS);
     ShowBanner(sChestItems[item].name, sChestItems[item].description, 150);
     switch (item)
@@ -5347,21 +5703,18 @@ static void GainStardust(struct Enemy *enemy)
     u32 amount = enemy->kind == KIND_BOSS ? 30 : enemy->kind == KIND_SHINY ? 20 : enemy->big ? 8 : 1;
 
     amount *= (10 + sRun.floor) * (5 + sSave.upgrades[UPGRADE_STARDUST]);
+    amount = amount * (4 + GetLuck()) / 4;
     amount = (amount + Random() % 50) / 50; // The rest counts as a chance for one more
     sSave.stardust = min(sSave.stardust + amount, MAX_STARDUST);
 }
 
 static void RecordDefeat(struct Enemy *enemy)
 {
-    AddToDex(enemy->big || enemy->kind == KIND_SHINY ? DEX_OWNED : DEX_SEEN, enemy->species);
+    AddToDex(enemy->big ? DEX_OWNED : DEX_SEEN, enemy->species);
     if (sSave.defeated < 0xFFFF && ++sSave.defeated >= 1000)
         UnlockAchievement(ACHIEVEMENT_DEFEATED_1000);
     switch (enemy->kind)
     {
-    case KIND_SHINY:
-        AddToDex(DEX_SHINY, enemy->species);
-        UnlockAchievement(ACHIEVEMENT_SHINY);
-        break;
     case KIND_MEGA:
         UnlockAchievement(ACHIEVEMENT_MEGA);
         break;
@@ -5406,6 +5759,21 @@ static void ShowNextAchievement(void)
     PlayInfinitySE(SE_SUCCESS);
 }
 
+// A shiny Pokémon does not disappear, but waits to be caught.
+static void WeakenShiny(struct Enemy *enemy)
+{
+    struct Npc *npc = &sDungeon->npcs[SHINY_NPC];
+
+    enemy->active = FALSE;
+    RemoveEnemySprites(enemy);
+    SpawnNpc(SHINY_NPC, NPC_SHINY, enemy->species, 0);
+    npc->x = enemy->x;
+    npc->y = enemy->y;
+    npc->noticed = FALSE;
+    gSprites[npc->spriteId].oam.paletteNum = IndexOfSpritePaletteTag(TAG_SHINY_ENEMY);
+    ShowBanner(gInfinityMons[enemy->species].name, sText_ShinyWeak, 120);
+}
+
 static void DefeatEnemy(struct Enemy *enemy)
 {
     enemy->dying = 20;
@@ -5421,10 +5789,14 @@ static void DefeatEnemy(struct Enemy *enemy)
         sDungeon->goalCount++;
         DrawGoalWindow();
     }
-    if (enemy->big || Random() % 6 == 0)
+    if (enemy->big || Random() % (6 - GetLuck()) == 0)
         SpawnPickup(PICKUP_BERRY, PX(enemy->x) + (enemy->big ? 18 : 0), PX(enemy->y), 0);
     DropExpOrbs(enemy);
+    if (enemy->kind == KIND_SHINY)
+        WeakenShiny(enemy);
     CheckFloorCleared();
+    if (enemy->kind == KIND_BOSS)
+        GiveSplicer();
 }
 
 static void DamageEnemy(struct Enemy *enemy, u32 damage, u8 color)
@@ -5516,7 +5888,7 @@ static void GivePlayerStatus(u32 status)
 {
     static const u8 sChances[DIFFICULTY_COUNT] = {10, 20, 30};
 
-    if (status == STATUS_NONE || sDungeon->status != STATUS_NONE || !CanHaveStatus(sRun.species, status)
+    if (status == STATUS_NONE || sDungeon->status != STATUS_NONE || !CanHaveStatus(MON_PLAYER, status)
      || !Chance(sChances[GetSetting(OPTION_DIFFICULTY)]))
         return;
     sDungeon->status = status;
@@ -5546,12 +5918,13 @@ static void HurtEnemy(u32 index, struct Projectile *shot)
     struct Enemy *enemy = &sDungeon->enemies[index];
     u32 modifier;
     u32 damage;
-    u16 attacker = sRun.species;
+    u16 attacker = MON_PLAYER;
 
     if (shot->owner != 0) // 0 is the player, the rest are allies
         attacker = sRun.allies[shot->owner - 1];
     damage = CalcDamage(attacker, sRun.level, enemy->species, enemy->level, shot->power, shot->type, &modifier);
-    if (shot->owner == 0 && shot->type == sKits[sRun.kit].type)
+    if (shot->owner == 0 && (shot->type == sKits[sRun.kit].type
+                          || (sRunExtra.fusion != MON_NONE && HasType(MON_PLAYER, shot->type))))
         damage = damage * 3 / 2;
     damage = damage * (10 + sRun.boosts[CHEST_ATTACK_BOOST]) * (20 + sSave.upgrades[UPGRADE_ATTACK]) / 200;
     PlayInfinitySE(modifier > 10 ? SE_SUPER_EFFECTIVE : modifier < 10 ? SE_NOT_EFFECTIVE : SE_EFFECTIVE);
@@ -5568,7 +5941,7 @@ static void HurtPlayer(struct Enemy *enemy, u32 power)
 
     if (sDungeon->hurtTimer != 0 || sDungeon->phase != PHASE_PLAY)
         return;
-    damage = CalcDamage(enemy->species, enemy->level, sRun.species, sRun.level, power,
+    damage = CalcDamage(enemy->species, enemy->level, MON_PLAYER, sRun.level, power,
                         gInfinityMons[enemy->species].types[0], &modifier);
     damage = damage * sEnemyKinds[enemy->kind].attack / (10 + sRun.boosts[CHEST_DEFENSE_BOOST]);
     damage = damage * 20 / (20 + sSave.upgrades[UPGRADE_DEFENSE]);
@@ -5581,7 +5954,7 @@ static void HurtPlayer(struct Enemy *enemy, u32 power)
         damage = 1;
     ShowDamage(PX(sDungeon->playerX), PX(sDungeon->playerY), damage, DIGITS_RED);
     PlayInfinitySE(SE_EFFECTIVE);
-    sDungeon->hurtTimer = 40;
+    sDungeon->hurtTimer = 36;
     sDungeon->wasHurt = TRUE;
     sDungeon->redrawTop = TRUE;
     GivePlayerStatus(GetStatusOfType(gInfinityMons[enemy->species].types[0]));
@@ -5844,7 +6217,7 @@ static void UpdatePlayer(void)
     s8 turn;
     s32 dx = 0;
     s32 dy = 0;
-    s32 speed = CalcPlayerSpeed(sRun.species) * (20 + min(sRun.boosts[CHEST_SPEED_BOOST], MAX_SPEED_BOOSTS)) / 20;
+    s32 speed = CalcPlayerSpeed(MON_PLAYER) * (20 + min(sRun.boosts[CHEST_SPEED_BOOST], MAX_SPEED_BOOSTS)) / 20;
 
     UpdatePlayerStatus();
     if (d->status == STATUS_SLOW)
@@ -5892,7 +6265,7 @@ static void UpdatePlayer(void)
     else if (target != NULL)
     {
         ShootProjectile(d->playerX, d->playerY, d->aimAngle, 0x300, POWER_AUTO, kit->type, 40, TRUE, FALSE, 0);
-        d->autoTimer = COOLDOWN_AUTO - gInfinityMons[sRun.species].baseSpeed / 10;
+        d->autoTimer = COOLDOWN_AUTO - gInfinityPlayerMon.baseSpeed / 10;
     }
 
     if (JOY_NEW(A_BUTTON) && d->cooldownA == 0)
@@ -5933,6 +6306,7 @@ static void AlertGroup(u32 group)
 {
     struct Enemy *leader = &sDungeon->enemies[sDungeon->groupLeaders[group]];
     const struct EnemyKind *kind = &sEnemyKinds[leader->kind];
+    const u8 *text;
     u8 *str = gStringVar4;
 
     if (sDungeon->alertedGroups & (1 << group))
@@ -5943,7 +6317,10 @@ static void AlertGroup(u32 group)
     if (kind->prefix != NULL)
         str = StringCopy(str, kind->prefix);
     StringCopy(str, gInfinityMons[leader->species].name);
-    ShowBanner(gStringVar4, kind->text, 120);
+    text = kind->text;
+    if (leader->kind == KIND_SHINY && sDungeon->shinyTier > 1)
+        text = sDungeon->shinyTier == 2 ? sText_Shiny2 : sText_Shiny3;
+    ShowBanner(gStringVar4, text, 120);
     PlayInfinityCry(leader->species);
 }
 
@@ -6176,7 +6553,7 @@ static bool32 UpdateBoss(struct Enemy *boss)
     if (!UpdateBossAttack(boss))
     {
         d->bossAttack = BOSS_ATTACK_NONE;
-        d->bossTimer = boss->hp * 2 < boss->maxHp ? 110 : 190;
+        d->bossTimer = boss->hp * 2 < boss->maxHp ? 80 : 140;
     }
     if (boss->attackTimer != 0)
     {
@@ -6185,7 +6562,7 @@ static bool32 UpdateBoss(struct Enemy *boss)
     else if (!d->bossHidden && DistanceSquared(PX(boss->x), PX(boss->y), PX(d->playerX), PX(d->playerY)) < 22 * 22)
     {
         HurtPlayer(boss, POWER_CONTACT);
-        boss->attackTimer = 50;
+        boss->attackTimer = 32;
     }
     return TRUE;
 }
@@ -6250,9 +6627,9 @@ static void UpdateEnemy(u32 index)
         else if (distance < 120 * 120)
         {
             for (i = 0; i < shots; i++)
-                ShootProjectile(enemy->x, enemy->y, angle - (shots - 1) * 8 + i * 16, 0x160, POWER_ENEMY_SHOT,
-                                gInfinityMons[enemy->species].types[0], 85, FALSE, FALSE, index);
-            enemy->shootTimer = 110 + Random() % 40;
+                ShootProjectile(enemy->x, enemy->y, angle - (shots - 1) * 8 + i * 16, 0x1A0, POWER_ENEMY_SHOT,
+                                gInfinityMons[enemy->species].types[0], 72, FALSE, FALSE, index);
+            enemy->shootTimer = 85 - min(gInfinityMons[enemy->species].baseSpeed, 120) / 4 + Random() % 30 + GetEarlyDelay();
         }
     }
     MoveActor(&enemy->x, &enemy->y, Cos(angle, speed), Sin(angle, speed));
@@ -6276,7 +6653,7 @@ static void UpdateEnemy(u32 index)
         if (distance < reach * reach)
         {
             HurtPlayer(enemy, POWER_CONTACT);
-            enemy->attackTimer = 50;
+            enemy->attackTimer = 32 + GetEarlyDelay() / 2;
         }
     }
 }
@@ -6453,7 +6830,7 @@ static void UpdateRareNpc(struct Npc *npc, u32 distance)
 {
     s32 oldX = npc->x;
     s32 oldY = npc->y;
-    s32 speed = CalcPlayerSpeed(sRun.species) * 3 / 4;
+    s32 speed = CalcPlayerSpeed(MON_PLAYER) * 3 / 4;
 
     if (distance > 100 * 100)
         return;
@@ -6477,6 +6854,8 @@ static u32 GetShopPrice(u32 item)
     {
     case SHOP_ATTACK_B:
         return 40;
+    case ITEM_SPLICER:
+        return SPLICER_PRICE;
     case CHEST_LEVEL_CANDY:
         return 20 + sRun.level * 2;
     case CHEST_REVIVE:
@@ -6494,6 +6873,8 @@ static bool32 IsSoldOut(u32 item)
     {
     case SHOP_ATTACK_B:
         return FALSE;
+    case ITEM_SPLICER:
+        return sRunExtra.splicers >= MAX_SPLICERS;
     case CHEST_LEVEL_CANDY:
         return sRun.level >= MAX_LEVEL;
     case CHEST_SPEED_BOOST:
@@ -6519,7 +6900,8 @@ static void DrawShop(void)
         color = i == sDungeon->menuPos ? sTextWhite : sTextGray;
         if (i == sDungeon->menuPos)
             Print(WIN_HELPERS, 6, y, sTextYellow, sText_Cursor);
-        Print(WIN_HELPERS, 16, y, color, item == SHOP_ATTACK_B ? sText_AttackB : sChestItems[item].name);
+        Print(WIN_HELPERS, 16, y, color, item == SHOP_ATTACK_B ? sText_AttackB
+              : item == ITEM_SPLICER ? sItem_Splicer : sChestItems[item].name);
         if (IsSoldOut(item))
             StringCopy(gStringVar4, sText_Full);
         else
@@ -6529,7 +6911,8 @@ static void DrawShop(void)
     }
     FillWindowPixelRect(WIN_HELPERS, PIXEL_FILL(COL_GLOW), 8, 64, 192, 1);
     item = sDungeon->offers[sDungeon->menuPos];
-    Print(WIN_HELPERS, 8, 65, sTextWhite, item == SHOP_ATTACK_B ? sText_AttackBHelp : sChestItems[item].description);
+    Print(WIN_HELPERS, 8, 65, sTextWhite, item == SHOP_ATTACK_B ? sText_AttackBHelp
+          : item == ITEM_SPLICER ? sItem_SplicerHelp : sChestItems[item].description);
     Print(WIN_HELPERS, 200 - GetStringWidth(FONT_SMALL_NARROW, sText_BuyHelp, 0), 65, sTextWhite, sText_BuyHelp);
     CopyWindowToVram(WIN_HELPERS, COPYWIN_GFX);
 }
@@ -6582,6 +6965,10 @@ static void BuyOffer(void)
         saved->exp = 0;
         saved->canChooseAttack |= sRun.canChooseAttack;
         break;
+    case ITEM_SPLICER:
+        sRunExtra.splicers++;
+        sSave.runExtra.splicers++;
+        break;
     default:
         sRun.boosts[item]++;
         saved->boosts[item]++;
@@ -6612,6 +6999,36 @@ static void UpdateShop(void)
     {
         PlayInfinitySE(SE_SELECT);
         CloseShop();
+    }
+}
+
+// It always works. The save keeps the Pokémon even if the player gives up right after.
+static void UpdateShinyNpc(struct Npc *npc, u32 distance)
+{
+    if (!npc->noticed)
+    {
+        if (distance >= 18 * 18)
+            return;
+        npc->noticed = TRUE;
+        npc->angle = 0;
+        DestroySprite(&gSprites[npc->extraSpriteId]);
+        npc->extraSpriteId = CreateSprite(&sBallTemplate, 0, 0, 10);
+        RecordShiny(npc->species, sDungeon->shinyTier);
+        PlayInfinitySE(SE_BALL_OPEN);
+        return;
+    }
+    npc->angle++;
+    if (npc->angle == CATCH_FRAMES)
+    {
+        ShowBanner(gInfinityMons[npc->species].name, sText_ShinyCaught, 150);
+        RemoveNpc(npc);
+        UnlockAchievement(ACHIEVEMENT_SHINY);
+        PlayInfinitySE(SE_SUCCESS);
+        WriteSave();
+    }
+    else if (npc->angle % 24 == 0)
+    {
+        PlayInfinitySE(SE_BALL);
     }
 }
 
@@ -6647,6 +7064,9 @@ static void UpdateNpcs(void)
                 UpdateRareNpc(npc, distance);
             }
             break;
+        case NPC_SHINY:
+            UpdateShinyNpc(npc, distance);
+            break;
         case NPC_SHOP:
             if (distance >= 26 * 26)
             {
@@ -6675,6 +7095,12 @@ static bool32 GetMarkerTarget(s32 *x, s32 *y)
 
     if (sDungeon->phase == PHASE_HELPER) // Another star shows the choice
         return FALSE;
+    if (sDungeon->enemiesLeft == 0 && sDungeon->npcs[SHINY_NPC].kind == NPC_SHINY)
+    {
+        *x = PX(sDungeon->npcs[SHINY_NPC].x);
+        *y = PX(sDungeon->npcs[SHINY_NPC].y);
+        return TRUE;
+    }
     if (sDungeon->portalOpen)
     {
         *x = sDungeon->portalX;
@@ -6782,7 +7208,7 @@ static void UpdateEnemySprites(u32 index)
     }
     UpdateStatusSprite(&enemy->statusSpriteId,
                        !enemy->dying && (enemy->status != STATUS_NONE || (enemy->kind == KIND_SHINY && sDungeon->frame % 32 < 16)),
-                       enemy->status != STATUS_NONE ? enemy->status - 1 : ICON_SHINY, x + 13, barY - 6);
+                       enemy->status != STATUS_NONE ? enemy->status - 1 : ICON_SHINY + sDungeon->shinyTier - 1, x + 13, barY - 6);
 }
 
 static void UpdateSpritePositions(void)
@@ -6794,7 +7220,7 @@ static void UpdateSpritePositions(void)
     struct Sprite *sprite;
 
     sprite = &gSprites[d->playerSpriteId];
-    PlaceSprite(sprite, PX(d->playerX), PX(d->playerY) - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(sRun.species) ? GetHoverHeight(0) : 0));
+    PlaceSprite(sprite, PX(d->playerX), PX(d->playerY) - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(MON_PLAYER) ? GetHoverHeight(0) : 0));
     SetActorDepth(sprite);
     SetSpriteFacing(sprite, d->facingRight);
     UpdateMonIconFrame(sprite);
@@ -6829,6 +7255,15 @@ static void UpdateSpritePositions(void)
         SetActorDepth(sprite);
         if (npc->kind != NPC_RESCUED || (d->phase == PHASE_HELPER && i == d->menuPos))
             UpdateMonIconFrame(sprite);
+        if (npc->kind == NPC_SHINY && npc->noticed)
+        {
+            // The ball lies still for a moment and then shakes
+            PlaceSprite(&gSprites[npc->extraSpriteId],
+                        PX(npc->x) + (npc->angle % 24 < 12 && npc->angle >= 24 ? Sin(npc->angle % 24 * 21, 3) : 0), PX(npc->y) - 5);
+            if (npc->angle >= 6)
+                sprite->invisible = TRUE;
+            continue;
+        }
         PlaceSprite(&gSprites[npc->extraSpriteId], PX(npc->x), PX(npc->y) - (npc->kind == NPC_CAPTIVE ? 8 : 30));
         if (npc->kind == NPC_RESCUED || (npc->kind == NPC_SHOP && d->phase == PHASE_HELPER))
             gSprites[npc->extraSpriteId].invisible = npc->kind == NPC_SHOP || d->phase != PHASE_HELPER || i != d->menuPos;
@@ -6912,13 +7347,11 @@ static u32 AddToAttackPool(u16 *pool, u32 count, u16 move, u32 minPower, u32 max
 // Collects the attacks that suit the level: what the Pokémon has learned by now, and what
 // it can be taught up to a power that rises with the level. If that is not enough for a choice,
 // relax allows weaker attacks first, then those of later evolutions, then everything.
-static u32 FillAttackPool(u16 *pool, u32 relax)
+static u32 AddMonAttacks(u16 *pool, u32 count, u16 species, u16 last, u32 relax)
 {
     u32 i;
-    u32 count = 0;
     u32 minPower = relax >= 1 ? 2 : min(40 + sRun.level / 2, 70);
     u32 maxPower = relax >= 3 ? 255 : 50 + sRun.level * 3 / 2;
-    u16 species = sRun.starter;
     const struct InfinityMon *info;
 
     for (;;)
@@ -6931,9 +7364,19 @@ static u32 FillAttackPool(u16 *pool, u32 relax)
         }
         for (i = 0; info->teachable[i] != ATTACK_NONE; i++)
             count = AddToAttackPool(pool, count, info->teachable[i], minPower, maxPower);
-        if ((species == sRun.species && relax < 2) || GetNextForm(species, sRun.evolutionSeed, &species) == 0)
+        if ((species == last && relax < 2) || GetNextForm(species, sRun.evolutionSeed, &species) == 0)
             return count;
     }
+}
+
+// A fusion can also use what its partner knows.
+static u32 FillAttackPool(u16 *pool, u32 relax)
+{
+    u32 count = 0;
+
+    if (sRunExtra.fusion != MON_NONE)
+        count = AddMonAttacks(pool, count, sRunExtra.fusion, sRunExtra.fusion, relax);
+    return AddMonAttacks(pool, count, sRun.starter, sRun.species, relax);
 }
 
 static void OpenAttackMenu(void)
@@ -6948,7 +7391,9 @@ static void OpenAttackMenu(void)
         count = FillAttackPool(pool, i);
     if (sRun.attackB != ATTACK_NONE)
         sDungeon->choices[offered++] = sRun.attackB;
-    // One attack of the Pokémon's own type, if there is any
+    // One attack of the Pokémon's own type, if there is any. For a fusion, it is that of the partner
+    if (sRunExtra.fusion != MON_NONE)
+        type = gInfinityPlayerMon.types[1];
     pick = count != 0 ? Random() % count : 0;
     for (i = 0; i < count && gInfinityAttacks[pool[pick]].type != type; i++)
         pick = (pick + 1) % count;
@@ -7009,6 +7454,49 @@ static void UpdateAttackMenu(void)
     }
 }
 
+static bool32 CanFuse(void)
+{
+    return !sRun.normalMode && sRunExtra.splicers != 0;
+}
+
+static void PrintHelperTitle(const u8 *text)
+{
+    Print(WIN_HELPERS, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, text, 26 * 8), 2, sTextYellow, text);
+}
+
+// Shows what the Pokémon would become together with the selected one.
+static void DrawFusionPreview(void)
+{
+    struct InfinityMon fusion;
+    u16 partner = sDungeon->npcs[sDungeon->menuPos].species;
+    u8 *str;
+
+    FuseInfinityMons(&fusion, sRun.species, partner);
+    CopyToWindowPixelBuffer(WIN_HELPERS, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
+    PrintHelperTitle(sText_FusionTitle);
+    str = StringCopy(gStringVar4, gInfinityMons[sRun.species].name);
+    str = StringCopy(str, sText_FusionPlus);
+    StringCopy(str, gInfinityMons[partner].name);
+    Print(WIN_HELPERS, 8, 17, sTextWhite, gStringVar4);
+    str = StringCopy(gStringVar4, fusion.name);
+    str = StringCopy(str, sText_Comma);
+    str = StringCopy(str, GetKitOfType(fusion.types[0])->name);
+    if (fusion.types[1] != fusion.types[0])
+    {
+        str = StringCopy(str, sText_Slash);
+        StringCopy(str, GetKitOfType(fusion.types[1])->name);
+    }
+    Print(WIN_HELPERS, 8, 31, sTextGreen, gStringVar4);
+    str = StringCopy(gStringVar4, sText_FusionStats);
+    str = ConvertIntToDecimalStringN(str, SumBaseStats(&gInfinityPlayerMon), STR_CONV_MODE_LEFT_ALIGN, 4);
+    str = StringCopy(str, sText_FusionTo);
+    ConvertIntToDecimalStringN(str, SumBaseStats(&fusion), STR_CONV_MODE_LEFT_ALIGN, 4);
+    Print(WIN_HELPERS, 8, 45, sTextWhite, gStringVar4);
+    FillWindowPixelRect(WIN_HELPERS, PIXEL_FILL(COL_GLOW), 8, 64, 192, 1);
+    Print(WIN_HELPERS, 8, 65, sTextWhite, sText_FusionHelp);
+    CopyWindowToVram(WIN_HELPERS, COPYWIN_GFX);
+}
+
 // The last choice is to go alone.
 static void DrawHelperMenu(void)
 {
@@ -7018,7 +7506,15 @@ static void DrawHelperMenu(void)
     u8 *str;
 
     CopyToWindowPixelBuffer(WIN_HELPERS, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
-    Print(WIN_HELPERS, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, sText_ChooseHelper, 26 * 8), 2, sTextYellow, sText_ChooseHelper);
+    if (CanFuse())
+    {
+        ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_FusionHint), sRunExtra.splicers, STR_CONV_MODE_LEFT_ALIGN, 1);
+        PrintHelperTitle(gStringVar4);
+    }
+    else
+    {
+        PrintHelperTitle(sText_ChooseHelper);
+    }
     for (i = 0; i <= sDungeon->choiceCount; i++)
     {
         x = 8 + i % HELPER_COLUMNS * 96;
@@ -7066,6 +7562,51 @@ static void CloseHelperMenu(void)
     sDungeon->phase = PHASE_PLAY;
 }
 
+// The others move up. Returns whether somebody is left.
+static bool32 RemoveHelperChoice(u32 pos)
+{
+    struct Dungeon *d = sDungeon;
+
+    for (d->choiceCount--; pos < d->choiceCount; pos++)
+        d->npcs[pos] = d->npcs[pos + 1];
+    d->npcs[pos].kind = NPC_NONE;
+    d->menuPos = 0;
+    return d->choiceCount != 0;
+}
+
+// A later fusion replaces the partner of the one before.
+static void FuseWithChoice(void)
+{
+    struct Dungeon *d = sDungeon;
+    struct Npc *npc = &d->npcs[d->menuPos];
+
+    sRunExtra.fusion = npc->species;
+    sRunExtra.splicers--;
+    RemoveNpc(npc);
+    UpdatePlayerMon();
+    FreeAndDestroyMonIconSprite(&gSprites[d->playerSpriteId]);
+    CreatePlayerSprite();
+    UpdateMaxHp();
+    sRun.hp = d->maxHp;
+    if (sRun.level >= SPECIAL_B_LEVEL)
+        sRun.canChooseAttack = TRUE; // Now with the attacks of the partner
+    d->redrawTop = TRUE;
+    UnlockAchievement(ACHIEVEMENT_FUSION);
+    PlayInfinityCry(sRun.species);
+    PlayInfinitySE(SE_EXP_MAX);
+    BeginNormalPaletteFade(PALETTES_ALL, 1, 16, 0, RGB_WHITE);
+    if (RemoveHelperChoice(d->menuPos))
+    {
+        d->menuDelay = 40;
+        DrawHelperMenu();
+    }
+    else
+    {
+        CloseHelperMenu();
+        ShowBanner(gInfinityPlayerMon.name, sText_Fused, 150);
+    }
+}
+
 static void UpdateHelperMenu(void)
 {
     struct Dungeon *d = sDungeon;
@@ -7076,6 +7617,29 @@ static void UpdateHelperMenu(void)
     if (d->menuDelay != 0)
     {
         d->menuDelay--;
+        return;
+    }
+
+    if (d->confirmFusion)
+    {
+        if (JOY_NEW(A_BUTTON))
+        {
+            d->confirmFusion = FALSE;
+            FuseWithChoice();
+        }
+        else if (JOY_NEW(B_BUTTON | SELECT_BUTTON))
+        {
+            d->confirmFusion = FALSE;
+            PlayInfinitySE(SE_SELECT);
+            DrawHelperMenu();
+        }
+        return;
+    }
+    if (JOY_NEW(SELECT_BUTTON) && CanFuse() && pos < d->choiceCount)
+    {
+        d->confirmFusion = TRUE;
+        PlayInfinitySE(SE_SELECT);
+        DrawFusionPreview();
         return;
     }
 
@@ -7110,10 +7674,7 @@ static void UpdateHelperMenu(void)
         PlayInfinityCry(species);
         if (sRun.allyCount < GetHelperCount() && d->choiceCount > 1) // There is room for another one
         {
-            for (d->choiceCount--; pos < d->choiceCount; pos++)
-                d->npcs[pos] = d->npcs[pos + 1];
-            d->npcs[pos].kind = NPC_NONE;
-            d->menuPos = 0;
+            RemoveHelperChoice(pos);
             DrawHelperMenu();
             return;
         }
@@ -7125,6 +7686,7 @@ static void UpdateHelperMenu(void)
 static void UpdateGameplay(void)
 {
     u32 i, cell;
+    u8 *str;
 
     if (sDungeon->chooseHelper) // Nobody moves until the choice is made
     {
@@ -7180,7 +7742,11 @@ static void UpdateGameplay(void)
     else if (JOY_NEW(START_BUTTON))
     {
         PlayInfinitySE(SE_SELECT);
-        StringCopyStardust(sText_PauseStardust);
+        str = StringCopyStardust(sText_PauseStardust);
+        if (GetLuck() != 0)
+            str = ConvertIntToDecimalStringN(StringCopy(str, sText_PauseLuck), GetLuck(), STR_CONV_MODE_LEFT_ALIGN, 1);
+        if (sRunExtra.splicers != 0)
+            ConvertIntToDecimalStringN(StringCopy(str, sText_PauseSplicers), sRunExtra.splicers, STR_CONV_MODE_LEFT_ALIGN, 1);
         ShowBanner(gStringVar4, sText_PauseHelp, 0);
         sDungeon->phase = PHASE_PAUSE;
     }
@@ -7218,6 +7784,86 @@ static void GoToNextArea(void)
         sRun.area = AREA_DUNGEON;
         sRun.floor++;
     }
+}
+
+static void PrintVictoryLine(u32 y, const u8 *color, const u8 *text)
+{
+    Print(WIN_CHALLENGE, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, text, 26 * 8), y, color, text);
+}
+
+// The end of the normal mode
+static void CB2_InitVictory(void)
+{
+    u32 i;
+    u32 count = sRun.allyCount + 1;
+    u8 spriteId;
+    u8 *str;
+
+    sSave.hasRun = FALSE; // There is nothing left to continue
+    sSave.victories = min(sSave.victories + 1, 999);
+    sSave.stardust = min(sSave.stardust + VICTORY_STARDUST, MAX_STARDUST);
+    UnlockAchievement(ACHIEVEMENT_NORMAL_MODE);
+
+    SetUpScreen(THEME_CRYSTAL, sChallengeWindows, TRUE);
+    sNextScreen = NULL;
+    RecordFloor();
+    FreeDungeonPalettes();
+    for (i = 0; i < count; i++)
+    {
+        spriteId = CreateInfinityMonIcon(i == 0 ? sRun.species : sRun.allies[i - 1], SpriteCB_MonIcon,
+                                         DISPLAY_WIDTH / 2 - (count - 1) * 20 + i * 40, 84, 1);
+        gSprites[spriteId].oam.priority = 0; // In front of the window
+        if (i == 0 && sRun.shiny)
+            MakeIconShiny(&gSprites[spriteId], sRun.species, GetLuck());
+    }
+
+    DrawHeader(sMenu_NormalMode);
+    CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
+    CopyToWindowPixelBuffer(WIN_CHALLENGE, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
+    PrintVictoryLine(4, sTextYellow, sText_Victory);
+    PrintVictoryLine(18, sTextWhite, sText_VictoryLine1);
+    PrintVictoryLine(30, sTextWhite, sText_VictoryLine2);
+    CopyWindowToVram(WIN_CHALLENGE, COPYWIN_GFX);
+
+    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, sizeof(sHudInfoGfx), 0);
+    str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryLevel), sRun.level, STR_CONV_MODE_LEFT_ALIGN, 3);
+    ConvertIntToDecimalStringN(StringCopy(str, sText_VictoryDefeated), sRun.defeated, STR_CONV_MODE_LEFT_ALIGN, 5);
+    Print(WIN_BOTTOM, 6, 1, sTextWhite, gStringVar4);
+    Print(WIN_BOTTOM, 6, 13, sTextYellow, sText_VictoryReward);
+    DrawButtonIcon(WIN_BOTTOM, 0, 6, 26);
+    Print(WIN_BOTTOM, 21, 26, sTextWhite, sText_MainMenu);
+    ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryCount), sSave.victories, STR_CONV_MODE_LEFT_ALIGN, 3);
+    Print(WIN_BOTTOM, 180, 26, sTextWhite, gStringVar4);
+    CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
+    PutWindowTilemap(WIN_TOP);
+    PutWindowTilemap(WIN_BOTTOM);
+    PutWindowTilemap(WIN_CHALLENGE);
+    CopyBgTilemapBufferToVram(0);
+
+    PlaySongIfNew(MUS_INFINITY_SPACE);
+    PlayInfinitySE(SE_SUCCESS);
+    ShowScreen(CB2_Victory);
+}
+
+static void CB2_Victory(void)
+{
+    SetGpuReg(REG_OFFSET_BG2HOFS, gMain.vblankCounter1 >> 2);
+    SetGpuReg(REG_OFFSET_BG2VOFS, 66);
+    if (!gPaletteFade.active)
+    {
+        if (sNextScreen != NULL)
+        {
+            SetMainCallback2(sNextScreen);
+            return;
+        }
+        if (JOY_NEW(A_BUTTON | START_BUTTON))
+        {
+            PlayInfinitySE(SE_SELECT);
+            sMenuRow = ITEM_NORMAL_MODE;
+            LeaveScreenTo(CB2_InitInfinityMenu);
+        }
+    }
+    RunScreen();
 }
 
 static void EndRun(void)
@@ -7264,6 +7910,11 @@ static void CB2_Dungeon(void)
     case PHASE_NEXT_FLOOR:
         if (!gPaletteFade.active)
         {
+            if (IsFinalFloor())
+            {
+                SetMainCallback2(CB2_InitVictory);
+                return;
+            }
             GoToNextArea();
             SetMainCallback2(CB2_InitFloor);
             return;
