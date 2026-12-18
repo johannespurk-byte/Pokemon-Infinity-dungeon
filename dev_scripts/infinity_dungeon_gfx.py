@@ -497,14 +497,14 @@ STATUS_ICONS = [
 
 
 def make_ui():
-    bars = grid(16, 8 * 15)
-    for n in range(15):
-        col = 3 if n > 7 else 4 if n > 3 else 5
+    bars = grid(16, 8 * 16)  # the last one is the second bar of strong Pokémon
+    for n in range(16):
+        col = 8 if n == 15 else 3 if n > 7 else 4 if n > 3 else 5
         for y in range(2, 6):
             for x in range(16):
                 edge = y in (2, 5) or x in (0, 15)
                 bars[8 * n + y][x] = 1 if edge else col if x <= n else 6
-    save("hp_bars", 16, 120, bars, UI)
+    save("hp_bars", 16, 128, bars, UI)
 
     digits = grid(8, 8 * 40)  # white, yellow, red, green
     for c, col in enumerate((2, 4, 5, 3)):
@@ -652,6 +652,7 @@ def make_hud():
     nebula_panel("hud_item", 176, 24, "item", True)
     nebula_panel("hud_options", 208, 96, "options", True)
     nebula_panel("hud_goal", 72, 16, "goal", True)
+    nebula_panel("hud_pause", 208, 120, "pause", True)
     nebula_panel("hud_info", 240, 40, "info", False, 0)
     buttons = grid(16, 32)  # round A and B buttons
     for b, glyph in enumerate((".##. #..# #### #..# #..#".split(), "###. #..# ###. #..# ###.".split())):

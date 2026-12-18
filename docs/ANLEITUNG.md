@@ -7,7 +7,8 @@
 | Steuerkreuz | Laufen, in Menüs auswählen und ändern |
 | A | Spezialattacke A, bestätigen, am Rastplatz Kecleons Laden öffnen |
 | B | Spezialattacke B von Hand auslösen, in Menüs zurück |
-| START | Pause |
+| START | Pause mit Bild und Werten deines Pokémon, in der Pause: weiter |
+| ◄ ► | In der Pause: Tera-Typ wechseln, in der Fusionsvorschau: Hauptpokémon tauschen |
 | SELECT | Minikarte ein- und ausblenden, in der Pause: Versuch beenden, bei der Helferwahl: Fusion |
 | L und R | Im Pokédex zur vorigen oder nächsten Region |
 
@@ -103,6 +104,20 @@ Spielst du mit einem Shiny, hast du mehr Glück, solange der Versuch dauert:
 
 Wie viel Glück du hast, steht in der Pause.
 
+## Pause
+
+![Pause](images/pause.png)
+
+START hält das Spiel an und zeigt dein Pokémon groß, so wie es gerade aussieht: mit Shiny-Farben, Mega-Form, Fusion oder Kristallfarbe. Daneben stehen:
+
+- Name, Level und Typen
+- KP, Angriff, Verteidigung, Spezial-Angriff, Spezial-Verteidigung, Initiative und Erfahrung. Boni aus Truhen, Verbesserungen und Fallen sind schon eingerechnet
+- Attacke A und B mit ihrem Typ
+- Die Boni aus Truhen und wie viel stärker die Gegner dadurch sind
+- Was dir für Mega-Entwicklung und Terakristallisierung noch fehlt, dazu Glück und DNA-Keile
+
+Unten stehen die Tasten und dein Sternenstaub. START spielt weiter, SELECT beendet den Versuch. Hast du mehrere Tera-Stücke, wechselst du mit ◄ ► den Tera-Typ.
+
 ## Mega-Entwicklung und Terakristallisierung
 
 ![Mega-Entwicklung](images/megaentwicklung.png)
@@ -111,8 +126,8 @@ Beides geht im Normalmodus, im Endlosmodus und in Challenges. Du brauchst dafür
 
 | | Mega-Entwicklung | Terakristallisierung |
 | --- | --- | --- |
-| Gegenstände | Mega-Ring und Megastein | Terakristall-Orb und Tera-Stück |
-| Für wen | Pokémon, deren letzte Entwicklung eine Mega-Form hat | Alle |
+| Gegenstände | Mega-Ring und Megastein | Terakristall-Orb und mindestens ein Tera-Stück |
+| Für wen | Pokémon, deren letzte Entwicklung eine Mega-Form hat, auch als Teil einer Fusion, und Helfer | Alle |
 | Ab Level | 30, in der Tages-Challenge 20 | 20, in der Tages-Challenge 12 |
 | Wirkung | Neue Gestalt, deutlich bessere Werte, manchmal ein anderer Typ | Dein Pokémon hat nur noch den Typ des Tera-Stücks, und Attacken dieses Typs sind stärker |
 | Zu erkennen an | Violette Flammen | Kristallfarbe und Kristall über dem Kopf |
@@ -120,14 +135,18 @@ Beides geht im Normalmodus, im Endlosmodus und in Challenges. Du brauchst dafür
 So geht es:
 
 1. Achte bei der Starterwahl auf den grünen Hinweis **„Mega möglich“**. 86 Pokémon können es. Terakristallisieren können alle.
-2. Öffne Truhen. Du findest nur, was dir noch fehlt, und der Megastein passt immer zu deinem Pokémon.
+2. Öffne Truhen. Ring, Stein und Orb findest du nur, solange sie dir fehlen. Der Megastein passt immer zu deinem Pokémon. Ist dein Pokémon eine Fusion, passt er zu dem Teil, der eine Mega-Form hat.
 3. Hast du beide Gegenstände und das Level erreicht, verwandelt sich dein Pokémon von selbst. Für die Mega-Entwicklung muss es vorher ganz entwickelt sein. Deine KP werden dabei aufgefüllt.
 
 ![Starterwahl mit Hinweis](images/megastarter.png)
 
-Attacken vom Tera-Typ machen das 1,5-Fache an Schaden. War es vorher schon der Typ deines Pokémon, machen sie das Doppelte. Der Tera-Typ ist Zufall, aber oft einer, den dein Pokémon schon hat.
+Attacken vom Tera-Typ machen das 1,5-Fache an Schaden. War es vorher schon der Typ deines Pokémon, machen sie das Doppelte. Deine automatischen Schüsse und Attacke A nehmen den Tera-Typ an. Für A wird dazu eine ähnlich starke Attacke dieses Typs gewählt.
 
-Beides zusammen geht auch, im Endlosmodus sogar mit einer Fusion. Verwandlungen und Gegenstände gelten bis zum Ende des Versuchs. In der Pause wechselt die obere Zeile und zeigt, was dir noch fehlt.
+**Tera-Stücke** gibt es viele: Jede Truhe hat eine eigene Chance auf ein Stück, das du noch nicht hast, bis du alle 18 Typen besitzt. Das erste Stück legt den Tera-Typ fest. Mit jedem weiteren kannst du in der Pause mit ◄ ► den Typ wechseln, so oft du willst. Der Wechsel heilt dich nicht.
+
+**Helfer** mit einer Mega-Form entwickeln sich ebenfalls, wenn du ihren Megastein in einer Truhe findest. Er heißt dann „Für deinen Helfer …“. Bis zu drei solche Steine kannst du tragen. Der Helfer muss ganz entwickelt sein, und du brauchst das Mega-Level. Ein Mega-Helfer trifft 30 % härter und hält 30 % mehr aus.
+
+Beides zusammen geht auch, im Endlosmodus sogar mit einer Fusion. Verwandlungen und Gegenstände gelten bis zum Ende des Versuchs. Was dir noch fehlt, zeigt die Pause.
 
 ## Fusionen
 
@@ -141,7 +160,9 @@ So geht es:
 
 1. Geh mit einem geretteten Pokémon oder Begleiter zum Rastplatz.
 2. Wähle es bei „Wer hilft dir?“ aus und drücke **SELECT**.
-3. Du siehst Name, Typen und Grundwerte der Fusion. A verschmilzt, B geht zurück.
+3. Du siehst Name, Typen und Grundwerte der Fusion. Mit ◄ ► tauschst du das **Hauptpokémon**: Es gibt Körper, ersten Typ und den Anfang des Namens. Aus Xatu + Eisenrad wird so „Xanrad“, aus Eisenrad + Xatu „Eisetu“. A verschmilzt, B geht zurück.
+
+Am Sprite erkennst du die Fusion: Der Körper kommt vom Hauptpokémon, der Kopf vom anderen, die Farben sind gemischt. Ändert die Fusion deinen Typ, nehmen die automatischen Schüsse und Attacke A den neuen ersten Typ an. Hat ein Teil der Fusion eine Mega-Form, kann sich die Fusion auch mega-entwickeln.
 
 ![Fusion](images/fusion.png)
 
@@ -255,6 +276,7 @@ Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet 
 | alle 5 | Danach kommt ein Rastplatz: Das Spiel speichert, du bekommst volle KP und eine Truhe und wählst deinen Helfer |
 | alle 10 | Bosskampf mit Helfern |
 | alle 10 | Nach dem Boss ist die Höhle geschafft. Du fliegst durch den Weltraum zur nächsten |
+| ab 5, selten | Ein **seltenes Portal** in Orange. Es ist sofort offen und bringt dich 10 oder 20 Etagen weiter, in allen drei Modi. Es führt nie über das Ende des Normalmodus oder der Tages-Challenge hinaus. Auf der Minikarte ist es grün |
 
 ![Weltraum](images/weltraum.png)
 
@@ -342,8 +364,11 @@ Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 | Mega-Pokémon | 8 | 2,5-fache KP, mehr Schaden |
 | Legendäres Pokémon | 12 | Dreifache KP, schießt fünffach |
 | Boss | 10, 20, 30 … | Fünffache KP, kommt mit Helfern |
+| Ab Etage 80 | 80 | In allen drei Modi auf jeder Etage ein bis drei weitere Mega-, legendäre, Paradox- oder Totem-Pokémon, die Hälfte davon mit einer Horde. Alle Gegner schießen einen Schuss mehr und ein Drittel schneller |
 
-Totem-, Mega- und legendäre Pokémon lassen eine Truhe und eine Beere fallen.
+Totem-, Mega- und legendäre Pokémon und Bosse sind zusätzlich 50 bis 60 % stärker, bei KP und Angriff. Sie haben **zwei Lebensleisten**: Die blaue Leiste über der normalen ist die zweite. Ist die erste leer, füllt sich die Lebensleiste noch einmal. Sie lassen eine Truhe und eine Beere fallen.
+
+**Jeder Wert-Bonus aus einer Truhe macht alle Gegner 15 % stärker**, bei KP und Angriff. Das sind Protein, Eisen, Carbon und KP-Plus. Mit vier solchen Boni haben die Gegner also 60 % mehr. Wie viel es gerade ist, steht in der Pause.
 
 ![Bosskampf](images/boss.png)
 
@@ -384,14 +409,15 @@ Stattdessen kann auch etwas anderes in der Truhe sein:
 | Fund | Chance |
 | --- | --- |
 | Falle, ab Etage 3 | Leicht 8 %, Normal 12 %, Schwer 16 % |
-| Mega-Ring, Megastein, Terakristall-Orb oder Tera-Stück | 15 %, in der Tages-Challenge 30 %, +3 % je Stufe Glück |
+| Mega-Ring, Megastein, Megastein für einen Helfer oder Terakristall-Orb | 15 %, in der Tages-Challenge 30 %, +3 % je Stufe Glück |
+| Ein neues Tera-Stück | 12 %, in der Tages-Challenge 25 %, +3 % je Stufe Glück |
 | DNA-Keil, nur im Endlosmodus | 4 %, +2 % je Stufe Glück |
 
 ### Fallen
 
 ![Falle](images/falle.png)
 
-Alle sechs Fallen sind ungefähr gleich häufig. Auf Boss-Etagen und am Rastplatz sind Truhen sicher.
+Alle zehn Fallen sind ungefähr gleich häufig. Auf Boss-Etagen und am Rastplatz sind Truhen sicher.
 
 | Falle | Was passiert |
 | --- | --- |
@@ -401,6 +427,10 @@ Alle sechs Fallen sind ungefähr gleich häufig. Auf Boss-Etagen und am Rastplat
 | Gierspenst | Die Truhe ist selbst ein großer Gegner. Besiegst du es, lässt es eine echte Truhe fallen |
 | Sternenregen | Geschosse fliegen von allen Seiten auf dich zu. Eine Lücke bleibt frei |
 | Überraschungsboss | Ab Etage 6: Ein Boss erscheint, mit Bossmusik und seinen Angriffen. Er lässt eine Truhe fallen |
+| Elektrofalle | Du bist paralysiert und bis zur nächsten Etage 20 % langsamer |
+| Brandfalle | Du bist verbrannt und machst bis zur nächsten Etage 20 % weniger Schaden |
+| Eisfalle | Du bist bis zur nächsten Etage 50 % langsamer. Mit der Elektrofalle zusammen höchstens 70 % |
+| Giftfalle | Du bist stark vergiftet: Jeder Gifttick kostet 5 % deiner KP. Das Gift besiegt dich nie ganz |
 
 Nach dem Öffnen bist du kurz unverwundbar, außer beim Sternenregen. Gibt es für eine Falle keine passenden Gegner, kommt stattdessen eine Horde.
 
@@ -461,14 +491,14 @@ Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt 
 | --- | --- | --- |
 | Retter | Ein Pokémon aus dem Käfig befreien | 50 |
 | Bossbezwinger | Einen Boss besiegen | 100 |
-| Höhlenforscher, Sternenreisender, Unendlich | Etage 25, 50 und 100 erreichen | 150, 300, 1000 |
+| Höhlenforscher, Sternenreisender, Unendlich, Etage 150 | Etage 25, 50, 100 und 150 erreichen | 150, 300, 1000, 1500 |
 | Einzelgänger, Einsamer Stern | Etage 25 und 50 ohne jeden Helfer erreichen | 300, 800 |
 | Harter Brocken | Etage 20 auf Schwer erreichen | 300 |
 | Unberührt | Eine Etage ohne Treffer schaffen | 50 |
 | Ausweichmeister | Eine Boss-Etage ohne Treffer schaffen | 500 |
 | Mega-Jäger, Legende | Ein Mega- und ein legendäres Pokémon besiegen | 100, 150 |
 | Glücksstern | Ein schillerndes Pokémon fangen | 200 |
-| Ganz groß | Level 50 erreichen | 200 |
+| Ganz groß, Level 150 | Level 50 und 150 erreichen | 200, 500 |
 | Unermüdlich | Insgesamt 1000 Gegner besiegen | 300 |
 | Sammler, Professor | 100 und 500 Pokémon in den Pokédex eintragen | 200, 1000 |
 | Champion | Den Normalmodus schaffen | 1000 |
@@ -477,6 +507,12 @@ Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt 
 | Mega-Kraft | Dein Pokémon mega-entwickeln | 200 |
 | Kristallglanz | Dein Pokémon terakristallisieren | 200 |
 | Kalt erwischt | Den Boss aus einer Falle besiegen | 200 |
+| Meisterprüfung | Den Normalmodus auf Schwer schaffen | 1500 |
+| Ganz allein | Den Normalmodus ohne jeden Helfer schaffen | 1500 |
+| Tiefenbezwinger | Auf Schwer einen Boss ab Etage 80 besiegen | 800 |
+| Abkürzung | Durch ein seltenes Portal springen | 150 |
+| Kristallsammler | 5 Tera-Stücke in einem Versuch finden | 300 |
+| Gemeinsam stark | Einen Helfer mega-entwickeln | 300 |
 
 ## Team
 
@@ -486,6 +522,8 @@ Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt 
 - **Helfer wählen:** Am Rastplatz entscheidest du dich für ein Pokémon. Zur Wahl stehen deine Begleiter und alle geretteten. Es hilft dir bis zum nächsten Rastplatz, die anderen bleiben zurück. Mit „Niemand“ gehst du allein weiter. Mit der Verbesserung „Zweiter Helfer“ wählst du zwei.
 - **Fangen:** Manchmal taucht ein seltenes Pokémon auf und läuft weg. Hol es ein, dann hilft es dir zusätzlich bis zum nächsten Rastplatz.
 - **Kämpfen:** Begleiter laufen neben und hinter dir und greifen von selbst an. Mehr als drei passen nicht ins Team.
+- **Lebensleiste:** Gegnerische Schüsse und Gegner, die sie berühren, verletzen Begleiter. Dann erscheint unter ihnen eine kleine Lebensleiste. Ist sie leer, ist der Begleiter besiegt und kommt nicht zurück. Auf jeder neuen Etage haben sie wieder volle KP.
+- **Tages-Challenge „Keiner hilft dir“:** Hier gibt es keine Begleiter. Seltene Pokémon tauchen weder in der Höhle noch im Weltraum auf, und gefangene kommen nur in den Pokédex.
 
 Der erste Typ eines Begleiters bestimmt seine **Rolle**. Sie steht auch bei der Helferwahl:
 
@@ -501,6 +539,8 @@ Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst ein
 ![Helfer wählen am Rastplatz](images/rastplatz.png)
 
 ## Gut zu wissen
+
+- Das höchste Level ist **200**.
 
 - Im Intro überspringen A, B, START und SELECT zum Titelbild.
 

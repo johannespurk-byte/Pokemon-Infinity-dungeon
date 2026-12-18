@@ -180,6 +180,7 @@ def load_mons(rom, source, chars):
         mon.cry = rom.read(mon.address + OFF_CRY, "H")[0]
         mon.mega = megas.get(mon.dex) if i < DEX_COUNT else None
         mon.special = bool(mon.flags & FLAG_SPECIAL)
+        mon.paradox = bool(mon.flags & FLAG_PARADOX)
         mon.pre_evolution = None
         mon.evolutions = []
     return mons, by_source, species
@@ -411,7 +412,8 @@ def main():
     for m in mons:
         c = camel(m.const)
         flags = [f for f, on in (("MON_FLAG_HOVERS", m.levitates or "TYPE_FLYING" in (type_names[t] for t in m.types)),
-                                 ("MON_FLAG_SPECIAL", m.special), ("MON_FLAG_MEGA", m.mega is not None)) if on]
+                                 ("MON_FLAG_SPECIAL", m.special), ("MON_FLAG_MEGA", m.mega is not None),
+                                 ("MON_FLAG_PARADOX", m.paradox)) if on]
         text += (f'    [MON_{m.const}] = {{_("{m.name}"), {", ".join(map(str, m.stats))}, '
                  f'{{{type_names[m.types[0]]}, {type_names[m.types[1]]}}}, REGION_{m.region}, {" | ".join(flags) or 0}, {m.icon_pal}, '
                  f'MON_{m.pre_evolution or "NONE"}, '

@@ -30,6 +30,7 @@ enum
 #define MON_FLAG_HOVERS  (1 << 0)
 #define MON_FLAG_SPECIAL (1 << 1) // Legendary and the like
 #define MON_FLAG_MEGA    (1 << 2) // Has a mega evolution
+#define MON_FLAG_PARADOX (1 << 3)
 
 #define ATTACK_FLAG_HEALS   (1 << 0)
 #define ATTACK_FLAG_CONTACT (1 << 1)
@@ -100,7 +101,8 @@ extern const struct InfinityAttack gInfinityAttacks[ATTACK_COUNT];
 
 const struct InfinityMon *GetInfinityMon(u16 mon);
 void MakeInfinityMega(struct InfinityMon *mega, u16 mon);
-void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *body, u16 partner);
+void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *body, const struct InfinityMon *partner);
+void MakeInfinityFusionIcon(struct InfinityMon *fusion, const struct InfinityMon *head);
 u8 LoadInfinityFusionPalette(u16 tag, u16 body, u16 partner, u32 shinyTier);
 u32 GetInfinityTypeModifier(u8 attackType, u16 defender);
 void LoadInfinityMonPalettes(void);

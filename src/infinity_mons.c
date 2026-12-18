@@ -66,15 +66,12 @@ static u8 FuseStat(u32 own, u32 other)
 }
 
 // The body keeps its shape, its first type and its stats, and gets the better stats and a type of the
-// partner. MON_NONE as the partner just copies the body.
-void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *a, u16 partner)
+// partner. The partner gives the head, see MakeInfinityFusionIcon.
+void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *a, const struct InfinityMon *b)
 {
-    const struct InfinityMon *b = &gInfinityMons[partner];
     u32 length;
 
     *fusion = *a;
-    if (partner == MON_NONE)
-        return;
     fusion->baseHP = FuseStat(a->baseHP, b->baseHP);
     fusion->baseAttack = FuseStat(a->baseAttack, b->baseAttack);
     fusion->baseDefense = FuseStat(a->baseDefense, b->baseDefense);
@@ -89,6 +86,136 @@ void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *a, u
     // The first half of one name and the second half of the other
     length = (StringLength(a->name) + 1) / 2;
     StringCopy(fusion->name + length, b->name + StringLength(b->name) / 2);
+}
+
+// The icon of a fusion. Only one exists at a time, as the sprites read their frames from it.
+static EWRAM_DATA u8 sFusionIcon[2 * 32 * 32 / 2] = {0};
+
+static u8 *GetIconByte(const u8 *tiles, u32 frame, u32 x, u32 y)
+{
+    return (u8 *)&tiles[frame * 512 + ((y / 8) * 4 + x / 8) * 32 + (y % 8) * 4 + (x % 8) / 2];
+}
+
+static u32 GetIconPixel(const u8 *tiles, u32 frame, u32 x, u32 y)
+{
+    u32 value = *GetIconByte(tiles, frame, x, y);
+
+    return x & 1 ? value >> 4 : value & 0xF;
+}
+
+static void SetIconPixel(u32 frame, u32 x, u32 y, u32 color)
+{
+    u8 *value = GetIconByte(sFusionIcon, frame, x, y);
+
+    if (x & 1)
+        *value = (*value & 0x0F) | (color << 4);
+    else
+        *value = (*value & 0xF0) | color;
+}
+
+// The first (or last) row that is not empty. -1 if there is none.
+static s32 FindIconRow(const u8 *tiles, u32 frame, bool32 last)
+{
+    s32 i, y;
+    u32 x;
+
+    for (i = 0; i < 32; i++)
+    {
+        y = last ? 31 - i : i;
+        for (x = 0; x < 32; x++)
+        {
+            if (GetIconPixel(tiles, frame, x, y) != 0)
+                return y;
+        }
+    }
+    return -1;
+}
+
+// The middle of what is in these rows
+static s32 FindIconMiddle(const u8 *tiles, u32 frame, s32 top, s32 bottom)
+{
+    s32 x, y;
+    s32 left = 32;
+    s32 right = 0;
+
+    for (y = top; y <= bottom; y++)
+    {
+        for (x = 0; x < 32; x++)
+        {
+            if (GetIconPixel(tiles, frame, x, y) != 0)
+            {
+                left = min(left, x);
+                right = max(right, x);
+            }
+        }
+    }
+    return left <= right ? (left + right) / 2 : 16;
+}
+
+static u32 FindNearestColor(const u16 *colors, u16 color)
+{
+    u32 i, distance, dr, dg, db;
+    u32 best = 1;
+    u32 bestDistance = 0xFFFFFFFF;
+
+    for (i = 1; i < 16; i++)
+    {
+        dr = abs((s32)(colors[i] & 31) - (s32)(color & 31));
+        dg = abs((s32)(colors[i] >> 5 & 31) - (s32)(color >> 5 & 31));
+        db = abs((s32)(colors[i] >> 10 & 31) - (s32)(color >> 10 & 31));
+        distance = dr * dr + dg * dg + db * db;
+        if (distance < bestDistance)
+        {
+            bestDistance = distance;
+            best = i;
+        }
+    }
+    return best;
+}
+
+// The upper part of the head replaces that of the body, so that both can be seen.
+// The colors of the head are matched to the palette of the body.
+void MakeInfinityFusionIcon(struct InfinityMon *fusion, const struct InfinityMon *head)
+{
+    const u8 *body = (const u8 *)fusion->icon;
+    const u8 *top = (const u8 *)head->icon;
+    const u16 *headColors = sMonPalettes[head->iconPalette];
+    u8 map[16];
+    u32 frame, i, color;
+    s32 x, y, newX, newY, bodyTop, bodyBottom, headTop, headBottom, split, cut, shiftX;
+
+    for (i = 0; i < 16; i++)
+        map[i] = i == 0 ? 0 : FindNearestColor(sMonPalettes[fusion->iconPalette], headColors[i]);
+    memcpy(sFusionIcon, body, sizeof(sFusionIcon));
+    for (frame = 0; frame < 2; frame++)
+    {
+        bodyTop = FindIconRow(body, frame, FALSE);
+        bodyBottom = FindIconRow(body, frame, TRUE);
+        headTop = FindIconRow(top, frame, FALSE);
+        headBottom = FindIconRow(top, frame, TRUE);
+        if (bodyTop < 0 || headTop < 0)
+            continue;
+        split = bodyTop + (bodyBottom - bodyTop) * 2 / 5;
+        cut = headTop + (headBottom - headTop) / 2;
+        shiftX = FindIconMiddle(body, frame, bodyTop, split) - FindIconMiddle(top, frame, headTop, cut);
+        for (y = 0; y < split; y++)
+        {
+            for (x = 0; x < 32; x++)
+                SetIconPixel(frame, x, y, 0);
+        }
+        for (y = headTop; y <= cut; y++)
+        {
+            for (x = 0; x < 32; x++)
+            {
+                color = GetIconPixel(top, frame, x, y);
+                newX = x + shiftX;
+                newY = y + split - cut;
+                if (color != 0 && newX >= 0 && newX < 32 && newY >= 0 && newY < 32)
+                    SetIconPixel(frame, newX, newY, map[color]);
+            }
+        }
+    }
+    fusion->icon = (const u32 *)sFusionIcon;
 }
 
 // In tenths. No effect still means a little damage, as the player cannot always choose the attack.
