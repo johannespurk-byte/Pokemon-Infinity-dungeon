@@ -9616,7 +9616,9 @@ static void DrawPauseMenu(void)
 {
     const struct InfinityMon *mon = &gInfinityPlayerMon;
     u32 weak = 100 - sDungeon->trapWeak;
-    u32 i, x, hp, maxHp, enemyWidth, luckWidth;
+    u32 i, x, hp, maxHp, enemyWidth, luckWidth, typeWidth, boostsEnd;
+    u32 abilityWidth = GetStringWidth(FONT_SMALL_NARROW, GetPinchAbilityName(), 0);
+    bool32 abilityShown = FALSE;
     u8 *str;
 
     CopyToWindowPixelBuffer(WIN_PAUSE, sHudPauseGfx, sizeof(sHudPauseGfx), 0);
@@ -9627,6 +9629,14 @@ static void DrawPauseMenu(void)
     if (mon->types[1] != mon->types[0])
         StringCopy(StringCopy(str, sText_Slash), GetKitOfType(mon->types[1])->name);
     PrintPauseRight(202, 1, sRunExtra.tera ? sTextGreen : sTextWhite, gStringVar4);
+    // The ability of the player, green while it works: between the level and the types if there is room
+    typeWidth = GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0);
+    ConvertIntToDecimalStringN(StringCopy(gStringVar1, sText_Lv), sRun.level, STR_CONV_MODE_LEFT_ALIGN, 3);
+    if (74 + GetStringWidth(FONT_SMALL_NARROW, gStringVar1, 0) + 6 + abilityWidth + 6 + typeWidth <= 202)
+    {
+        PrintPauseRight(202 - typeWidth - 6, 1, IsInPinch() ? sTextGreen : sTextGray, GetPinchAbilityName());
+        abilityShown = TRUE;
+    }
 
     // The picture is a sprite in front of this
     FillWindowPixelRect(WIN_PAUSE, PIXEL_FILL(COL_GLOW), 5, 13, 66, 66);
@@ -9674,6 +9684,7 @@ static void DrawPauseMenu(void)
     }
     Print(WIN_PAUSE, 6, 82, sTextWhite, gStringVar4);
     x = 6 + GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0);
+    boostsEnd = x;
     str = ConvertIntToDecimalStringN(StringCopy(gStringVar1, sText_PauseEnemies), GetEnemyMegaPercent() - 100,
                                      STR_CONV_MODE_LEFT_ALIGN, 3);
     StringCopy(str, sText_Percent);
@@ -9712,9 +9723,14 @@ static void DrawPauseMenu(void)
     {
         x = 6 + GetStringWidth(FONT_SMALL_NARROW, GetTransformationText(TRUE), 0);
     }
-    // The ability of the player, green while it works
-    if (x + 8 + GetStringWidth(FONT_SMALL_NARROW, GetPinchAbilityName(), 0) <= 202)
+    // Else next to the tera, or next to the boosts
+    if (!abilityShown && x + 8 + abilityWidth <= 202)
+    {
         PrintPauseRight(202, 106, IsInPinch() ? sTextGreen : sTextGray, GetPinchAbilityName());
+        abilityShown = TRUE;
+    }
+    if (!abilityShown && boostsEnd + 8 + abilityWidth <= 202 && enemyWidth == 0)
+        PrintPauseRight(202, 82, IsInPinch() ? sTextGreen : sTextGray, GetPinchAbilityName());
     CopyWindowToVram(WIN_PAUSE, COPYWIN_GFX);
 }
 

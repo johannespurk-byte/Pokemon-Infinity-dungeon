@@ -330,7 +330,7 @@ Die Typen zählen wie gewohnt: Gelbe Schadenszahlen bedeuten „sehr effektiv“
 
 ### Fähigkeit deines Pokémon
 
-Dein Pokémon hat eine Fähigkeit nach dem Typ deines Starters: Sinken deine KP auf **ein Drittel oder weniger**, machen Attacken dieses Typs **30 % mehr Schaden**. Wenn sie das erste Mal auf einer Etage einsetzt, zeigt ein Banner es an. In der Pause steht die Fähigkeit unten rechts, grün, solange sie wirkt.
+Dein Pokémon hat eine Fähigkeit nach dem Typ deines Starters: Sinken deine KP auf **ein Drittel oder weniger**, machen Attacken dieses Typs **30 % mehr Schaden**. Wenn sie das erste Mal auf einer Etage einsetzt, zeigt ein Banner es an. In der Pause steht die Fähigkeit oben neben deinem Typ, bei zwei Typen unten rechts in der Tera-Zeile. Sie ist grün, solange sie wirkt.
 
 | Typ des Starters | Fähigkeit |
 | --- | --- |
