@@ -368,7 +368,7 @@ Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 
 Totem-, Mega- und legendäre Pokémon und Bosse sind zusätzlich 50 bis 60 % stärker, bei KP und Angriff. Sie haben **zwei Lebensleisten**: Die blaue Leiste über der normalen ist die zweite. Ist die erste leer, füllt sich die Lebensleiste noch einmal. Sie lassen eine Truhe und eine Beere fallen.
 
-**Jeder Wert-Bonus aus einer Truhe macht alle Gegner 2 % stärker**, bei KP und Angriff. Das sind Protein, Eisen, Carbon und KP-Plus. Mit vier solchen Boni haben die Gegner also 8 % mehr. Wie viel es gerade ist, steht in der Pause.
+**Jeder Wert-Bonus aus einer Truhe macht alle Gegner 2 % stärker**, bei KP und Angriff. Das sind Protein, Eisen, Carbon und KP-Plus. Mit vier solchen Boni haben die Gegner also 8 % mehr. Deine Begleiter bekommen dieselben Boni. Wie viel es gerade ist, steht in der Pause.
 
 ![Bosskampf](images/boss.png)
 
@@ -523,6 +523,7 @@ Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt 
 - **Fangen:** Manchmal taucht ein seltenes Pokémon auf und läuft weg. Hol es ein, dann hilft es dir zusätzlich bis zum nächsten Rastplatz.
 - **Kämpfen:** Begleiter laufen neben und hinter dir und greifen von selbst an. Mehr als drei passen nicht ins Team.
 - **Lebensleiste:** Gegnerische Schüsse und Gegner, die sie berühren, verletzen Begleiter. Unter jedem Begleiter siehst du eine kleine Lebensleiste. Ist sie leer, ist der Begleiter besiegt und kommt nicht zurück. Heil-Attacken wie Erholung, Beeren und Top-Tränke heilen auch die Begleiter. Auf jeder neuen Etage haben sie wieder volle KP.
+- **Werte-Boni:** Protein, Eisen, KP-Plus und Carbon aus den Truhen wirken auch auf deine Begleiter. Sie treffen härter, nehmen weniger Schaden, haben mehr KP und schießen öfter.
 - **Tages-Challenge „Keiner hilft dir“:** Hier gibt es keine Begleiter. Seltene Pokémon tauchen weder in der Höhle noch im Weltraum auf, und gefangene kommen nur in den Pokédex.
 
 Der erste Typ eines Begleiters bestimmt seine **Rolle**. Sie steht auch bei der Helferwahl:

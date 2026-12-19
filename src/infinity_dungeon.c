@@ -1441,13 +1441,13 @@ static const u8 sItem_PotionHelp[] = _("Alle KP voll, auch bei Helfern");
 static const u8 sItem_Candy[] = _("Sonderbonbon");
 static const u8 sItem_CandyHelp[] = _("Ein Level mehr");
 static const u8 sItem_Attack[] = _("Protein");
-static const u8 sItem_AttackHelp[] = _("Angriff +10%");
+static const u8 sItem_AttackHelp[] = _("Angriff +10%, auch Helfer");
 static const u8 sItem_Defense[] = _("Eisen");
-static const u8 sItem_DefenseHelp[] = _("Verteidigung +10%");
+static const u8 sItem_DefenseHelp[] = _("Verteidigung +10%, auch Helfer");
 static const u8 sItem_Speed[] = _("Carbon");
-static const u8 sItem_SpeedHelp[] = _("Tempo +5%");
+static const u8 sItem_SpeedHelp[] = _("Tempo +5%, auch Helfer");
 static const u8 sItem_Hp[] = _("KP-Plus");
-static const u8 sItem_HpHelp[] = _("Maximale KP +10%");
+static const u8 sItem_HpHelp[] = _("Max. KP +10%, auch Helfer");
 static const u8 sItem_Revive[] = _("Beleber");
 static const u8 sItem_ReviveHelp[] = _("Rettet dich einmal");
 
@@ -7341,7 +7341,7 @@ static void MoveAllies(bool32 atOnce)
 
 static u32 CalcAllyMaxHp(u32 index)
 {
-    u32 hp = CalcMaxHp(sRun.allies[index], sRun.level) * 3;
+    u32 hp = CalcMaxHp(sRun.allies[index], sRun.level) * 3 * (10 + sRun.boosts[CHEST_HP_BOOST]) / 10; // Boosts help the helpers too
 
     if (IsAllyMega(sRun.allies[index]))
         hp = hp * 13 / 10;
@@ -7421,6 +7421,7 @@ static void HurtAlly(u32 index, struct Enemy *enemy, u32 power)
                         gInfinityMons[enemy->species].types[0], &modifier);
     damage = damage * sEnemyKinds[enemy->kind].attack / 10 * sEnemyAttackFactors[GetDifficulty()] / 10;
     damage = damage * GetEnemyPowerPercent(enemy) / 100;
+    damage = damage * 10 / (10 + sRun.boosts[CHEST_DEFENSE_BOOST]);
     if (damage == 0)
         damage = 1;
     ShowDamage(PX(ally->x), PX(ally->y), damage, DIGITS_RED);
@@ -7496,7 +7497,7 @@ static void UpdateAllies(struct Enemy *target)
         {
             ShootProjectile(ally->x, ally->y, AngleTo(PX(ally->x), PX(ally->y), PX(target->x), PX(target->y)), 0x300,
                             sRoles[GetRole(sRun.allies[i])].power, gInfinityMons[sRun.allies[i]].types[0], 40, TRUE, FALSE, i + 1);
-            ally->timer = COOLDOWN_ALLY + i * 5;
+            ally->timer = (COOLDOWN_ALLY + i * 5) * 20 / (20 + min(sRun.boosts[CHEST_SPEED_BOOST], MAX_SPEED_BOOSTS));
         }
     }
 }
