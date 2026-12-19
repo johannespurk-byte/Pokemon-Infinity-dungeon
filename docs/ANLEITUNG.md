@@ -368,7 +368,7 @@ Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 
 Totem-, Mega- und legendäre Pokémon und Bosse sind zusätzlich 50 bis 60 % stärker, bei KP und Angriff. Sie haben **zwei Lebensleisten**: Die blaue Leiste über der normalen ist die zweite. Ist die erste leer, füllt sich die Lebensleiste noch einmal. Sie lassen eine Truhe und eine Beere fallen.
 
-**Jeder Wert-Bonus aus einer Truhe macht alle Gegner 5 % stärker**, bei KP und Angriff. Das sind Protein, Eisen, Carbon und KP-Plus. Mit vier solchen Boni haben die Gegner also 20 % mehr. Wie viel es gerade ist, steht in der Pause.
+**Jeder Wert-Bonus aus einer Truhe macht alle Gegner 2 % stärker**, bei KP und Angriff. Das sind Protein, Eisen, Carbon und KP-Plus. Mit vier solchen Boni haben die Gegner also 8 % mehr. Wie viel es gerade ist, steht in der Pause.
 
 ![Bosskampf](images/boss.png)
 

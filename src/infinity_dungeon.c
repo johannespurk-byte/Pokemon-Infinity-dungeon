@@ -151,7 +151,7 @@
 #define TRAP_BOSS_FLOOR   6
 #define PLAYER_MAX_LEVEL  200
 #define DEEP_FLOOR        80  // Many more strong enemies from here on, in all modes
-#define ENEMY_BOOST_PERCENT 5 // Stronger enemies for each stat boost from a chest
+#define ENEMY_BOOST_PERCENT 2 // Stronger enemies for each stat boost from a chest
 #define RARE_PORTAL_MIN_FLOOR 5
 #define ALLY_MEGA_DONE    0x8000 // In allyStones: the helper has mega evolved
 #define UNREACHED         0xFF
