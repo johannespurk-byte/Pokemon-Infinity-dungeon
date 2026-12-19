@@ -131,6 +131,7 @@ Beides geht im Normalmodus, im Endlosmodus und in Challenges. Du brauchst dafür
 | Ab Level | 30, in der Tages-Challenge 20 | 20, in der Tages-Challenge 12 |
 | Wirkung | Neue Gestalt, deutlich bessere Werte, manchmal ein anderer Typ | Dein Pokémon hat nur noch den Typ des Tera-Stücks, und Attacken dieses Typs sind stärker |
 | Zu erkennen an | Violette Flammen | Kristallfarbe und Kristall über dem Kopf |
+| Dauer | 5 Etagen, die Etage der Entwicklung mitgezählt. Danach ist der Megastein verbraucht | Bis zum Ende des Laufs |
 | Gegenleistung | Alle Gegner werden 20 % stärker, und auf jeder Etage wartet ein Mega-Rivale | Wechselst du danach den Typ, ist das benutzte Tera-Stück weg |
 
 So geht es:
@@ -143,11 +144,13 @@ So geht es:
 
 Attacken vom Tera-Typ machen das 1,5-Fache an Schaden. War es vorher schon der Typ deines Pokémon, machen sie das Doppelte. Deine automatischen Schüsse und Attacke A nehmen den Tera-Typ an. Für A wird dazu eine ähnlich starke Attacke dieses Typs gewählt.
 
+**Mega hält 5 Etagen:** Die Etage, auf der du dich entwickelst, zählt als erste. Wie viele noch bleiben, steht in der Pause, zum Beispiel „Mega: Aktiv, noch 3“. Beim Betreten der fünften neuen Etage endet die Entwicklung, und ein Banner meldet „Mega-Entwicklung vorbei!“. Dein Megastein ist dann verbraucht, der Mega-Ring bleibt. Findest du in einer Truhe einen neuen Megastein, kannst du dich wieder entwickeln. Ein seltenes Portal zählt als eine Etage.
+
 **Die Gegner halten mit:** Sobald du mega-entwickelt bist, haben alle Gegner 20 % mehr KP und Angriff. Außerdem taucht dann ab Etage 2 auf jeder normalen Etage ein zusätzliches Mega-Pokémon auf. Wie stark die Gegner gerade sind, steht in der Pause unter „Gegner +N%“.
 
 **Tera-Stücke** gibt es viele: Jede Truhe hat eine eigene Chance auf ein Stück, das du noch nicht hast, bis du alle 18 Typen besitzt. Das erste Stück legt den Tera-Typ fest. Mit jedem weiteren kannst du in der Pause mit ◄ ► den Typ wechseln. Vor der Terakristallisierung geht das beliebig oft. Danach **verbraucht jeder Wechsel das Tera-Stück, das du gerade benutzt**: Es ist weg und kann später wieder in Truhen auftauchen. Der Wechsel heilt dich nicht.
 
-**Helfer** mit einer Mega-Form entwickeln sich ebenfalls, wenn du ihren Megastein in einer Truhe findest. Er heißt dann „Für deinen Helfer …“. Bis zu drei solche Steine kannst du tragen. Der Helfer muss ganz entwickelt sein, und du brauchst das Mega-Level. Ein Mega-Helfer trifft 30 % härter und hält 30 % mehr aus.
+**Helfer** mit einer Mega-Form entwickeln sich ebenfalls, wenn du ihren Megastein in einer Truhe findest. Er heißt dann „Für deinen Helfer …“. Bis zu drei solche Steine kannst du tragen. Der Helfer muss ganz entwickelt sein, und du brauchst das Mega-Level. Ein Mega-Helfer trifft 30 % härter und hält 30 % mehr aus. Auch bei Helfern hält die Mega-Entwicklung 5 Etagen, danach ist ihr Stein verbraucht.
 
 Beides zusammen geht auch, im Endlosmodus sogar mit einer Fusion. Verwandlungen und Gegenstände gelten bis zum Ende des Versuchs. Was dir noch fehlt, zeigt die Pause.
 

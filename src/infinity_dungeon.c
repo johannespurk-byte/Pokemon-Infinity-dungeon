@@ -156,6 +156,7 @@
 #define MEGA_ENEMY_PERCENT  20 // Stronger enemies once the player has mega evolved
 #define RARE_PORTAL_MIN_FLOOR 5
 #define ALLY_MEGA_DONE    0x8000 // In allyStones: the helper has mega evolved
+#define MEGA_FLOORS       5      // A mega evolution lasts this many floors, then the mega stone is spent
 #define UNREACHED         0xFF
 
 #define POWER_AUTO        40
@@ -798,7 +799,7 @@ struct RunExtra2
 {
     u32 teraShards;             // One bit for each index in sKits
     u16 allyStones[MAX_ALLIES]; // Mega forms of helpers with a mega stone, with ALLY_MEGA_DONE. MON_NONE if empty
-    u16 unused;
+    u16 megaFloors;             // Floors since mega evolving, 4 bits each: the player, then each slot of allyStones
 };
 
 // What stays after the game is turned off. Changes to it or struct Run need a new SAVE_VERSION,
@@ -836,6 +837,7 @@ static EWRAM_DATA struct Dungeon *sDungeon = NULL;
 static EWRAM_DATA struct Run sRun = {0};
 static EWRAM_DATA struct RunExtra sRunExtra = {0};
 static EWRAM_DATA struct RunExtra2 sRunExtra2 = {0};
+static EWRAM_DATA u16 sEndedMegas[1 + MAX_ALLIES] = {0}; // Whose mega evolution just ended, to tell. MON_PLAYER for the player
 static EWRAM_DATA u16 sMoveACache[2] = {0}; // A key and an attack, see GetMoveA
 static EWRAM_DATA u16 sCursorPos = 0;
 static EWRAM_DATA u16 sStarterTop = 0;      // The first one in view
@@ -1424,6 +1426,9 @@ static const u8 sText_PauseBoostRevive[] = _(" Beleber ");
 static const u8 sText_StoneFitsHelper[] = _("Für deinen Helfer ");
 static const u8 sText_ShardChoice[] = _("In der Pause mit {LEFT_ARROW}{RIGHT_ARROW} wählen");
 static const u8 sText_HelperMegaEvolved[] = _("Dein Helfer entwickelt sich!");
+static const u8 sText_MegaOver[] = _("Mega-Entwicklung vorbei!");
+static const u8 sText_MegaOverHelp[] = _(": Megastein verbraucht");
+static const u8 sText_FloorsLeft[] = _(", noch ");
 static const u8 sText_HelperFainted[] = _("ist besiegt und kehrt nicht zurück.");
 static const u8 sText_RarePortal[] = _("Ein seltenes Portal!");
 static const u8 sText_RarePortalHelp[] = _("Es bringt dich ");
@@ -3101,6 +3106,7 @@ static void StartRun(u16 starter, u8 kit)
     sRunExtra.tera = FALSE;
     sRunExtra.fusionMain = FALSE;
     memset(&sRunExtra2, 0, sizeof(sRunExtra2));
+    memset(sEndedMegas, 0, sizeof(sEndedMegas));
     sRun.normalMode = normalMode;
     sRun.challengeType = type;
     sRun.challengeRegion = region;
@@ -6239,6 +6245,7 @@ static void CB2_InitFloor(void)
     sDungeon->maxHp = CalcPlayerMaxHp();
     if (sRun.hp == 0)
         sRun.hp = sDungeon->maxHp;
+    sRun.hp = min(sRun.hp, sDungeon->maxHp); // Lower after a mega evolution has ended
     CreatePlayerSprite();
     CreateAllySprites();
     sDungeon->walkAngle = 192; // Up
@@ -6581,6 +6588,78 @@ static s32 FindAllyStone(u16 species)
     return -1;
 }
 
+// 0 is the player, 1 and more the slots of allyStones
+static u32 GetMegaFloors(u32 who)
+{
+    return (sRunExtra2.megaFloors >> (who * 4)) & 0xF;
+}
+
+static void SetMegaFloors(u32 who, u32 floors)
+{
+    sRunExtra2.megaFloors = (sRunExtra2.megaFloors & ~(0xF << (who * 4))) | (floors << (who * 4));
+}
+
+static void RememberEndedMega(u16 species)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sEndedMegas); i++)
+    {
+        if (sEndedMegas[i] == MON_NONE)
+        {
+            sEndedMegas[i] = species;
+            return;
+        }
+    }
+}
+
+// On every new floor. Mega evolutions end after MEGA_FLOORS, and their mega stone is gone.
+static void CountMegaFloors(void)
+{
+    u32 i;
+
+    if (sRunExtra.mega)
+    {
+        SetMegaFloors(0, GetMegaFloors(0) + 1);
+        if (GetMegaFloors(0) >= MEGA_FLOORS)
+        {
+            sRunExtra.mega = FALSE;
+            sRunExtra.megaStone = FALSE;
+            SetMegaFloors(0, 0);
+            RememberEndedMega(MON_PLAYER);
+        }
+    }
+    for (i = 0; i < MAX_ALLIES; i++)
+    {
+        if (!(sRunExtra2.allyStones[i] & ALLY_MEGA_DONE))
+            continue;
+        SetMegaFloors(i + 1, GetMegaFloors(i + 1) + 1);
+        if (GetMegaFloors(i + 1) >= MEGA_FLOORS)
+        {
+            RememberEndedMega(sRunExtra2.allyStones[i] & ~ALLY_MEGA_DONE);
+            sRunExtra2.allyStones[i] = MON_NONE;
+            SetMegaFloors(i + 1, 0);
+        }
+    }
+}
+
+// Returns whether there was one to tell about.
+static bool32 TellEndedMega(void)
+{
+    u16 species = sEndedMegas[0];
+    u32 i;
+
+    if (species == MON_NONE)
+        return FALSE;
+    for (i = 1; i < ARRAY_COUNT(sEndedMegas); i++)
+        sEndedMegas[i - 1] = sEndedMegas[i];
+    sEndedMegas[ARRAY_COUNT(sEndedMegas) - 1] = MON_NONE;
+    StringCopy(StringCopy(gStringVar4, species == MON_PLAYER ? gInfinityPlayerMon.name : gInfinityMons[species].name), sText_MegaOverHelp);
+    PlayInfinitySE(SE_FAINT);
+    ShowBanner(sText_MegaOver, gStringVar4, 150);
+    return TRUE;
+}
+
 static bool32 IsAllyMega(u16 species)
 {
     s32 slot = FindAllyStone(species);
@@ -6712,6 +6791,7 @@ static bool32 TryAllyMega(void)
         if (slot < 0 || (sRunExtra2.allyStones[slot] & ALLY_MEGA_DONE))
             continue;
         sRunExtra2.allyStones[slot] |= ALLY_MEGA_DONE;
+        SetMegaFloors(slot + 1, 0);
         DestroyAllySprites();
         CreateAllySprites();
         StringCopy(StringCopy(gStringVar4, sText_MegaPrefix), gInfinityMons[sRun.allies[i]].name);
@@ -6733,6 +6813,7 @@ static bool32 TryTransform(void)
      && GetMegaTarget() != MON_NONE && (GetMegaTarget() == sRun.species || GetMegaTarget() == sRunExtra.fusion))
     {
         sRunExtra.mega = TRUE;
+        SetMegaFloors(0, 0);
         RenewPlayerSprite();
         StringCopy(StringCopy(gStringVar4, sText_MegaPrefix), gInfinityPlayerMon.name);
         ShowBanner(sText_MegaEvolved, gStringVar4, 150);
@@ -6773,7 +6854,11 @@ static const u8 *GetTransformationText(bool32 tera)
         str = StringCopy(str, sText_Comma);
     }
     if (tera ? sRunExtra.tera : sRunExtra.mega)
-        StringCopy(str, sText_ActiveNow);
+    {
+        str = StringCopy(str, sText_ActiveNow);
+        if (!tera)
+            ConvertIntToDecimalStringN(StringCopy(str, sText_FloorsLeft), MEGA_FLOORS - GetMegaFloors(0), STR_CONV_MODE_LEFT_ALIGN, 1);
+    }
     else if (!first && !second)
         StringCopy(str, sText_NothingFound);
     else if (!first)
@@ -9520,6 +9605,9 @@ static void UpdateGameplay(void)
     {
         ShowNextAchievement();
     }
+    else if (sDungeon->bannerTimer == 0 && !sDungeon->shopPrompt && TellEndedMega())
+    {
+    }
     else if (sDungeon->bannerTimer == 0 && !sDungeon->shopPrompt && TryTransform())
     {
     }
@@ -9547,6 +9635,7 @@ static void GoToNextArea(void)
     {
         sRun.area = AREA_DUNGEON;
         sRun.floor++;
+        CountMegaFloors();
     }
 }
 
