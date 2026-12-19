@@ -131,6 +131,7 @@ Beides geht im Normalmodus, im Endlosmodus und in Challenges. Du brauchst dafür
 | Ab Level | 30, in der Tages-Challenge 20 | 20, in der Tages-Challenge 12 |
 | Wirkung | Neue Gestalt, deutlich bessere Werte, manchmal ein anderer Typ | Dein Pokémon hat nur noch den Typ des Tera-Stücks, und Attacken dieses Typs sind stärker |
 | Zu erkennen an | Violette Flammen | Kristallfarbe und Kristall über dem Kopf |
+| Gegenleistung | Alle Gegner werden 20 % stärker, und auf jeder Etage wartet ein Mega-Rivale | Wechselst du danach den Typ, ist das benutzte Tera-Stück weg |
 
 So geht es:
 
@@ -142,7 +143,9 @@ So geht es:
 
 Attacken vom Tera-Typ machen das 1,5-Fache an Schaden. War es vorher schon der Typ deines Pokémon, machen sie das Doppelte. Deine automatischen Schüsse und Attacke A nehmen den Tera-Typ an. Für A wird dazu eine ähnlich starke Attacke dieses Typs gewählt.
 
-**Tera-Stücke** gibt es viele: Jede Truhe hat eine eigene Chance auf ein Stück, das du noch nicht hast, bis du alle 18 Typen besitzt. Das erste Stück legt den Tera-Typ fest. Mit jedem weiteren kannst du in der Pause mit ◄ ► den Typ wechseln, so oft du willst. Der Wechsel heilt dich nicht.
+**Die Gegner halten mit:** Sobald du mega-entwickelt bist, haben alle Gegner 20 % mehr KP und Angriff. Außerdem taucht dann ab Etage 2 auf jeder normalen Etage ein zusätzliches Mega-Pokémon auf. Wie stark die Gegner gerade sind, steht in der Pause unter „Gegner +N%“.
+
+**Tera-Stücke** gibt es viele: Jede Truhe hat eine eigene Chance auf ein Stück, das du noch nicht hast, bis du alle 18 Typen besitzt. Das erste Stück legt den Tera-Typ fest. Mit jedem weiteren kannst du in der Pause mit ◄ ► den Typ wechseln. Vor der Terakristallisierung geht das beliebig oft. Danach **verbraucht jeder Wechsel das Tera-Stück, das du gerade benutzt**: Es ist weg und kann später wieder in Truhen auftauchen. Der Wechsel heilt dich nicht.
 
 **Helfer** mit einer Mega-Form entwickeln sich ebenfalls, wenn du ihren Megastein in einer Truhe findest. Er heißt dann „Für deinen Helfer …“. Bis zu drei solche Steine kannst du tragen. Der Helfer muss ganz entwickelt sein, und du brauchst das Mega-Level. Ein Mega-Helfer trifft 30 % härter und hält 30 % mehr aus.
 
@@ -368,7 +371,7 @@ Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 
 Totem-, Mega- und legendäre Pokémon und Bosse sind zusätzlich 50 bis 60 % stärker, bei KP und Angriff. Sie haben **zwei Lebensleisten**: Die blaue Leiste über der normalen ist die zweite. Ist die erste leer, füllt sich die Lebensleiste noch einmal. Sie lassen eine Truhe und eine Beere fallen.
 
-**Jeder Wert-Bonus aus einer Truhe macht alle Gegner 2 % stärker**, bei KP und Angriff. Das sind Protein, Eisen, Carbon und KP-Plus. Mit vier solchen Boni haben die Gegner also 8 % mehr. Deine Begleiter bekommen dieselben Boni. Wie viel es gerade ist, steht in der Pause.
+**Jeder Wert-Bonus aus einer Truhe macht alle Gegner 2 % stärker**, bei KP und Angriff. Das sind Protein, Eisen, Carbon und KP-Plus. Mit vier solchen Boni haben die Gegner also 8 % mehr. Deine Begleiter bekommen dieselben Boni. Die Mega-Entwicklung macht die Gegner noch einmal 20 % stärker. Wie viel es gerade ist, steht in der Pause.
 
 ![Bosskampf](images/boss.png)
 

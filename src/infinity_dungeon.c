@@ -153,6 +153,7 @@
 #define PLAYER_MAX_LEVEL  200
 #define DEEP_FLOOR        80  // Many more strong enemies from here on, in all modes
 #define ENEMY_BOOST_PERCENT 2 // Stronger enemies for each stat boost from a chest
+#define MEGA_ENEMY_PERCENT  20 // Stronger enemies once the player has mega evolved
 #define RARE_PORTAL_MIN_FLOOR 5
 #define ALLY_MEGA_DONE    0x8000 // In allyStones: the helper has mega evolved
 #define UNREACHED         0xFF
@@ -1415,11 +1416,11 @@ static const u8 sText_PauseNoMega[] = _("Mega: keine Form");
 static const u8 sText_PauseShards[] = _(" Stücke");
 static const u8 sText_PauseEnemies[] = _("Gegner +");
 static const u8 sText_Percent[] = _("%");
-static const u8 sText_PauseBoostAttack[] = _("Ang. +");
-static const u8 sText_PauseBoostDefense[] = _("  Vert. +");
-static const u8 sText_PauseBoostSpeed[] = _("  Tempo +");
-static const u8 sText_PauseBoostHp[] = _("  KP +");
-static const u8 sText_PauseBoostRevive[] = _("  Beleber ");
+static const u8 sText_PauseBoostAttack[] = _("Ang+");
+static const u8 sText_PauseBoostDefense[] = _(" Vert+");
+static const u8 sText_PauseBoostSpeed[] = _(" Init+");
+static const u8 sText_PauseBoostHp[] = _(" KP+");
+static const u8 sText_PauseBoostRevive[] = _(" Beleber ");
 static const u8 sText_StoneFitsHelper[] = _("Für deinen Helfer ");
 static const u8 sText_ShardChoice[] = _("In der Pause mit {LEFT_ARROW}{RIGHT_ARROW} wählen");
 static const u8 sText_HelperMegaEvolved[] = _("Dein Helfer entwickelt sich!");
@@ -5448,9 +5449,19 @@ static u32 CountStatBoosts(void)
 
 // In percent, for HP and attack. Every stat boost of the player makes the enemies stronger,
 // and the big ones are much stronger anyway.
-static u32 GetEnemyPowerPercent(const struct Enemy *enemy)
+// Without the bonus of the big ones
+static u32 GetEnemyBasePercent(void)
 {
     u32 percent = 100 + ENEMY_BOOST_PERCENT * CountStatBoosts();
+
+    if (sRunExtra.mega) // The enemies keep up with a mega evolution
+        percent = percent * (100 + MEGA_ENEMY_PERCENT) / 100;
+    return percent;
+}
+
+static u32 GetEnemyPowerPercent(const struct Enemy *enemy)
+{
+    u32 percent = GetEnemyBasePercent();
 
     if (enemy->big)
         percent = percent * (150 + enemy->species % 11) / 100;
@@ -5689,6 +5700,8 @@ static void SpawnSpecials(u32 block, u32 level)
         SpawnEnemy(KIND_LEGENDARY, group, RandomSpeciesWith(MON_FLAG_SPECIAL, 480, 570 + floor),
                    level + 1, RandomFloorCell(10));
     }
+    if (sRunExtra.mega && floor >= 2) // A mega rival on every floor once the player has mega evolved
+        SpawnEnemy(KIND_MEGA, StartGroup(), RandomSpeciesWith(MON_FLAG_MEGA, 400, 999), level + 2, RandomFloorCell(10));
     if (floor >= DEEP_FLOOR)
         SpawnDeepElites(block, level);
 }
@@ -9198,7 +9211,7 @@ static void DrawPauseMenu(void)
 {
     const struct InfinityMon *mon = &gInfinityPlayerMon;
     u32 weak = 100 - sDungeon->trapWeak;
-    u32 i, x, hp, maxHp;
+    u32 i, x, hp, maxHp, enemyWidth, luckWidth;
     u8 *str;
 
     CopyToWindowPixelBuffer(WIN_PAUSE, sHudPauseGfx, sizeof(sHudPauseGfx), 0);
@@ -9256,18 +9269,27 @@ static void DrawPauseMenu(void)
     }
     Print(WIN_PAUSE, 6, 82, sTextWhite, gStringVar4);
     x = 6 + GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0);
-    str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_PauseEnemies), ENEMY_BOOST_PERCENT * CountStatBoosts(),
+    str = ConvertIntToDecimalStringN(StringCopy(gStringVar1, sText_PauseEnemies), GetEnemyBasePercent() - 100,
                                      STR_CONV_MODE_LEFT_ALIGN, 3);
     StringCopy(str, sText_Percent);
-    if (x + 6 + GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0) <= 202)
-        PrintPauseRight(202, 82, CountStatBoosts() != 0 ? sTextYellow : sTextGray, gStringVar4);
+    enemyWidth = GetStringWidth(FONT_SMALL_NARROW, gStringVar1, 0);
+    if (x + 6 + enemyWidth <= 202)
+    {
+        PrintPauseRight(202, 82, GetEnemyBasePercent() != 100 ? sTextYellow : sTextGray, gStringVar1);
+        enemyWidth = 0;
+    }
 
-    Print(WIN_PAUSE, 6, 94, sRunExtra.mega ? sTextGreen : sTextWhite,
-          GetMegaTarget() != MON_NONE ? GetTransformationText(FALSE) : sText_PauseNoMega);
+    str = (u8 *)(GetMegaTarget() != MON_NONE ? GetTransformationText(FALSE) : sText_PauseNoMega);
+    Print(WIN_PAUSE, 6, 94, sRunExtra.mega ? sTextGreen : sTextWhite, str);
+    x = 6 + GetStringWidth(FONT_SMALL_NARROW, str, 0);
     str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_PauseLuck), GetLuck(), STR_CONV_MODE_LEFT_ALIGN, 1);
     if (!sRun.normalMode)
         ConvertIntToDecimalStringN(StringCopy(str, sText_PauseDna), sRunExtra.splicers, STR_CONV_MODE_LEFT_ALIGN, 1);
     PrintPauseRight(202, 94, sTextWhite, gStringVar4);
+    // No room next to the boosts: next to the mega evolution then, if that is short enough
+    luckWidth = GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0);
+    if (enemyWidth != 0 && x + 8 + enemyWidth + 8 + luckWidth <= 202)
+        PrintPauseRight(202 - luckWidth - 8, 94, GetEnemyBasePercent() != 100 ? sTextYellow : sTextGray, gStringVar1);
 
     Print(WIN_PAUSE, 6, 106, sRunExtra.tera ? sTextGreen : sTextWhite, GetTransformationText(TRUE));
     if (CountTeraShards() >= 2)
@@ -9345,10 +9367,12 @@ static void ClosePause(void)
 }
 
 // Another one of the tera shards that were found. Does not heal like terastallizing does.
+// Once terastallized, the shard in use is spent when changing to another one.
 static void ChangeTeraType(s32 step)
 {
     s32 count = ARRAY_COUNT(sKits);
-    s32 type = sRunExtra.teraType - 1;
+    s32 old = sRunExtra.teraType - 1;
+    s32 type = old;
     s32 i;
 
     if (CountTeraShards() < 2)
@@ -9359,6 +9383,8 @@ static void ChangeTeraType(s32 step)
         if (sRunExtra2.teraShards & (1 << type))
             break;
     }
+    if (sRunExtra.tera)
+        sRunExtra2.teraShards &= ~(1 << old);
     sRunExtra.teraType = type + 1;
     PlayInfinitySE(SE_SELECT);
     if (sRunExtra.tera)
