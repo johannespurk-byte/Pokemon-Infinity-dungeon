@@ -114,12 +114,13 @@
 #define MAX_STARDUST      50000
 #define MAX_BOOSTS        20
 #define MAX_SPEED_BOOSTS  8
+#define PLAYER_SPEED_PERCENT 115 // Walking speed of the player, on top of the Pokémon's own
 #define TRAIL_LENGTH      64
 #define TRAIL_SPACING     16
 #define ALLY_DISTANCE     26
 #define ALLY_DISTANCE_FAR 46
 #define ALLY_TURN_SPEED   6
-#define ALLY_MAX_SPEED    0x480 // Faster than any player
+#define ALLY_MAX_SPEED    0x540 // Faster than any player
 #define MAX_DIGITS        12
 #define SAVE_VERSION      2  // See struct SaveData
 #define DEX_BYTES         ((MON_COUNT + 7) / 8) // One bit per Pokémon
@@ -7598,7 +7599,8 @@ static void UpdatePlayer(void)
     s8 turn;
     s32 dx = 0;
     s32 dy = 0;
-    s32 speed = CalcPlayerSpeed(MON_PLAYER) * (20 + min(sRun.boosts[CHEST_SPEED_BOOST], MAX_SPEED_BOOSTS)) / 20;
+    s32 speed = CalcPlayerSpeed(MON_PLAYER) * PLAYER_SPEED_PERCENT / 100
+              * (20 + min(sRun.boosts[CHEST_SPEED_BOOST], MAX_SPEED_BOOSTS)) / 20;
 
     // There is nothing left to do but to look around and walk to the portal
     if (sRun.area == AREA_DUNGEON && d->portalOpen && d->enemiesLeft == 0)

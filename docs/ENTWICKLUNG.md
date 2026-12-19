@@ -40,7 +40,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | Level und Stärke von A | `sLevelsA`, `sPowersA`, `sMaxMovePowersA` |
 | Ladezeit und Stärke der Wirkungen von B | `sPatterns` |
 | Welche Attacke welche Wirkung hat | `sAttackPatterns`, sonst `GetAttackPattern` |
-| Lauftempo | `CalcPlayerSpeed`, `CalcEnemySpeed` |
+| Lauftempo | `CalcPlayerSpeed`, `CalcEnemySpeed`, `PLAYER_SPEED_PERCENT` (Spieler +15 %) |
 | Anzahl und Level der Gegner | `SpawnEnemies` |
 | Horden, Totems, Megas und Legendäre, Häufigkeit und Stufe der Shinys | `SpawnSpecials`, `sEnemyKinds` |
 | Was Glück bewirkt | `GetLuck` und alle Stellen, die es benutzen |
