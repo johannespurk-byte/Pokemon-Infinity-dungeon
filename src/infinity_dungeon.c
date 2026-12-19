@@ -7445,14 +7445,14 @@ static bool32 HitsAlly(s32 x, s32 y, u32 reach, u32 *index)
     return FALSE;
 }
 
-// A small bar below a helper that was hurt
+// A small bar below each helper
 static void UpdateAllyBar(u32 index, s32 x, s32 y)
 {
     struct Dungeon *d = sDungeon;
     u8 *spriteId = &d->allyBarSpriteIds[index];
     u32 maxHp, length;
 
-    if (index >= sRun.allyCount || d->allyDamage[index] == 0)
+    if (index >= sRun.allyCount)
     {
         if (*spriteId != MAX_SPRITES)
             DestroySprite(&gSprites[*spriteId]);
