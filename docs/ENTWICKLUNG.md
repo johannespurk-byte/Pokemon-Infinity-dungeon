@@ -48,8 +48,9 @@ Alles steht in `src/infinity_dungeon.c`:
 | Wie oft Gegner angreifen | `shootTimer` und `attackTimer` in den Funktionen der Gegner |
 | Preis und Höchstzahl der DNA-Keile | `SPLICER_PRICE`, `MAX_SPLICERS`, Chance in `OpenChest` |
 | Wie starke Arten auf welcher Etage vorkommen | `sEnemyStatTotals` |
-| Bosse und ihre beiden Angriffe | `sBosses` |
+| Bosse, ihre drei Angriffe (der dritte ab der zweiten Leiste) und ihre Fähigkeit | `sBosses` |
 | Ablauf der Boss-Angriffe | `UpdateBossAttack`, Pause dazwischen in `UpdateBoss` |
+| Fähigkeiten der Bosse: Name, Text, Wirkung | `sBossAbilities`, abgefragt mit `HasBossEffect` und `IsBossEffectActive`; Schaden in `ApplyBossDefense` |
 | Statuseffekte: Chance, Dauer, Schaden | `sStatuses` |
 | Rollen der Begleiter | `sTypeRoles`, `sRoles`, `HEAL_INTERVAL` |
 | Erfolge | `sAchievements`, ausgelöst mit `UnlockAchievement` |

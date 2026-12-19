@@ -393,6 +393,8 @@ Die 22 Bosse der Reihe nach: Lunastein, Sonnfel, Starmie, Bronzong, Metagross, M
 
 Jeder Boss hat zwei eigene Angriffe, die er abwechselnd einsetzt. Vorher **flackert seine Aura** kurz. Unter der Hälfte seiner KP greift er öfter und härter an.
 
+**Zweite Phase:** Ist die erste Lebensleiste leer, erscheint das Banner „Zweite Phase“. Ab dann nimmt der Boss einen **dritten Angriff** dazu und wechselt zwischen allen dreien.
+
 | Angriff | Was passiert | Bosse |
 | --- | --- | --- |
 | Sternenring | Schüsse in alle Richtungen, zwei- oder dreimal | Lunastein, Bronzong, Metagross, Anego, Dialga, Necrozma |
@@ -404,6 +406,37 @@ Jeder Boss hat zwei eigene Angriffe, die er abwechselnd einsetzt. Vorher **flack
 | Hilferuf | Zwei weitere Gegner erscheinen | Bronzong, Megalon, Magnezone, Anego, Endynalos |
 | Mondlicht | Er heilt sich ein Stück | Lunastein, Jirachi, Pixi, Lunala |
 | Zeitlupe | Er macht dich langsam und schießt | Dialga |
+
+Die dritten Angriffe der zweiten Phase:
+
+| Angriff | Was passiert | Bosse |
+| --- | --- | --- |
+| Schockwelle | Ein dichter, schneller Ring mit einer Lücke. Lauf zur Lücke | Sonnfel, Bronzong, Magnezone, Anego, Palkia, Solgaleo, Necrozma |
+| Meteorhagel | Langsame Brocken tauchen rund um dich auf und treiben weiter | Lunastein, Metagross, Jirachi, Pixi, Dialga, Kaguron, Rayquaza, Endynalos |
+| Doppelteam | Zwei schwächere Doppelgänger des Bosses kämpfen mit | Starmie, Megalon, Maritellit, Deoxys, Mewtu, Lunala, Giratina |
+
+### Fähigkeiten der Bosse
+
+Jeder Boss hat eine **Fähigkeit**. Sie steht im Banner, sobald du ihn triffst: oben der Name mit der Fähigkeit, darunter, was sie bewirkt. Stell dich darauf ein, zum Beispiel mit einer anderen Attacke oder einem anderen Begleiter.
+
+| Fähigkeit | Wirkung | Bosse |
+| --- | --- | --- |
+| Schwebe | Boden-Attacken machen keinen Schaden | Lunastein, Sonnfel |
+| Innere Kraft, Neutraltorso, Magieschild | Immun gegen Statuseffekte wie Gift, Brand und Lähmung | Starmie, Metagross, Pixi |
+| Hitzeschutz | Feuer-Attacken machen nur halben Schaden | Bronzong |
+| Analyse | Seine Schüsse treffen ein Viertel härter | Megalon |
+| Edelmut | Sein Mondlicht heilt doppelt so viel | Jirachi |
+| Robustheit, Metallprotektor | Kein Treffer zieht mehr als ein Viertel einer Leiste ab. Dafür hat er 15 % weniger KP | Magnezone, Solgaleo |
+| Telepathie | Die Attacken deiner Begleiter machen ihm nichts | Maritellit, Dialga |
+| Erzwinger | Deine Attacke B lädt 30 % langsamer | Deoxys, Palkia, Giratina |
+| Bestien-Boost | In der zweiten Phase treffen seine Schüsse ein Viertel härter | Anego, Kaguron |
+| Anspannung | Du kannst keine Beeren aufsammeln, solange er lebt | Mewtu |
+| Phantomschutz | Halber Schaden, solange seine Leiste voll ist. Dafür 10 % weniger KP | Lunala |
+| Klimaschutz | Kein Bonus für Attacken deines Typs und deines Tera-Typs | Rayquaza |
+| Prismarüstung | Sehr effektive Treffer machen ein Viertel weniger. Dafür 10 % weniger KP | Necrozma |
+| Belebekraft | Triffst du ihn 3 Sekunden nicht, heilt er sich langsam | Endynalos |
+
+Die frühen Bosse im Normalmodus haben milde Fähigkeiten (Lunastein, Starmie, Metagross, Jirachi), die harten kommen erst später.
 
 Als Mega-Pokémon kommen alle vor, die eine Mega-Entwicklung haben. Sie zeigen ihre Mega-Form und tragen eine Aura. Die stärksten legendären Pokémon erscheinen erst auf höheren Etagen.
 

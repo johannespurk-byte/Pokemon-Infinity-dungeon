@@ -448,6 +448,9 @@ enum {
     BOSS_ATTACK_CALL,
     BOSS_ATTACK_HEAL,
     BOSS_ATTACK_TIME,
+    BOSS_ATTACK_SHOCKWAVE,
+    BOSS_ATTACK_METEORS,
+    BOSS_ATTACK_DOUBLE_TEAM,
     BOSS_ATTACK_COUNT
 };
 
@@ -747,6 +750,7 @@ struct Dungeon
     u16 allyDamage[MAX_ALLIES];
     u8 allyHurtTimer[MAX_ALLIES];
     u8 allyBarSpriteIds[MAX_ALLIES];
+    u16 bossIdleTimer; // Frames since the boss was hit, for ABILITY_EFFECT_REGENERATE
 };
 
 struct Run
@@ -1149,6 +1153,10 @@ static const u8 sBossAttack_BlackHole[] = _("Schwarzes Loch");
 static const u8 sBossAttack_Call[] = _("Hilferuf");
 static const u8 sBossAttack_Heal[] = _("Mondlicht");
 static const u8 sBossAttack_Time[] = _("Zeitlupe");
+static const u8 sBossAttack_Shockwave[] = _("Schockwelle");
+static const u8 sBossAttack_Meteors[] = _("Meteorhagel");
+static const u8 sBossAttack_DoubleTeam[] = _("Doppelteam");
+static const u8 sText_SecondPhase[] = _("Zweite Phase: ein neuer Angriff!");
 static const u8 sText_Stardust[] = _("Sternenstaub ");
 static const u8 sText_StardustShort[] = _("Staub ");
 static const u8 sText_PressAToGoOn[] = _("   A: Weiter");
@@ -1690,6 +1698,9 @@ static const u8 *const sBossAttackNames[BOSS_ATTACK_COUNT] =
     [BOSS_ATTACK_CALL] = sBossAttack_Call,
     [BOSS_ATTACK_HEAL] = sBossAttack_Heal,
     [BOSS_ATTACK_TIME] = sBossAttack_Time,
+    [BOSS_ATTACK_SHOCKWAVE] = sBossAttack_Shockwave,
+    [BOSS_ATTACK_METEORS] = sBossAttack_Meteors,
+    [BOSS_ATTACK_DOUBLE_TEAM] = sBossAttack_DoubleTeam,
 };
 
 static const struct MenuItem sMenuItems[MENU_ITEM_COUNT] =
@@ -1834,36 +1845,138 @@ static const u16 sMagneticSpecies[] =
     MON_KLEFKI, MON_SINISTEA, MON_POLTEAGEIST, MON_POLTCHAGEIST, MON_SINISTCHA,
 };
 
+// What the ability of a boss does. Several abilities can do the same.
+enum {
+    ABILITY_EFFECT_NO_GROUND,      // Ground attacks do nothing
+    ABILITY_EFFECT_NO_STATUS,      // Cannot get a status
+    ABILITY_EFFECT_HALF_FIRE,      // Fire attacks do half
+    ABILITY_EFFECT_STRONGER_SHOTS, // Its shots hurt more
+    ABILITY_EFFECT_DOUBLE_HEAL,    // It heals twice as much
+    ABILITY_EFFECT_STURDY,         // No hit takes more than a quarter of a bar, but it has less HP
+    ABILITY_EFFECT_NO_HELPERS,     // Attacks of the helpers do nothing
+    ABILITY_EFFECT_PRESSURE,       // The attack B of the player recharges slower
+    ABILITY_EFFECT_BEAST_BOOST,    // Its shots hurt more with the second bar
+    ABILITY_EFFECT_NO_BERRIES,     // Berries cannot be picked up while it is there
+    ABILITY_EFFECT_FULL_SHIELD,    // Half damage while a bar is full
+    ABILITY_EFFECT_NO_TYPE_BONUS,  // No bonus for attacks of the own or the tera type
+    ABILITY_EFFECT_PRISM,          // Super effective attacks do less
+    ABILITY_EFFECT_REGENERATE,     // It heals when it is not hit for a while
+};
+
+enum {
+    ABILITY_LEVITATE,
+    ABILITY_NATURAL_CURE,
+    ABILITY_HEATPROOF,
+    ABILITY_CLEAR_BODY,
+    ABILITY_ANALYTIC,
+    ABILITY_SERENE_GRACE,
+    ABILITY_STURDY,
+    ABILITY_TELEPATHY,
+    ABILITY_PRESSURE,
+    ABILITY_BEAST_BOOST,
+    ABILITY_MAGIC_GUARD,
+    ABILITY_UNNERVE,
+    ABILITY_SHADOW_SHIELD,
+    ABILITY_FULL_METAL_BODY,
+    ABILITY_AIR_LOCK,
+    ABILITY_PRISM_ARMOR,
+    ABILITY_REGENERATOR,
+    ABILITY_COUNT,
+};
+
+struct BossAbility
+{
+    const u8 *name;
+    const u8 *description;
+    u8 effect;
+};
+
+static const u8 sAbility_Levitate[] = _("Schwebe");
+static const u8 sAbility_NaturalCure[] = _("Innere Kraft");
+static const u8 sAbility_Heatproof[] = _("Hitzeschutz");
+static const u8 sAbility_ClearBody[] = _("Neutraltorso");
+static const u8 sAbility_Analytic[] = _("Analyse");
+static const u8 sAbility_SereneGrace[] = _("Edelmut");
+static const u8 sAbility_Sturdy[] = _("Robustheit");
+static const u8 sAbility_Telepathy[] = _("Telepathie");
+static const u8 sAbility_Pressure[] = _("Erzwinger");
+static const u8 sAbility_BeastBoost[] = _("Bestien-Boost");
+static const u8 sAbility_MagicGuard[] = _("Magieschild");
+static const u8 sAbility_Unnerve[] = _("Anspannung");
+static const u8 sAbility_ShadowShield[] = _("Phantomschutz");
+static const u8 sAbility_FullMetalBody[] = _("Metallprotektor");
+static const u8 sAbility_AirLock[] = _("Klimaschutz");
+static const u8 sAbility_PrismArmor[] = _("Prismarüstung");
+static const u8 sAbility_Regenerator[] = _("Belebekraft");
+
+static const u8 sAbilityHelp_NoGround[] = _("Boden-Attacken wirkungslos");
+static const u8 sAbilityHelp_NoStatus[] = _("Immun gegen Statuseffekte");
+static const u8 sAbilityHelp_HalfFire[] = _("Feuer macht nur halben Schaden");
+static const u8 sAbilityHelp_StrongerShots[] = _("Seine Schüsse treffen härter");
+static const u8 sAbilityHelp_DoubleHeal[] = _("Heilt sich doppelt so stark");
+static const u8 sAbilityHelp_Sturdy[] = _("Kein Treffer über 1/4 der Leiste");
+static const u8 sAbilityHelp_NoHelpers[] = _("Deine Helfer treffen nicht");
+static const u8 sAbilityHelp_Pressure[] = _("Deine Attacke B lädt langsamer");
+static const u8 sAbilityHelp_BeastBoost[] = _("2. Leiste: Schüsse härter");
+static const u8 sAbilityHelp_NoBerries[] = _("Keine Beeren, solange er lebt");
+static const u8 sAbilityHelp_FullShield[] = _("Volle Leiste: halber Schaden");
+static const u8 sAbilityHelp_NoTypeBonus[] = _("Kein Typ- und Tera-Bonus");
+static const u8 sAbilityHelp_Prism[] = _("Sehr effektiv macht weniger");
+static const u8 sAbilityHelp_Regenerate[] = _("Heilt sich, wenn du nicht triffst");
+static const u8 sText_AbilityPrefix[] = _(": ");
+
+static const struct BossAbility sBossAbilities[ABILITY_COUNT] =
+{
+    [ABILITY_LEVITATE]        = {sAbility_Levitate,      sAbilityHelp_NoGround,      ABILITY_EFFECT_NO_GROUND},
+    [ABILITY_NATURAL_CURE]    = {sAbility_NaturalCure,   sAbilityHelp_NoStatus,      ABILITY_EFFECT_NO_STATUS},
+    [ABILITY_HEATPROOF]       = {sAbility_Heatproof,     sAbilityHelp_HalfFire,      ABILITY_EFFECT_HALF_FIRE},
+    [ABILITY_CLEAR_BODY]      = {sAbility_ClearBody,     sAbilityHelp_NoStatus,      ABILITY_EFFECT_NO_STATUS},
+    [ABILITY_ANALYTIC]        = {sAbility_Analytic,      sAbilityHelp_StrongerShots, ABILITY_EFFECT_STRONGER_SHOTS},
+    [ABILITY_SERENE_GRACE]    = {sAbility_SereneGrace,   sAbilityHelp_DoubleHeal,    ABILITY_EFFECT_DOUBLE_HEAL},
+    [ABILITY_STURDY]          = {sAbility_Sturdy,        sAbilityHelp_Sturdy,        ABILITY_EFFECT_STURDY},
+    [ABILITY_TELEPATHY]       = {sAbility_Telepathy,     sAbilityHelp_NoHelpers,     ABILITY_EFFECT_NO_HELPERS},
+    [ABILITY_PRESSURE]        = {sAbility_Pressure,      sAbilityHelp_Pressure,      ABILITY_EFFECT_PRESSURE},
+    [ABILITY_BEAST_BOOST]     = {sAbility_BeastBoost,    sAbilityHelp_BeastBoost,    ABILITY_EFFECT_BEAST_BOOST},
+    [ABILITY_MAGIC_GUARD]     = {sAbility_MagicGuard,    sAbilityHelp_NoStatus,      ABILITY_EFFECT_NO_STATUS},
+    [ABILITY_UNNERVE]         = {sAbility_Unnerve,       sAbilityHelp_NoBerries,     ABILITY_EFFECT_NO_BERRIES},
+    [ABILITY_SHADOW_SHIELD]   = {sAbility_ShadowShield,  sAbilityHelp_FullShield,    ABILITY_EFFECT_FULL_SHIELD},
+    [ABILITY_FULL_METAL_BODY] = {sAbility_FullMetalBody, sAbilityHelp_Sturdy,        ABILITY_EFFECT_STURDY},
+    [ABILITY_AIR_LOCK]        = {sAbility_AirLock,       sAbilityHelp_NoTypeBonus,   ABILITY_EFFECT_NO_TYPE_BONUS},
+    [ABILITY_PRISM_ARMOR]     = {sAbility_PrismArmor,    sAbilityHelp_Prism,         ABILITY_EFFECT_PRISM},
+    [ABILITY_REGENERATOR]     = {sAbility_Regenerator,   sAbilityHelp_Regenerate,    ABILITY_EFFECT_REGENERATE},
+};
+
 struct Boss
 {
     u16 species;
-    u8 attacks[2]; // Used in turns
+    u8 attacks[3]; // Used in turns. The third one joins with the second bar
+    u8 ability;    // ABILITY_*
 };
 
 static const struct Boss sBosses[] =
 {
-    {MON_LUNATONE, {BOSS_ATTACK_RING, BOSS_ATTACK_HEAL}},
-    {MON_SOLROCK, {BOSS_ATTACK_SPIRAL, BOSS_ATTACK_CHARGE}},
-    {MON_STARMIE, {BOSS_ATTACK_CHARGE, BOSS_ATTACK_SPIRAL}},
-    {MON_BRONZONG, {BOSS_ATTACK_CALL, BOSS_ATTACK_RING}},
-    {MON_METAGROSS, {BOSS_ATTACK_CHARGE, BOSS_ATTACK_RING}},
-    {MON_BEHEEYEM, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_CALL}},
-    {MON_JIRACHI, {BOSS_ATTACK_BLACK_HOLE, BOSS_ATTACK_HEAL}},
-    {MON_MAGNEZONE, {BOSS_ATTACK_SPIRAL, BOSS_ATTACK_CALL}},
-    {MON_ORBEETLE, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_SPIRAL}},
-    {MON_DEOXYS, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_CHARGE}},
-    {MON_NIHILEGO, {BOSS_ATTACK_RING, BOSS_ATTACK_CALL}},
-    {MON_CLEFABLE, {BOSS_ATTACK_BLACK_HOLE, BOSS_ATTACK_HEAL}},
-    {MON_MEWTWO, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_SPIRAL}},
-    {MON_PALKIA, {BOSS_ATTACK_BLACK_HOLE, BOSS_ATTACK_TELEPORT}},
-    {MON_DIALGA, {BOSS_ATTACK_TIME, BOSS_ATTACK_RING}},
-    {MON_CELESTEELA, {BOSS_ATTACK_FLIGHT, BOSS_ATTACK_SPIRAL}},
-    {MON_LUNALA, {BOSS_ATTACK_FLIGHT, BOSS_ATTACK_HEAL}},
-    {MON_SOLGALEO, {BOSS_ATTACK_CHARGE, BOSS_ATTACK_SPIRAL}},
-    {MON_GIRATINA, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_BLACK_HOLE}},
-    {MON_RAYQUAZA, {BOSS_ATTACK_FLIGHT, BOSS_ATTACK_SPIRAL}},
-    {MON_NECROZMA, {BOSS_ATTACK_RING, BOSS_ATTACK_BLACK_HOLE}},
-    {MON_ETERNATUS, {BOSS_ATTACK_FLIGHT, BOSS_ATTACK_CALL}},
+    {MON_LUNATONE, {BOSS_ATTACK_RING, BOSS_ATTACK_HEAL, BOSS_ATTACK_METEORS}, ABILITY_LEVITATE},
+    {MON_SOLROCK, {BOSS_ATTACK_SPIRAL, BOSS_ATTACK_CHARGE, BOSS_ATTACK_SHOCKWAVE}, ABILITY_LEVITATE},
+    {MON_STARMIE, {BOSS_ATTACK_CHARGE, BOSS_ATTACK_SPIRAL, BOSS_ATTACK_DOUBLE_TEAM}, ABILITY_NATURAL_CURE},
+    {MON_BRONZONG, {BOSS_ATTACK_CALL, BOSS_ATTACK_RING, BOSS_ATTACK_SHOCKWAVE}, ABILITY_HEATPROOF},
+    {MON_METAGROSS, {BOSS_ATTACK_CHARGE, BOSS_ATTACK_RING, BOSS_ATTACK_METEORS}, ABILITY_CLEAR_BODY},
+    {MON_BEHEEYEM, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_CALL, BOSS_ATTACK_DOUBLE_TEAM}, ABILITY_ANALYTIC},
+    {MON_JIRACHI, {BOSS_ATTACK_BLACK_HOLE, BOSS_ATTACK_HEAL, BOSS_ATTACK_METEORS}, ABILITY_SERENE_GRACE},
+    {MON_MAGNEZONE, {BOSS_ATTACK_SPIRAL, BOSS_ATTACK_CALL, BOSS_ATTACK_SHOCKWAVE}, ABILITY_STURDY},
+    {MON_ORBEETLE, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_SPIRAL, BOSS_ATTACK_DOUBLE_TEAM}, ABILITY_TELEPATHY},
+    {MON_DEOXYS, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_CHARGE, BOSS_ATTACK_DOUBLE_TEAM}, ABILITY_PRESSURE},
+    {MON_NIHILEGO, {BOSS_ATTACK_RING, BOSS_ATTACK_CALL, BOSS_ATTACK_SHOCKWAVE}, ABILITY_BEAST_BOOST},
+    {MON_CLEFABLE, {BOSS_ATTACK_BLACK_HOLE, BOSS_ATTACK_HEAL, BOSS_ATTACK_METEORS}, ABILITY_MAGIC_GUARD},
+    {MON_MEWTWO, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_SPIRAL, BOSS_ATTACK_DOUBLE_TEAM}, ABILITY_UNNERVE},
+    {MON_PALKIA, {BOSS_ATTACK_BLACK_HOLE, BOSS_ATTACK_TELEPORT, BOSS_ATTACK_SHOCKWAVE}, ABILITY_PRESSURE},
+    {MON_DIALGA, {BOSS_ATTACK_TIME, BOSS_ATTACK_RING, BOSS_ATTACK_METEORS}, ABILITY_TELEPATHY},
+    {MON_CELESTEELA, {BOSS_ATTACK_FLIGHT, BOSS_ATTACK_SPIRAL, BOSS_ATTACK_METEORS}, ABILITY_BEAST_BOOST},
+    {MON_LUNALA, {BOSS_ATTACK_FLIGHT, BOSS_ATTACK_HEAL, BOSS_ATTACK_DOUBLE_TEAM}, ABILITY_SHADOW_SHIELD},
+    {MON_SOLGALEO, {BOSS_ATTACK_CHARGE, BOSS_ATTACK_SPIRAL, BOSS_ATTACK_SHOCKWAVE}, ABILITY_FULL_METAL_BODY},
+    {MON_GIRATINA, {BOSS_ATTACK_TELEPORT, BOSS_ATTACK_BLACK_HOLE, BOSS_ATTACK_DOUBLE_TEAM}, ABILITY_PRESSURE},
+    {MON_RAYQUAZA, {BOSS_ATTACK_FLIGHT, BOSS_ATTACK_SPIRAL, BOSS_ATTACK_METEORS}, ABILITY_AIR_LOCK},
+    {MON_NECROZMA, {BOSS_ATTACK_RING, BOSS_ATTACK_BLACK_HOLE, BOSS_ATTACK_SHOCKWAVE}, ABILITY_PRISM_ARMOR},
+    {MON_ETERNATUS, {BOSS_ATTACK_FLIGHT, BOSS_ATTACK_CALL, BOSS_ATTACK_METEORS}, ABILITY_REGENERATOR},
 };
 
 static const struct BgTemplate sBgTemplates[] =
@@ -5499,12 +5612,53 @@ static u32 ApplyEnemyAttackBoosts(const struct Enemy *enemy, u32 damage)
     return damage * GetEnemyMirrorPermille(CHEST_DEFENSE_BOOST) / 1000 * GetEnemyMegaPercent() / 100 * GetEnemyBigPercent(enemy) / 100;
 }
 
+// ABILITY_COUNT if it is no boss
+static u32 GetBossAbility(const struct Enemy *enemy)
+{
+    u32 i;
+
+    if (enemy->kind != KIND_BOSS)
+        return ABILITY_COUNT;
+    for (i = 0; i < ARRAY_COUNT(sBosses); i++)
+    {
+        if (sBosses[i].species == enemy->species)
+            return sBosses[i].ability;
+    }
+    return ABILITY_COUNT;
+}
+
+static bool32 HasBossEffect(const struct Enemy *enemy, u32 effect)
+{
+    u32 ability = GetBossAbility(enemy);
+
+    return ability != ABILITY_COUNT && sBossAbilities[ability].effect == effect;
+}
+
+// Whether a boss with this effect is still there, for those that change what the player can do
+static bool32 IsBossEffectActive(u32 effect)
+{
+    u32 i;
+    struct Enemy *enemy;
+
+    for (i = 0; i < sDungeon->enemyCount; i++)
+    {
+        enemy = &sDungeon->enemies[i];
+        if (enemy->active && !enemy->dying && enemy->hp != 0 && HasBossEffect(enemy, effect))
+            return TRUE;
+    }
+    return FALSE;
+}
+
 static void SetEnemyStats(struct Enemy *enemy)
 {
     u16 species = enemy->species;
 
     enemy->maxHp = min(ApplyEnemyHpBoosts(enemy, CalcMaxHp(species, enemy->level) * sEnemyKinds[enemy->kind].hp
                                                  * sEnemyHpFactors[GetDifficulty()] / 100), 60000);
+    if (HasBossEffect(enemy, ABILITY_EFFECT_STURDY)) // So that it does not take too long
+        enemy->maxHp = enemy->maxHp * 85 / 100;
+    else if (HasBossEffect(enemy, ABILITY_EFFECT_FULL_SHIELD) || HasBossEffect(enemy, ABILITY_EFFECT_PRISM))
+        enemy->maxHp = enemy->maxHp * 90 / 100;
     enemy->ranged = enemy->big || gInfinityMons[species].baseSpAttack > gInfinityMons[species].baseAttack;
     enemy->speed = CalcEnemySpeed(species) * GetEnemyMirrorPermille(CHEST_HP_BOOST) / 1000;
     if (HasCondition(CONDITION_FAST))
@@ -7172,6 +7326,8 @@ static void DamageEnemy(struct Enemy *enemy, u32 damage, u8 color)
         enemy->extraBar = FALSE;
         enemy->hp = enemy->maxHp;
         PlayInfinitySE(SE_USE_ITEM);
+        if (enemy->kind == KIND_BOSS)
+            ShowBanner(gInfinityMons[enemy->species].name, sText_SecondPhase, 90);
     }
     UpdateEnemyHpBar(enemy);
     if (enemy->hp == 0)
@@ -7220,7 +7376,8 @@ static void GiveEnemyStatus(struct Enemy *enemy, struct Projectile *shot)
         status = STATUS_SLOW;
         chance = 60;
     }
-    if (status == STATUS_NONE || enemy->status != STATUS_NONE || !CanHaveStatus(enemy->species, status) || !Chance(chance))
+    if (status == STATUS_NONE || enemy->status != STATUS_NONE || !CanHaveStatus(enemy->species, status) || !Chance(chance)
+     || HasBossEffect(enemy, ABILITY_EFFECT_NO_STATUS))
         return;
     enemy->status = status;
     enemy->statusSteps = sStatuses[status].steps;
@@ -7284,6 +7441,20 @@ static void UpdatePlayerStatus(void)
     }
 }
 
+static u32 ApplyBossDefense(struct Enemy *boss, u32 damage, u8 type, u32 modifier)
+{
+    sDungeon->bossIdleTimer = 0;
+    if (type == TYPE_FIRE && HasBossEffect(boss, ABILITY_EFFECT_HALF_FIRE))
+        damage /= 2;
+    if (boss->hp == boss->maxHp && HasBossEffect(boss, ABILITY_EFFECT_FULL_SHIELD))
+        damage /= 2;
+    if (modifier > 10 && HasBossEffect(boss, ABILITY_EFFECT_PRISM))
+        damage = damage * 3 / 4;
+    if (HasBossEffect(boss, ABILITY_EFFECT_STURDY))
+        damage = min(damage, boss->maxHp / 4);
+    return max(damage, 1);
+}
+
 static void HurtEnemy(u32 index, struct Projectile *shot)
 {
     struct Enemy *enemy = &sDungeon->enemies[index];
@@ -7293,15 +7464,25 @@ static void HurtEnemy(u32 index, struct Projectile *shot)
 
     if (shot->owner != 0) // 0 is the player, the rest are allies
         attacker = sRun.allies[shot->owner - 1];
+    enemy->alerted = TRUE;
+    if ((shot->type == TYPE_GROUND && HasBossEffect(enemy, ABILITY_EFFECT_NO_GROUND))
+     || (shot->owner != 0 && HasBossEffect(enemy, ABILITY_EFFECT_NO_HELPERS)))
+    {
+        PlayInfinitySE(SE_NOT_EFFECTIVE);
+        ShowDamage(PX(enemy->x), PX(enemy->y), 0, DIGITS_WHITE);
+        return;
+    }
     damage = CalcDamage(attacker, sRun.level, enemy->species, enemy->level, shot->power, shot->type, &modifier);
     if (shot->owner == 0)
-        damage = damage * GetTypeBonus(shot->type) / 10 * (100 - sDungeon->trapWeak) / 100;
+        damage = damage * (IsBossEffectActive(ABILITY_EFFECT_NO_TYPE_BONUS) ? 10 : GetTypeBonus(shot->type)) / 10
+                        * (100 - sDungeon->trapWeak) / 100;
     else if (IsAllyMega(attacker))
         damage = damage * 13 / 10;
     damage = damage * (10 + sRun.boosts[CHEST_ATTACK_BOOST]) * (20 + sSave.upgrades[UPGRADE_ATTACK]) / 200;
     damage = damage * 1000 / GetEnemyMirrorPermille(CHEST_ATTACK_BOOST); // Their defense
+    if (enemy->kind == KIND_BOSS)
+        damage = ApplyBossDefense(enemy, damage, shot->type, modifier);
     PlayInfinitySE(modifier > 10 ? SE_SUPER_EFFECTIVE : modifier < 10 ? SE_NOT_EFFECTIVE : SE_EFFECTIVE);
-    enemy->alerted = TRUE;
     DamageEnemy(enemy, damage, modifier > 10 ? DIGITS_YELLOW : DIGITS_WHITE);
     if (!enemy->dying)
         GiveEnemyStatus(enemy, shot);
@@ -7320,6 +7501,8 @@ static void HurtPlayer(struct Enemy *enemy, u32 power)
     damage = damage * 20 / (20 + sSave.upgrades[UPGRADE_DEFENSE]);
     damage = damage * sEnemyAttackFactors[GetDifficulty()] / 10;
     damage = ApplyEnemyAttackBoosts(enemy, damage);
+    if (HasBossEffect(enemy, ABILITY_EFFECT_STRONGER_SHOTS) || (!enemy->extraBar && HasBossEffect(enemy, ABILITY_EFFECT_BEAST_BOOST)))
+        damage = damage * 5 / 4;
     if (enemy->status == STATUS_BURN)
         damage = damage * 3 / 4;
     if (HasAllyWithRole(ROLE_GUARD))
@@ -7547,6 +7730,8 @@ static void HurtAlly(u32 index, struct Enemy *enemy, u32 power)
                         gInfinityMons[enemy->species].types[0], &modifier);
     damage = damage * sEnemyKinds[enemy->kind].attack / 10 * sEnemyAttackFactors[GetDifficulty()] / 10;
     damage = ApplyEnemyAttackBoosts(enemy, damage);
+    if (HasBossEffect(enemy, ABILITY_EFFECT_STRONGER_SHOTS) || (!enemy->extraBar && HasBossEffect(enemy, ABILITY_EFFECT_BEAST_BOOST)))
+        damage = damage * 5 / 4;
     damage = damage * 10 / (10 + sRun.boosts[CHEST_DEFENSE_BOOST]);
     if (damage == 0)
         damage = 1;
@@ -7681,6 +7866,8 @@ static void UseAttackB(void)
         break;
     }
     d->cooldownB = effect->cooldown;
+    if (IsBossEffectActive(ABILITY_EFFECT_PRESSURE))
+        d->cooldownB = d->cooldownB * 13 / 10;
     d->redrawBottom = TRUE;
 }
 
@@ -7830,6 +8017,11 @@ static void AlertGroup(u32 group)
         str = StringCopy(str, kind->prefix);
     StringCopy(str, gInfinityMons[leader->species].name);
     text = kind->text;
+    if (GetBossAbility(leader) != ABILITY_COUNT) // The name with its ability, and what that does
+    {
+        StringCopy(StringCopy(gStringVar4 + StringLength(gStringVar4), sText_AbilityPrefix), sBossAbilities[GetBossAbility(leader)].name);
+        text = sBossAbilities[GetBossAbility(leader)].description;
+    }
     if (leader->kind == KIND_SHINY && sDungeon->shinyTier > 1)
         text = sDungeon->shinyTier == 2 ? sText_Shiny2 : sText_Shiny3;
     ShowBanner(gStringVar4, text, 120);
@@ -7889,6 +8081,49 @@ static void ShootBossRing(struct Enemy *boss, u32 shots, u8 angle)
     for (i = 0; i < shots; i++)
         ShootProjectile(boss->x, boss->y, angle + i * 256 / shots, 0x160, POWER_ENEMY_SHOT,
                         gInfinityMons[boss->species].types[0], 100, FALSE, FALSE, 0);
+}
+
+// A ring of 16 directions, three of them left out
+static void ShootShockwave(struct Enemy *boss)
+{
+    u32 i;
+    u32 gap = Random() % 16;
+
+    PlayInfinitySE(SE_M_EARTHQUAKE);
+    for (i = 0; i < 16; i++)
+    {
+        if ((i + 16 - gap) % 16 < 3)
+            continue;
+        ShootProjectile(boss->x, boss->y, i * 16, 0x200, POWER_ENEMY_SHOT, gInfinityMons[boss->species].types[0], 70, FALSE, FALSE, 0);
+    }
+}
+
+// A slow shot that appears somewhere near the player and drifts on
+static void DropMeteor(struct Enemy *boss)
+{
+    s32 x = PX(sDungeon->playerX) - 64 + Random() % 129;
+    s32 y = PX(sDungeon->playerY) - 48 + Random() % 97;
+
+    if (IsSolidAt(x, y) || DistanceSquared(x, y, PX(sDungeon->playerX), PX(sDungeon->playerY)) < 20 * 20)
+        return;
+    PlayInfinitySE(SE_BALL_BOUNCE_1);
+    ShootProjectile(Q_8(x), Q_8(y), Random(), 0x90, POWER_ENEMY_SHOT, gInfinityMons[boss->species].types[0], 90, FALSE, FALSE, 0);
+}
+
+// Weaker copies of the boss itself
+static void CallCopies(struct Enemy *boss)
+{
+    u32 i;
+    u32 cell = (PX(boss->y) >> 4) * MAP_SIZE + (PX(boss->x) >> 4);
+
+    for (i = 0; i < 2 && sDungeon->enemyCount < 22; i++)
+    {
+        cell = RandomFloorCellNear(cell);
+        SpawnEnemy(KIND_NORMAL, 0, boss->species, boss->level - 3, cell);
+        sDungeon->enemies[sDungeon->enemyCount - 1].alerted = TRUE;
+    }
+    PlayInfinitySE(SE_M_DOUBLE_TEAM);
+    sDungeon->redrawBottom = TRUE;
 }
 
 // These shots start around the player and fly to the middle. There is always a gap.
@@ -8019,7 +8254,7 @@ static bool32 UpdateBossAttack(struct Enemy *boss)
     case BOSS_ATTACK_HEAL:
         if (step >= BOSS_WARNING && step % 16 == 0)
         {
-            amount = min(boss->maxHp / 40, boss->maxHp - boss->hp);
+            amount = min(boss->maxHp / (HasBossEffect(boss, ABILITY_EFFECT_DOUBLE_HEAL) ? 20 : 40), boss->maxHp - boss->hp);
             boss->hp += amount;
             ShowDamage(PX(boss->x), PX(boss->y), amount, DIGITS_GREEN);
             UpdateEnemyHpBar(boss);
@@ -8038,6 +8273,18 @@ static bool32 UpdateBossAttack(struct Enemy *boss)
             ShootBossRing(boss, 12, step * 4);
         }
         return step < BOSS_WARNING + 50;
+    case BOSS_ATTACK_SHOCKWAVE: // Dense fast rings, each with a gap somewhere
+        if (step == BOSS_WARNING || step == BOSS_WARNING + 40 || (weak && step == BOSS_WARNING + 80))
+            ShootShockwave(boss);
+        return step < BOSS_WARNING + 90;
+    case BOSS_ATTACK_METEORS: // Slow shots appear around the player
+        if (step >= BOSS_WARNING && step < BOSS_WARNING + 72 && step % (weak ? 6 : 9) == 0)
+            DropMeteor(boss);
+        return step < BOSS_WARNING + 80;
+    case BOSS_ATTACK_DOUBLE_TEAM: // Two copies that fight along
+        if (step == BOSS_WARNING)
+            CallCopies(boss);
+        return step < BOSS_WARNING + 20;
     }
     return FALSE;
 }
@@ -8046,8 +8293,17 @@ static bool32 UpdateBossAttack(struct Enemy *boss)
 static bool32 UpdateBoss(struct Enemy *boss)
 {
     struct Dungeon *d = sDungeon;
-    u32 i;
+    u32 i, amount;
 
+    if (d->bossIdleTimer < 0xFFFF)
+        d->bossIdleTimer++;
+    if (d->bossIdleTimer >= 180 && d->bossIdleTimer % 30 == 0 && boss->hp < boss->maxHp && HasBossEffect(boss, ABILITY_EFFECT_REGENERATE))
+    {
+        amount = min(boss->maxHp / 50, boss->maxHp - boss->hp);
+        boss->hp += amount;
+        ShowDamage(PX(boss->x), PX(boss->y), amount, DIGITS_GREEN);
+        UpdateEnemyHpBar(boss);
+    }
     if (d->bossAttack == BOSS_ATTACK_NONE)
     {
         if (d->bossTimer != 0)
@@ -8056,7 +8312,7 @@ static bool32 UpdateBoss(struct Enemy *boss)
             return FALSE;
         for (i = 0; sBosses[i].species != boss->species; i++)
             ;
-        d->bossAttack = sBosses[i].attacks[d->bossAttacks++ % 2];
+        d->bossAttack = sBosses[i].attacks[d->bossAttacks++ % (boss->extraBar ? 2 : 3)];
         d->bossAngle = d->bossAttacks / 2 % 2; // For the flight: where it comes from
         d->bossStep = 0;
         if (d->bannerTimer == 0)
@@ -8288,7 +8544,7 @@ static void UpdatePickups(void)
             }
             break;
         case PICKUP_BERRY:
-            if (distance < 16 * 16 && (sRun.hp < sDungeon->maxHp || IsAllyHurt()))
+            if (distance < 16 * 16 && (sRun.hp < sDungeon->maxHp || IsAllyHurt()) && !IsBossEffectActive(ABILITY_EFFECT_NO_BERRIES))
             {
                 pickup->active = FALSE;
                 DestroySprite(&gSprites[pickup->spriteId]);
