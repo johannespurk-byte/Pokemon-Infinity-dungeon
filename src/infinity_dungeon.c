@@ -1302,7 +1302,7 @@ static const u8 sPattern_Fan[] = _("Breiter Fächer auf den Gegner");
 static const u8 sPattern_Beam[] = _("Langer Strahl, der alles durchdringt");
 static const u8 sPattern_Spiral[] = _("Wirbel, der sich um dich dreht");
 static const u8 sPattern_All[] = _("Trifft jeden Gegner im Bild");
-static const u8 sPattern_Heal[] = _("Heilt ein Drittel deiner KP");
+static const u8 sPattern_Heal[] = _("Heilt dich und Helfer um 1/3");
 
 static const u8 sText_DefeatAll[] = _("Besiege alle Gegner!");
 static const u8 sText_GoalOpen[] = _("Ein Ziel fehlt noch!");
@@ -1436,7 +1436,7 @@ static const u8 sText_VictoryCount[] = _("Siege: ");
 static const u8 sText_MainMenu[] = _("Hauptmenü");
 
 static const u8 sItem_Potion[] = _("Top-Trank");
-static const u8 sItem_PotionHelp[] = _("Alle KP aufgefüllt");
+static const u8 sItem_PotionHelp[] = _("Alle KP voll, auch bei Helfern");
 static const u8 sItem_Candy[] = _("Sonderbonbon");
 static const u8 sItem_CandyHelp[] = _("Ein Level mehr");
 static const u8 sItem_Attack[] = _("Protein");
@@ -6499,6 +6499,16 @@ static void HealPlayer(u32 divisor)
     sDungeon->redrawTop = TRUE;
 }
 
+static void HealAllies(u32 divisor);
+static bool32 IsAllyHurt(void);
+
+// Healing items and Recover also heal the helpers.
+static void HealTeam(u32 divisor)
+{
+    HealPlayer(divisor);
+    HealAllies(divisor);
+}
+
 static void DropExpOrbs(struct Enemy *enemy)
 {
     u32 orbs = enemy->big ? 5 : enemy->kind == KIND_HORDE ? 1 : 2;
@@ -6904,7 +6914,7 @@ static void OpenChest(struct Pickup *chest)
     switch (item)
     {
     case CHEST_POTION:
-        HealPlayer(1);
+        HealTeam(1);
         break;
     case CHEST_LEVEL_CANDY:
         GainExp(ExpToNextLevel() - sRun.exp);
@@ -7337,6 +7347,46 @@ static u32 CalcAllyMaxHp(u32 index)
     return hp;
 }
 
+static bool32 IsAllyHurt(void)
+{
+    u32 i;
+
+    for (i = 0; i < sRun.allyCount; i++)
+    {
+        if (sDungeon->allyDamage[i] != 0)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+// A helper with a third of its HP or more gone
+static bool32 IsAllyLow(void)
+{
+    u32 i;
+
+    for (i = 0; i < sRun.allyCount; i++)
+    {
+        if (sDungeon->allyDamage[i] * 3 >= CalcAllyMaxHp(i))
+            return TRUE;
+    }
+    return FALSE;
+}
+
+static void HealAllies(u32 divisor)
+{
+    struct Dungeon *d = sDungeon;
+    u32 i, amount;
+
+    for (i = 0; i < sRun.allyCount; i++)
+    {
+        if (d->allyDamage[i] == 0)
+            continue;
+        amount = min(CalcAllyMaxHp(i) / divisor, d->allyDamage[i]);
+        d->allyDamage[i] -= amount;
+        ShowDamage(PX(d->allies[i].x), PX(d->allies[i].y), amount, DIGITS_GREEN);
+    }
+}
+
 // Helpers are lost for good when they are defeated.
 static void KnockOutAlly(u32 index)
 {
@@ -7499,7 +7549,7 @@ static void UseAttackB(void)
         HurtAllVisibleEnemies(power, type);
         break;
     case PATTERN_HEAL:
-        HealPlayer(3);
+        HealTeam(3);
         break;
     }
     d->cooldownB = effect->cooldown;
@@ -7512,7 +7562,7 @@ static bool32 ShouldUseAttackB(struct Enemy *target)
     if (!GetSetting(OPTION_AUTO_B))
         return FALSE;
     if (GetAttackPattern(sRun.attackB) == PATTERN_HEAL)
-        return sRun.hp * 3 <= sDungeon->maxHp * 2;
+        return sRun.hp * 3 <= sDungeon->maxHp * 2 || IsAllyLow();
     return target != NULL;
 }
 
@@ -8109,12 +8159,12 @@ static void UpdatePickups(void)
             }
             break;
         case PICKUP_BERRY:
-            if (distance < 16 * 16 && sRun.hp < sDungeon->maxHp)
+            if (distance < 16 * 16 && (sRun.hp < sDungeon->maxHp || IsAllyHurt()))
             {
                 pickup->active = FALSE;
                 DestroySprite(&gSprites[pickup->spriteId]);
                 PlayInfinitySE(SE_USE_ITEM);
-                HealPlayer(4);
+                HealTeam(4);
                 sDungeon->status = STATUS_NONE;
             }
             break;

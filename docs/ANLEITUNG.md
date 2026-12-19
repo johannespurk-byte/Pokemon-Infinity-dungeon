@@ -318,7 +318,7 @@ Auch die Form wechselt mit jeder Etage: verwinkelte Höhle, Räume mit Gängen, 
 | Schüsse in alle Richtungen | 8 s |
 | Wirbel, der sich um dich dreht | 8 s |
 | Trifft jeden Gegner im Bild | 10 s |
-| Heilt ein Drittel deiner KP (automatisch ab zwei Dritteln oder weniger) | 15 s |
+| Heilt ein Drittel deiner KP und ein Drittel der KP jedes Begleiters (automatisch, sobald du oder ein Begleiter ein Drittel verloren hat) | 15 s |
 
 Die Typen zählen wie gewohnt: Gelbe Schadenszahlen bedeuten „sehr effektiv“. Attacken vom Typ deines Starters machen zusätzlich 50 % mehr Schaden, nach einer Fusion die von beiden Typen.
 
@@ -392,11 +392,11 @@ Als Mega-Pokémon kommen alle vor, die eine Mega-Entwicklung haben. Sie zeigen i
 
 ## Items
 
-Besiegte Gegner lassen Erfahrungskugeln fallen und manchmal eine Beere, die ein Viertel deiner KP heilt. Kugeln in der Nähe fliegen dir zu. Was am Ende noch liegt, sammelst du beim Portal automatisch ein.
+Besiegte Gegner lassen Erfahrungskugeln fallen und manchmal eine Beere, die ein Viertel deiner KP und der KP deiner Begleiter heilt. Kugeln in der Nähe fliegen dir zu. Was am Ende noch liegt, sammelst du beim Portal automatisch ein.
 
 | Truhe | Wirkung | Chance |
 | --- | --- | --- |
-| Top-Trank | Alle KP aufgefüllt | 22 % |
+| Top-Trank | Alle KP aufgefüllt, auch die deiner Begleiter | 22 % |
 | Sonderbonbon | Ein Level mehr | 20 % |
 | Protein | Angriff +10 % | 15 % |
 | Eisen | Verteidigung +10 % | 15 % |
@@ -522,7 +522,7 @@ Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt 
 - **Helfer wählen:** Am Rastplatz entscheidest du dich für ein Pokémon. Zur Wahl stehen deine Begleiter und alle geretteten. Es hilft dir bis zum nächsten Rastplatz, die anderen bleiben zurück. Mit „Niemand“ gehst du allein weiter. Mit der Verbesserung „Zweiter Helfer“ wählst du zwei.
 - **Fangen:** Manchmal taucht ein seltenes Pokémon auf und läuft weg. Hol es ein, dann hilft es dir zusätzlich bis zum nächsten Rastplatz.
 - **Kämpfen:** Begleiter laufen neben und hinter dir und greifen von selbst an. Mehr als drei passen nicht ins Team.
-- **Lebensleiste:** Gegnerische Schüsse und Gegner, die sie berühren, verletzen Begleiter. Dann erscheint unter ihnen eine kleine Lebensleiste. Ist sie leer, ist der Begleiter besiegt und kommt nicht zurück. Auf jeder neuen Etage haben sie wieder volle KP.
+- **Lebensleiste:** Gegnerische Schüsse und Gegner, die sie berühren, verletzen Begleiter. Dann erscheint unter ihnen eine kleine Lebensleiste. Ist sie leer, ist der Begleiter besiegt und kommt nicht zurück. Heil-Attacken wie Erholung, Beeren und Top-Tränke heilen auch die Begleiter. Auf jeder neuen Etage haben sie wieder volle KP.
 - **Tages-Challenge „Keiner hilft dir“:** Hier gibt es keine Begleiter. Seltene Pokémon tauchen weder in der Höhle noch im Weltraum auf, und gefangene kommen nur in den Pokédex.
 
 Der erste Typ eines Begleiters bestimmt seine **Rolle**. Sie steht auch bei der Helferwahl:
@@ -547,6 +547,6 @@ Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst ein
 ## Tipps
 
 - Lauf immer weiter. Nach einem Treffer bist du kurz unverwundbar, nutze das zur Flucht.
-- Lass Beeren liegen, bis du sie brauchst. Bei vollen KP werden sie nicht eingesammelt.
+- Lass Beeren liegen, bis du sie brauchst. Solange du und deine Begleiter volle KP habt, werden sie nicht eingesammelt.
 - Achte bei Bossen auf das Flackern der Aura, dann bleibt dir gut eine halbe Sekunde zum Ausweichen.
 - Bekämpfe erst die kleinen Gegner und hol dir Level, bevor du dich an Pokémon mit Aura wagst.
