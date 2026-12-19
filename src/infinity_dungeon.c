@@ -139,7 +139,9 @@
 #define ATTACK_CHOICES    4 // The first one is the attack that the player already has
 #define MAX_ATTACK_POOL   80
 #define MAX_ENEMY_LEVEL   250
-#define NORMAL_MODE_FLOORS 100 // The endless mode has no end
+#define NORMAL_MODE_FLOORS 50  // The endless mode has no end
+#define NORMAL_MODE_SCALE  2   // The normal mode ends where the endless mode is at floor NORMAL_MODE_FLOORS * this
+#define NORMAL_MODE_EASY   5   // Up to this floor, the normal mode is as easy as the endless mode
 #define MAX_SPLICERS      9
 #define SPLICER_PRICE     150
 #define VICTORY_STARDUST  500
@@ -1434,7 +1436,7 @@ static const u8 sText_RarePortal[] = _("Ein seltenes Portal!");
 static const u8 sText_RarePortalHelp[] = _("Es bringt dich ");
 static const u8 sText_RarePortalHelpEnd[] = _(" Etagen weiter.");
 static const u8 sText_Victory[] = _("Geschafft!");
-static const u8 sText_VictoryLine1[] = _("Du hast alle 100 Etagen gemeistert"); // NORMAL_MODE_FLOORS
+static const u8 sText_VictoryLine1[] = _("Du hast alle 50 Etagen gemeistert"); // NORMAL_MODE_FLOORS
 static const u8 sText_VictoryLine2[] = _("und den Endboss besiegt!");
 static const u8 sText_VictoryLevel[] = _("Level ");
 static const u8 sText_VictoryDefeated[] = _(", besiegte Gegner: ");
@@ -1592,7 +1594,7 @@ static const u8 sAchievement_Tera5Help[] = _("Finde 5 Tera-Stücke in einem Vers
 static const u8 sAchievement_AllyMega[] = _("Gemeinsam stark");
 static const u8 sAchievement_AllyMegaHelp[] = _("Ein Helfer macht eine Mega-Entwicklung.");
 static const u8 sAchievement_HardBoss80[] = _("Tiefenbezwinger");
-static const u8 sAchievement_HardBoss80Help[] = _("Besiege auf Schwer einen Boss ab Etage 80.");
+static const u8 sAchievement_HardBoss80Help[] = _("Schwer: Boss ab Etage 80 oder Endboss");
 
 static const struct Achievement sAchievements[ACHIEVEMENT_COUNT] =
 {
@@ -2193,6 +2195,22 @@ static u32 GetSetting(u32 option)
 static bool32 IsDailyRun(void)
 {
     return sRunExtra.dailyGoal != 0;
+}
+
+// The normal mode is shorter, so its floors get harder faster. Daily challenges have their own length
+static u32 GetDepthScale(void)
+{
+    return sRun.normalMode && !IsDailyRun() ? NORMAL_MODE_SCALE : 1;
+}
+
+// How far the run is, for the strength of the enemies and what they leave. After an easy start,
+// the normal mode catches up, so that its last floor is like floor 100 of the endless mode.
+static u32 GetDepth(void)
+{
+    if (GetDepthScale() == 1 || sRun.floor <= NORMAL_MODE_EASY)
+        return sRun.floor;
+    return NORMAL_MODE_EASY + (sRun.floor - NORMAL_MODE_EASY) * (NORMAL_MODE_FLOORS * NORMAL_MODE_SCALE - NORMAL_MODE_EASY)
+                            / (NORMAL_MODE_FLOORS - NORMAL_MODE_EASY);
 }
 
 static bool32 HasCondition(u32 condition)
@@ -4675,13 +4693,13 @@ static void GenerateFloor(u8 theme)
     switch (layout)
     {
     case LAYOUT_CAVE:
-        GenerateCave(min(230 + sRun.floor * 4, 360));
+        GenerateCave(min(230 + GetDepth() * 4, 360));
         break;
     case LAYOUT_ROOMS:
-        GenerateRooms(min(6 + sRun.floor / 20, 9));
+        GenerateRooms(min(6 + GetDepth() / 20, 9));
         break;
     case LAYOUT_CHAMBERS:
-        GenerateChambers(min(8 + sRun.floor / 20, 11));
+        GenerateChambers(min(8 + GetDepth() / 20, 11));
         break;
     case LAYOUT_RING:
         GenerateRing();
@@ -5023,13 +5041,13 @@ static u32 GetEarlyDelay(void)
 static u32 GetFloorBlock(void)
 {
     if (sRun.area != AREA_DUNGEON) // Other areas are on the way to the next block
-        return sRun.floor / FLOORS_PER_BLOCK;
-    return (sRun.floor - 1) / FLOORS_PER_BLOCK;
+        return GetDepth() / FLOORS_PER_BLOCK;
+    return (GetDepth() - 1) / FLOORS_PER_BLOCK;
 }
 
 static u8 GetCaveTheme(void)
 {
-    u32 cave = GetFloorBlock() / (FLOORS_PER_CAVE / FLOORS_PER_BLOCK);
+    u32 cave = (sRun.area != AREA_DUNGEON ? sRun.floor : sRun.floor - 1) / FLOORS_PER_CAVE; // Real floors, not the depth
     u32 seed = sRun.evolutionSeed;
 
     // The order of the caves differs from run to run
@@ -5630,7 +5648,7 @@ static void SpawnDeepElites(u32 block, u32 level)
     u16 species;
     u8 kind;
 
-    for (count = 1 + Random() % 2 + (sRun.floor >= DEEP_FLOOR + 40); count != 0; count--)
+    for (count = 1 + Random() % 2 + (GetDepth() >= DEEP_FLOOR + 40); count != 0; count--)
     {
         cell = RandomFloorCell(10);
         group = StartGroup();
@@ -5669,7 +5687,7 @@ static void SpawnDeepElites(u32 block, u32 level)
 // All of these become more likely from floor to floor.
 static void SpawnSpecials(u32 block, u32 level)
 {
-    u32 floor = sRun.floor;
+    u32 floor = GetDepth();
     u32 cell, group;
     u16 species;
     u8 kit;
@@ -5716,11 +5734,11 @@ static u32 GetFloorLevel(void)
 {
     u32 block = GetFloorBlock();
     // The level rises on every floor. It goes on from the one before where a new block starts
-    u32 level = min(5 + block * 8 + block * block / 3 + (sRun.floor - 1) % FLOORS_PER_BLOCK * (1 + block / 3),
+    u32 level = min(5 + block * 8 + block * block / 3 + (GetDepth() - 1) % FLOORS_PER_BLOCK * (1 + block / 3),
                     MAX_ENEMY_LEVEL);
 
     if (sRun.normalMode) // It has to be possible to win
-        level = min(level, 4 + sRun.floor * 3 / 2);
+        level = min(level, 4 + GetDepth() * 3 / 2);
     if (sRun.floor < 5)
         level -= (5 - sRun.floor) / 2; // For an easier start, see GetEarlyDelay as well
     return level;
@@ -5730,12 +5748,12 @@ static void SpawnEnemies(void)
 {
     u32 i, cell, group, boss;
     u32 block = GetFloorBlock();
-    u32 count = min(9 + sRun.floor / 4, 14);
+    u32 count = min(9 + GetDepth() / 4, 14);
     u32 level = GetFloorLevel();
 
     if (IsBossFloor())
     {
-        boss = sRun.floor / BOSS_INTERVAL - 1;
+        boss = GetDepth() / BOSS_INTERVAL - 1; // The normal mode skips some, to get to the strong ones
         cell = RandomFloorCell(10);
         group = StartGroup();
         SpawnEnemy(KIND_BOSS, group, sBosses[IsFinalFloor() && !IsDailyRun() ? ARRAY_COUNT(sBosses) - 1 : boss % ARRAY_COUNT(sBosses)].species,
@@ -5857,14 +5875,14 @@ static void SpawnFinds(void)
 static void TrySpawnRarePortal(void)
 {
     struct Dungeon *d = sDungeon;
-    u32 skip = Chance(25) ? 20 : 10;
+    u32 skip = (Chance(25) ? 20 : 10) / GetDepthScale();
     u32 cell;
     s32 dx, dy;
 
     if (sRun.floor < RARE_PORTAL_MIN_FLOOR || IsBossFloor() || !Chance(3 + GetLuck()))
         return;
     if (GetLastFloor() != 0 && sRun.floor + skip >= GetLastFloor())
-        skip = 10;
+        skip = 10 / GetDepthScale();
     if (GetLastFloor() != 0 && sRun.floor + skip >= GetLastFloor())
         return;
     cell = RandomFloorCell(8);
@@ -6534,7 +6552,8 @@ static void HealTeam(u32 divisor)
 static void DropExpOrbs(struct Enemy *enemy)
 {
     u32 orbs = enemy->big ? 5 : enemy->kind == KIND_HORDE ? 1 : 2;
-    u32 value = (sRun.floor + 5) * sEnemyKinds[enemy->kind].exp * (10 + sSave.upgrades[UPGRADE_EXP]) / 100 / orbs + 1;
+    // The normal mode has half the floors, so it gives twice the experience to keep up with the enemies
+    u32 value = (GetDepth() + 5) * sEnemyKinds[enemy->kind].exp * GetDepthScale() * (10 + sSave.upgrades[UPGRADE_EXP]) / 100 / orbs + 1;
 
     for (; orbs != 0; orbs--)
     {
@@ -7031,7 +7050,7 @@ static void GainStardust(struct Enemy *enemy)
 {
     u32 amount = enemy->kind == KIND_BOSS ? 30 : enemy->kind == KIND_SHINY ? 20 : enemy->big ? 8 : 1;
 
-    amount *= (10 + sRun.floor) * (5 + sSave.upgrades[UPGRADE_STARDUST]);
+    amount *= (10 + GetDepth()) * (5 + sSave.upgrades[UPGRADE_STARDUST]);
     amount = amount * (4 + GetLuck()) / 4;
     amount = (amount + Random() % 50) / 50; // The rest counts as a chance for one more
     sSave.stardust = min(sSave.stardust + amount, MAX_STARDUST);
@@ -7128,7 +7147,7 @@ static void DefeatEnemy(struct Enemy *enemy)
     if (enemy->kind == KIND_SHINY)
         WeakenShiny(enemy);
     CheckFloorCleared();
-    if (enemy->kind == KIND_BOSS && sRun.floor >= DEEP_FLOOR && GetDifficulty() == DIFFICULTY_HARD)
+    if (enemy->kind == KIND_BOSS && GetDepth() >= DEEP_FLOOR && GetDifficulty() == DIFFICULTY_HARD)
         UnlockAchievement(ACHIEVEMENT_HARD_BOSS_80);
     if (enemy->kind == KIND_BOSS)
         GiveSplicer();
@@ -8061,7 +8080,7 @@ static void UpdateEnemy(u32 index)
     s32 playerX = PX(sDungeon->playerX);
     s32 playerY = PX(sDungeon->playerY);
     u32 distance, reach, i, j;
-    u32 shots = sEnemyKinds[enemy->kind].shots + (sRun.floor >= DEEP_FLOOR);
+    u32 shots = sEnemyKinds[enemy->kind].shots + (GetDepth() >= DEEP_FLOOR);
     s32 speed;
     u8 angle;
 
@@ -8118,7 +8137,7 @@ static void UpdateEnemy(u32 index)
             enemy->shootTimer = 71 - min(gInfinityMons[enemy->species].baseSpeed, 120) * 5 / 24 + Random() % 25 + GetEarlyDelay();
             if (HasCondition(CONDITION_RAPID_FIRE))
                 enemy->shootTimer /= 2;
-            if (sRun.floor >= DEEP_FLOOR)
+            if (GetDepth() >= DEEP_FLOOR)
                 enemy->shootTimer = enemy->shootTimer * 2 / 3;
         }
     }

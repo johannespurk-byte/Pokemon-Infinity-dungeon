@@ -21,7 +21,7 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 | Punkt | Inhalt |
 | --- | --- |
 | Fortsetzen | Weiter am letzten Rastplatz. Erscheint, sobald einer gespeichert ist |
-| Normalmodus | 100 Etagen, am Ende wartet der Endboss |
+| Normalmodus | 50 Etagen, am Ende wartet der Endboss |
 | Endlosmodus | Es geht immer weiter. Nur hier gibt es Fusionen. Öffnet sich, wenn du den Normalmodus geschafft hast |
 | Challenge | Jeden Tag eine neue Aufgabe, oder Endlosmodus mit eigenen Regeln |
 | Sternenshop | Dauerhafte Verbesserungen für Sternenstaub |
@@ -34,13 +34,13 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 
 | | Normalmodus | Endlosmodus |
 | --- | --- | --- |
-| Ende | Nach Etage 100, mit Endynalos als Endboss | Keins |
+| Ende | Nach Etage 50, mit Endynalos als Endboss | Keins |
 | Gegner | Ab Etage 11 schwächer als im Endlosmodus | Werden immer schneller stärker |
 | Fusionen und DNA-Keile | Nein | Ja |
 | Belohnung | Beim Sieg 500 Sternenstaub, beim ersten Mal dazu der Erfolg „Champion“ mit 1000 | Sternenstaub für jeden Gegner, wie im Normalmodus |
 | Rekord | Eigener Rekord je Schwierigkeit | Rekorde für jeden Typ und jede Region |
 
-**Der Endlosmodus ist am Anfang gesperrt.** Schaffe zuerst einmal alle 100 Etagen im Normalmodus, egal auf welcher Schwierigkeit. Danach bleibt er offen. Hast du noch einen älteren Versuch im Endlosmodus gespeichert, kannst du ihn mit „Fortsetzen“ weiterspielen.
+**Der Endlosmodus ist am Anfang gesperrt.** Schaffe zuerst einmal alle 50 Etagen im Normalmodus, egal auf welcher Schwierigkeit. Danach bleibt er offen. Hast du noch einen älteren Versuch im Endlosmodus gespeichert, kannst du ihn mit „Fortsetzen“ weiterspielen.
 
 In beiden Modi beginnst du mit einem von 18 zufälligen Startern oder einem gefangenen Shiny.
 
@@ -282,7 +282,7 @@ Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet 
 | alle 5 | Danach kommt ein Rastplatz: Das Spiel speichert, du bekommst volle KP und eine Truhe und wählst deinen Helfer |
 | alle 10 | Bosskampf mit Helfern |
 | alle 10 | Nach dem Boss ist die Höhle geschafft. Du fliegst durch den Weltraum zur nächsten |
-| ab 5, selten | Ein **seltenes Portal** in Orange. Es ist sofort offen und bringt dich 10 oder 20 Etagen weiter, in allen drei Modi. Es führt nie über das Ende des Normalmodus oder der Tages-Challenge hinaus. Auf der Minikarte ist es grün |
+| ab 5, selten | Ein **seltenes Portal** in Orange. Es ist sofort offen und bringt dich 10 oder 20 Etagen weiter, im Normalmodus 5 oder 10, in allen drei Modi. Es führt nie über das Ende des Normalmodus oder der Tages-Challenge hinaus. Auf der Minikarte ist es grün |
 
 ![Weltraum](images/weltraum.png)
 
@@ -290,7 +290,7 @@ Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet 
 
 ![Höhlen](images/hoehlen.png)
 
-Es gibt zehn Höhlen mit je 10 Etagen. **Die Reihenfolge ist in jedem Spiel anders.** Nach allen zehn ist der Normalmodus geschafft. Im Endlosmodus geht es von vorn los.
+Es gibt zehn Höhlen mit je 10 Etagen. **Die Reihenfolge ist in jedem Spiel anders.** Nach fünf Höhlen ist der Normalmodus geschafft. Im Endlosmodus kommen alle zehn, danach geht es von vorn los.
 
 | Höhle | Hier leben vor allem |
 | --- | --- |
@@ -353,12 +353,14 @@ Die Gegner werden **mit jeder Etage** stärker, und alle 5 Etagen tauchen stärk
 | --- | --- | --- |
 | 1 | ab 3 | ab 3 |
 | 5 | ab 9 | ab 9 |
-| 10 | ab 17 | ab 17 |
-| 20 | ab 40 | ab 34 |
-| 30 | ab 61 | ab 49 |
-| 40 | ab 89 | ab 64 |
-| 50 | ab 120 | ab 79 |
-| 100 | ab 250 | ab 154 |
+| 10 | ab 17 | ab 26 |
+| 20 | ab 40 | ab 58 |
+| 30 | ab 61 | ab 89 |
+| 40 | ab 89 | ab 121 |
+| 50 | ab 120 | ab 154, Ende |
+| 100 | ab 250 | – |
+
+Der Normalmodus ist nur halb so lang, steigt nach den ersten fünf Etagen aber schneller an. Auf Etage 50 ist er so schwer wie früher Etage 100. Dafür bringen Gegner dort mehr Sternenstaub und viel mehr Erfahrung, damit dein Level mithält, und es tauchen früher starke Arten auf. Seltene Portale springen im Normalmodus 5 oder 10 Etagen weit.
 
 Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 
@@ -370,7 +372,7 @@ Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 | Mega-Pokémon | 8 | 2,5-fache KP, mehr Schaden |
 | Legendäres Pokémon | 12 | Dreifache KP, schießt fünffach |
 | Boss | 10, 20, 30 … | Dreifache KP, kommt mit Helfern |
-| Ab Etage 80 | 80 | In allen drei Modi auf jeder Etage ein bis drei weitere Mega-, legendäre, Paradox- oder Totem-Pokémon, die Hälfte davon mit einer Horde. Alle Gegner schießen einen Schuss mehr und ein Drittel schneller |
+| Ab Etage 80 | 80, im Normalmodus 41 | In allen drei Modi auf jeder Etage ein bis drei weitere Mega-, legendäre, Paradox- oder Totem-Pokémon, die Hälfte davon mit einer Horde. Alle Gegner schießen einen Schuss mehr und ein Drittel schneller |
 
 Totem-, Mega- und legendäre Pokémon und Bosse sind zusätzlich 50 bis 60 % stärker, bei KP und Angriff. Sie haben **zwei Lebensleisten**: Die blaue Leiste über der normalen ist die zweite. Ist die erste leer, füllt sich die Lebensleiste noch einmal. Sie lassen eine Truhe und eine Beere fallen.
 
@@ -378,7 +380,7 @@ Totem-, Mega- und legendäre Pokémon und Bosse sind zusätzlich 50 bis 60 % st�
 
 ![Bosskampf](images/boss.png)
 
-Die 22 Bosse der Reihe nach: Lunastein, Sonnfel, Starmie, Bronzong, Metagross, Megalon, Jirachi, Magnezone, Maritellit, Deoxys, Anego, Pixi, Mewtu, Palkia, Dialga, Kaguron, Lunala, Solgaleo, Giratina, Rayquaza, Necrozma, Endynalos. Danach beginnt die Reihe von vorn. Im Normalmodus ist Endynalos der Boss auf Etage 100.
+Die 22 Bosse der Reihe nach: Lunastein, Sonnfel, Starmie, Bronzong, Metagross, Megalon, Jirachi, Magnezone, Maritellit, Deoxys, Anego, Pixi, Mewtu, Palkia, Dialga, Kaguron, Lunala, Solgaleo, Giratina, Rayquaza, Necrozma, Endynalos. Danach beginnt die Reihe von vorn. Im Normalmodus kommt auf den Etagen 10 bis 40 jeder zweite Boss der Reihe (Lunastein, Starmie, Metagross, Jirachi), und Endynalos ist der Boss auf Etage 50.
 
 Jeder Boss hat zwei eigene Angriffe, die er abwechselnd einsetzt. Vorher **flackert seine Aura** kurz. Unter der Hälfte seiner KP greift er öfter und härter an.
 
@@ -515,7 +517,7 @@ Die Liste im Hauptmenü zeigt, was du schon geschafft hast. Jeder Erfolg bringt 
 | Kalt erwischt | Den Boss aus einer Falle besiegen | 200 |
 | Meisterprüfung | Den Normalmodus auf Schwer schaffen | 1500 |
 | Ganz allein | Den Normalmodus ohne jeden Helfer schaffen | 1500 |
-| Tiefenbezwinger | Auf Schwer einen Boss ab Etage 80 besiegen | 800 |
+| Tiefenbezwinger | Auf Schwer einen Boss ab Etage 80 besiegen, im Normalmodus den Endboss | 800 |
 | Abkürzung | Durch ein seltenes Portal springen | 150 |
 | Kristallsammler | 5 Tera-Stücke in einem Versuch finden | 300 |
 | Gemeinsam stark | Einen Helfer mega-entwickeln | 300 |

@@ -35,6 +35,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | --- | --- |
 | Abstand der Rastplätze, Bosse und Höhlen | `FLOORS_PER_BLOCK`, `BOSS_INTERVAL`, `FLOORS_PER_CAVE` |
 | Länge des Normalmodus, Belohnung beim Sieg | `NORMAL_MODE_FLOORS`, `VICTORY_STARDUST` |
+| Schwierigkeit des kürzeren Normalmodus | `GetDepth` mit `NORMAL_MODE_SCALE` und `NORMAL_MODE_EASY`: Etage 50 ist so schwer wie Etage 100 im Endlosmodus |
 | Startlevel | `START_LEVEL` |
 | Ab wann und wie oft B gewählt wird | `SPECIAL_B_LEVEL`, `ATTACK_CHOICE_INTERVAL` |
 | Level und Stärke von A | `sLevelsA`, `sPowersA`, `sMaxMovePowersA` |
