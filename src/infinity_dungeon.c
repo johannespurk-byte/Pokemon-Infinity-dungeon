@@ -1295,6 +1295,7 @@ static const u8 sText_Luck[] = _(", Glück +");
 static const u8 sText_Shinies[] = _("Shinys: ");
 static const u8 sText_FromLevel[] = _("Ab Lv10 frei wählbar");
 static const u8 sText_ChooseAttack[] = _("Wähle deine Attacke für B!");
+static const u8 sText_ChooseBack[] = _("B: Zurück");
 static const u8 sText_Cursor[] = _("▶");
 static const u8 sText_Current[] = _("bisher");
 static const u8 sPattern_Ring[] = _("Schüsse in alle Richtungen");
@@ -8731,7 +8732,15 @@ static void DrawAttackMenu(void)
     const u8 *color;
 
     CopyToWindowPixelBuffer(WIN_MENU, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
-    Print(WIN_MENU, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, sText_ChooseAttack, 26 * 8), 2, sTextYellow, sText_ChooseAttack);
+    if (sRun.attackB != ATTACK_NONE) // B keeps the attack it has
+    {
+        Print(WIN_MENU, 8, 2, sTextYellow, sText_ChooseAttack);
+        Print(WIN_MENU, 26 * 8 - 8 - GetStringWidth(FONT_SMALL_NARROW, sText_ChooseBack, 0), 2, sTextGray, sText_ChooseBack);
+    }
+    else
+    {
+        Print(WIN_MENU, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, sText_ChooseAttack, 26 * 8), 2, sTextYellow, sText_ChooseAttack);
+    }
     for (i = 0; i < sDungeon->choiceCount; i++)
     {
         move = sDungeon->choices[i];
@@ -8869,6 +8878,14 @@ static void UpdateAttackMenu(void)
         d->menuPos = (d->menuPos + (JOY_NEW(DPAD_DOWN) ? 1 : d->choiceCount - 1)) % d->choiceCount;
         PlayInfinitySE(SE_SELECT);
         DrawAttackMenu();
+    }
+    else if (JOY_NEW(B_BUTTON) && sRun.attackB != ATTACK_NONE)
+    {
+        ClearWindowTilemap(WIN_MENU);
+        CopyBgTilemapBufferToVram(0);
+        d->phase = PHASE_PLAY;
+        PlayInfinitySE(SE_SELECT);
+        d->redrawBottom = TRUE;
     }
     else if (JOY_NEW(A_BUTTON))
     {

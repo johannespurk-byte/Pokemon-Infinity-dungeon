@@ -307,7 +307,7 @@ Auch die Form wechselt mit jeder Etage: verwinkelte Höhle, Räume mit Gängen, 
 
 - **Automatisch:** die schwächste Attacke vom Typ deines Starters, etwa alle halbe Sekunde. Schnelle Pokémon greifen etwas öfter an.
 - **A:** fünf Schüsse schnell hintereinander, die Gegner durchdringen. Nach 3 Sekunden wieder bereit. Auf Level 16 und 32 wird A stärker, oft mit einer neuen Attacke.
-- **B:** Auf Level 10 und danach alle 5 Level wählst du aus bis zu vier Attacken. Angeboten wird, was dein Pokémon auf diesem Level gelernt hat, dazu passende TM-Attacken. B löst von selbst aus, sobald es aufgeladen und ein Gegner in Reichweite ist. In den Optionen kannst du das abschalten. Bis Level 10 steht unten im Bild „Ab Lv10“.
+- **B:** Auf Level 10 und danach alle 5 Level wählst du aus bis zu vier Attacken. Angeboten wird, was dein Pokémon auf diesem Level gelernt hat, dazu passende TM-Attacken. Mit der B-Taste brichst du die Wahl ab und behältst deine bisherige Attacke. B löst von selbst aus, sobald es aufgeladen und ein Gegner in Reichweite ist. In den Optionen kannst du das abschalten. Bis Level 10 steht unten im Bild „Ab Lv10“.
 
 ![Attacke wählen](images/attackenwahl.png)
 
