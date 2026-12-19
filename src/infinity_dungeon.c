@@ -154,7 +154,7 @@
 #define TRAP_BOSS_FLOOR   6
 #define PLAYER_MAX_LEVEL  200
 #define DEEP_FLOOR        80  // Many more strong enemies from here on, in all modes
-#define ENEMY_BOOST_PERCENT 2 // Stronger enemies for each stat boost from a chest
+#define ENEMY_BOOST_PERMILLE 50 // Each stat boost of the player gives the enemies half as much of another stat
 #define MEGA_ENEMY_PERCENT  20 // Stronger enemies once the player has mega evolved
 #define RARE_PORTAL_MIN_FLOOR 5
 #define ALLY_MEGA_DONE    0x8000 // In allyStones: the helper has mega evolved
@@ -1804,12 +1804,12 @@ struct ChestItem
 
 static const struct ChestItem sChestItems[CHEST_ITEM_COUNT] =
 {
-    [CHEST_POTION]        = {sItem_Potion,  sItem_PotionHelp,  22},
-    [CHEST_LEVEL_CANDY]   = {sItem_Candy,   sItem_CandyHelp,   20},
-    [CHEST_ATTACK_BOOST]  = {sItem_Attack,  sItem_AttackHelp,  15},
-    [CHEST_DEFENSE_BOOST] = {sItem_Defense, sItem_DefenseHelp, 15},
-    [CHEST_SPEED_BOOST]   = {sItem_Speed,   sItem_SpeedHelp,   8},
-    [CHEST_HP_BOOST]      = {sItem_Hp,      sItem_HpHelp,      13},
+    [CHEST_POTION]        = {sItem_Potion,  sItem_PotionHelp,  12},
+    [CHEST_LEVEL_CANDY]   = {sItem_Candy,   sItem_CandyHelp,   26},
+    [CHEST_ATTACK_BOOST]  = {sItem_Attack,  sItem_AttackHelp,  16},
+    [CHEST_DEFENSE_BOOST] = {sItem_Defense, sItem_DefenseHelp, 16},
+    [CHEST_SPEED_BOOST]   = {sItem_Speed,   sItem_SpeedHelp,   9},
+    [CHEST_HP_BOOST]      = {sItem_Hp,      sItem_HpHelp,      14},
     [CHEST_REVIVE]        = {sItem_Revive,  sItem_ReviveHelp,  7},
 };
 
@@ -5465,41 +5465,48 @@ static void UpdateStatusSprite(u8 *spriteId, bool32 visible, u32 icon, s32 x, s3
     PlaceSprite(sprite, x, y);
 }
 
-static u32 CountStatBoosts(void)
+// The enemies keep up with a mega evolution, for HP and attack
+static u32 GetEnemyMegaPercent(void)
 {
-    return sRun.boosts[CHEST_ATTACK_BOOST] + sRun.boosts[CHEST_DEFENSE_BOOST] + sRun.boosts[CHEST_SPEED_BOOST]
-         + sRun.boosts[CHEST_HP_BOOST];
+    return sRunExtra.mega ? 100 + MEGA_ENEMY_PERCENT : 100;
 }
 
-// In percent, for HP and attack. Every stat boost of the player makes the enemies stronger,
-// and the big ones are much stronger anyway.
-// Without the bonus of the big ones
-static u32 GetEnemyBasePercent(void)
+// The stat boosts of the player make the enemies stronger in a mirrored way, by half of the boost:
+// attack gives them defense, defense gives them attack, HP gives them speed, and speed gives them HP.
+// In permille, 1000 for none.
+static u32 GetEnemyMirrorPermille(u32 boost)
 {
-    u32 percent = 100 + ENEMY_BOOST_PERCENT * CountStatBoosts();
+    u32 count = sRun.boosts[boost];
 
-    if (sRunExtra.mega) // The enemies keep up with a mega evolution
-        percent = percent * (100 + MEGA_ENEMY_PERCENT) / 100;
-    return percent;
+    if (boost == CHEST_SPEED_BOOST)
+        return 1000 + ENEMY_BOOST_PERMILLE / 2 * min(count, MAX_SPEED_BOOSTS); // The player gets only 5% from it
+    return 1000 + ENEMY_BOOST_PERMILLE * count;
 }
 
-static u32 GetEnemyPowerPercent(const struct Enemy *enemy)
+// For HP and attack. The big ones are much stronger anyway.
+static u32 GetEnemyBigPercent(const struct Enemy *enemy)
 {
-    u32 percent = GetEnemyBasePercent();
+    return enemy->big ? 150 + enemy->species % 11 : 100;
+}
 
-    if (enemy->big)
-        percent = percent * (150 + enemy->species % 11) / 100;
-    return percent;
+static u32 ApplyEnemyHpBoosts(const struct Enemy *enemy, u32 hp)
+{
+    return hp * GetEnemyMirrorPermille(CHEST_SPEED_BOOST) / 1000 * GetEnemyMegaPercent() / 100 * GetEnemyBigPercent(enemy) / 100;
+}
+
+static u32 ApplyEnemyAttackBoosts(const struct Enemy *enemy, u32 damage)
+{
+    return damage * GetEnemyMirrorPermille(CHEST_DEFENSE_BOOST) / 1000 * GetEnemyMegaPercent() / 100 * GetEnemyBigPercent(enemy) / 100;
 }
 
 static void SetEnemyStats(struct Enemy *enemy)
 {
     u16 species = enemy->species;
 
-    enemy->maxHp = min(CalcMaxHp(species, enemy->level) * sEnemyKinds[enemy->kind].hp * sEnemyHpFactors[GetDifficulty()] / 100
-                       * GetEnemyPowerPercent(enemy) / 100, 60000);
+    enemy->maxHp = min(ApplyEnemyHpBoosts(enemy, CalcMaxHp(species, enemy->level) * sEnemyKinds[enemy->kind].hp
+                                                 * sEnemyHpFactors[GetDifficulty()] / 100), 60000);
     enemy->ranged = enemy->big || gInfinityMons[species].baseSpAttack > gInfinityMons[species].baseAttack;
-    enemy->speed = CalcEnemySpeed(species);
+    enemy->speed = CalcEnemySpeed(species) * GetEnemyMirrorPermille(CHEST_HP_BOOST) / 1000;
     if (HasCondition(CONDITION_FAST))
         enemy->speed = enemy->speed * 13 / 10;
     enemy->hovers = DoesSpeciesHover(species);
@@ -7141,7 +7148,7 @@ static void DefeatEnemy(struct Enemy *enemy)
         sDungeon->goalCount++;
         DrawGoalWindow();
     }
-    if (!HasCondition(CONDITION_NO_HEALING) && (enemy->big || Random() % (6 - GetLuck()) == 0))
+    if (!HasCondition(CONDITION_NO_HEALING) && (enemy->big || Random() % (10 - GetLuck() * 2) == 0))
         SpawnPickup(PICKUP_BERRY, PX(enemy->x) + (enemy->big ? 18 : 0), PX(enemy->y), 0);
     DropExpOrbs(enemy);
     if (enemy->kind == KIND_SHINY)
@@ -7292,6 +7299,7 @@ static void HurtEnemy(u32 index, struct Projectile *shot)
     else if (IsAllyMega(attacker))
         damage = damage * 13 / 10;
     damage = damage * (10 + sRun.boosts[CHEST_ATTACK_BOOST]) * (20 + sSave.upgrades[UPGRADE_ATTACK]) / 200;
+    damage = damage * 1000 / GetEnemyMirrorPermille(CHEST_ATTACK_BOOST); // Their defense
     PlayInfinitySE(modifier > 10 ? SE_SUPER_EFFECTIVE : modifier < 10 ? SE_NOT_EFFECTIVE : SE_EFFECTIVE);
     enemy->alerted = TRUE;
     DamageEnemy(enemy, damage, modifier > 10 ? DIGITS_YELLOW : DIGITS_WHITE);
@@ -7311,7 +7319,7 @@ static void HurtPlayer(struct Enemy *enemy, u32 power)
     damage = damage * sEnemyKinds[enemy->kind].attack / (10 + sRun.boosts[CHEST_DEFENSE_BOOST]);
     damage = damage * 20 / (20 + sSave.upgrades[UPGRADE_DEFENSE]);
     damage = damage * sEnemyAttackFactors[GetDifficulty()] / 10;
-    damage = damage * GetEnemyPowerPercent(enemy) / 100;
+    damage = ApplyEnemyAttackBoosts(enemy, damage);
     if (enemy->status == STATUS_BURN)
         damage = damage * 3 / 4;
     if (HasAllyWithRole(ROLE_GUARD))
@@ -7538,7 +7546,7 @@ static void HurtAlly(u32 index, struct Enemy *enemy, u32 power)
     damage = CalcDamage(enemy->species, enemy->level, sRun.allies[index], sRun.level, power,
                         gInfinityMons[enemy->species].types[0], &modifier);
     damage = damage * sEnemyKinds[enemy->kind].attack / 10 * sEnemyAttackFactors[GetDifficulty()] / 10;
-    damage = damage * GetEnemyPowerPercent(enemy) / 100;
+    damage = ApplyEnemyAttackBoosts(enemy, damage);
     damage = damage * 10 / (10 + sRun.boosts[CHEST_DEFENSE_BOOST]);
     if (damage == 0)
         damage = 1;
@@ -9373,13 +9381,13 @@ static void DrawPauseMenu(void)
     }
     Print(WIN_PAUSE, 6, 82, sTextWhite, gStringVar4);
     x = 6 + GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0);
-    str = ConvertIntToDecimalStringN(StringCopy(gStringVar1, sText_PauseEnemies), GetEnemyBasePercent() - 100,
+    str = ConvertIntToDecimalStringN(StringCopy(gStringVar1, sText_PauseEnemies), GetEnemyMegaPercent() - 100,
                                      STR_CONV_MODE_LEFT_ALIGN, 3);
     StringCopy(str, sText_Percent);
     enemyWidth = GetStringWidth(FONT_SMALL_NARROW, gStringVar1, 0);
     if (x + 6 + enemyWidth <= 202)
     {
-        PrintPauseRight(202, 82, GetEnemyBasePercent() != 100 ? sTextYellow : sTextGray, gStringVar1);
+        PrintPauseRight(202, 82, GetEnemyMegaPercent() != 100 ? sTextYellow : sTextGray, gStringVar1);
         enemyWidth = 0;
     }
 
@@ -9393,7 +9401,7 @@ static void DrawPauseMenu(void)
     // No room next to the boosts: next to the mega evolution then, if that is short enough
     luckWidth = GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0);
     if (enemyWidth != 0 && x + 8 + enemyWidth + 8 + luckWidth <= 202)
-        PrintPauseRight(202 - luckWidth - 8, 94, GetEnemyBasePercent() != 100 ? sTextYellow : sTextGray, gStringVar1);
+        PrintPauseRight(202 - luckWidth - 8, 94, GetEnemyMegaPercent() != 100 ? sTextYellow : sTextGray, gStringVar1);
 
     Print(WIN_PAUSE, 6, 106, sRunExtra.tera ? sTextGreen : sTextWhite, GetTransformationText(TRUE));
     if (CountTeraShards() >= 2)

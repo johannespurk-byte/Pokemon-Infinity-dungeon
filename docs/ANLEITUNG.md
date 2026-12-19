@@ -97,7 +97,7 @@ Spielst du mit einem Shiny, hast du mehr Glück, solange der Versuch dauert:
 | --- | --- | --- |
 | Shiny auf einer Etage | 4 % | +2 % |
 | Seltenes Pokémon zum Einholen | 12 % | +4 % |
-| Gegner lässt eine Beere fallen | 17 % | 20, 25 und 33 % |
+| Gegner lässt eine Beere fallen | 10 % | 12,5, 17 und 25 % |
 | Sternenstaub | normal | +25 % |
 | Trank in der Truhe wird neu ausgelost | nie | 33, 66 und 99 % |
 | DNA-Keil in der Truhe (Endlosmodus) | 4 % | +2 % |
@@ -146,7 +146,7 @@ Attacken vom Tera-Typ machen das 1,5-Fache an Schaden. War es vorher schon der T
 
 **Mega hält 5 Etagen:** Die Etage, auf der du dich entwickelst, zählt als erste. Wie viele noch bleiben, steht in der Pause, zum Beispiel „Mega: Aktiv, noch 3“. Beim Betreten der fünften neuen Etage endet die Entwicklung, und ein Banner meldet „Mega-Entwicklung vorbei!“. Dein Megastein ist dann verbraucht, der Mega-Ring bleibt. Findest du in einer Truhe einen neuen Megastein, kannst du dich wieder entwickeln. Ein seltenes Portal zählt als eine Etage.
 
-**Die Gegner halten mit:** Sobald du mega-entwickelt bist, haben alle Gegner 20 % mehr KP und Angriff. Außerdem taucht dann ab Etage 2 auf jeder normalen Etage ein zusätzliches Mega-Pokémon auf. Wie stark die Gegner gerade sind, steht in der Pause unter „Gegner +N%“.
+**Die Gegner halten mit:** Sobald du mega-entwickelt bist, haben alle Gegner 20 % mehr KP und Angriff. Außerdem taucht dann ab Etage 2 auf jeder normalen Etage ein zusätzliches Mega-Pokémon auf. Solange du Mega bist, steht in der Pause „Gegner +20%“.
 
 **Tera-Stücke** gibt es viele: Jede Truhe hat eine eigene Chance auf ein Stück, das du noch nicht hast, bis du alle 18 Typen besitzt. Das erste Stück legt den Tera-Typ fest. Mit jedem weiteren kannst du in der Pause mit ◄ ► den Typ wechseln. Vor der Terakristallisierung geht das beliebig oft. Danach **verbraucht jeder Wechsel das Tera-Stück, das du gerade benutzt**: Es ist weg und kann später wieder in Truhen auftauchen. Der Wechsel heilt dich nicht.
 
@@ -376,7 +376,16 @@ Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 
 Totem-, Mega- und legendäre Pokémon und Bosse sind zusätzlich 50 bis 60 % stärker, bei KP und Angriff. Sie haben **zwei Lebensleisten**: Die blaue Leiste über der normalen ist die zweite. Ist die erste leer, füllt sich die Lebensleiste noch einmal. Sie lassen eine Truhe und eine Beere fallen.
 
-**Jeder Wert-Bonus aus einer Truhe macht alle Gegner 2 % stärker**, bei KP und Angriff. Das sind Protein, Eisen, Carbon und KP-Plus. Mit vier solchen Boni haben die Gegner also 8 % mehr. Deine Begleiter bekommen dieselben Boni. Die Mega-Entwicklung macht die Gegner noch einmal 20 % stärker. Wie viel es gerade ist, steht in der Pause.
+**Jeder Wert-Bonus aus einer Truhe stärkt die Gegner gespiegelt**, und zwar um die Hälfte deines Bonus:
+
+| Du findest | Du bekommst | Die Gegner bekommen |
+| --- | --- | --- |
+| Protein | Angriff +10 % | Verteidigung +5 %, sie nehmen also etwas weniger Schaden |
+| Eisen | Verteidigung +10 % | Angriff +5 % |
+| KP-Plus | Maximale KP +10 % | Tempo +5 % |
+| Carbon | Tempo +5 % | KP +2,5 % |
+
+Jeder Bonus bringt dir also mehr, als er den Gegnern gibt. Deine Begleiter bekommen deine Boni ebenfalls. KP und Tempo der Gegner gelten ab der nächsten Etage, Angriff und Verteidigung sofort. Die Mega-Entwicklung macht die Gegner zusätzlich 20 % stärker bei KP und Angriff.
 
 ![Bosskampf](images/boss.png)
 
@@ -404,12 +413,12 @@ Besiegte Gegner lassen Erfahrungskugeln fallen und manchmal eine Beere, die ein 
 
 | Truhe | Wirkung | Chance |
 | --- | --- | --- |
-| Top-Trank | Alle KP aufgefüllt, auch die deiner Begleiter | 22 % |
-| Sonderbonbon | Ein Level mehr | 20 % |
-| Protein | Angriff +10 % | 15 % |
-| Eisen | Verteidigung +10 % | 15 % |
-| KP-Plus | Maximale KP +10 % | 13 % |
-| Carbon | Tempo +5 %, höchstens +40 % | 8 % |
+| Top-Trank | Alle KP aufgefüllt, auch die deiner Begleiter | 12 % |
+| Sonderbonbon | Ein Level mehr | 26 % |
+| Protein | Angriff +10 % | 16 % |
+| Eisen | Verteidigung +10 % | 16 % |
+| KP-Plus | Maximale KP +10 % | 14 % |
+| Carbon | Tempo +5 %, höchstens +40 % | 9 % |
 | Beleber | Rettet dich einmal mit halben KP | 7 % |
 
 Stattdessen kann auch etwas anderes in der Truhe sein:
