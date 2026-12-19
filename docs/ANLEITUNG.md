@@ -363,7 +363,7 @@ Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 | Totem-Pokémon | 4 | Dreifache KP, kommt mit zwei Helfern |
 | Mega-Pokémon | 8 | 2,5-fache KP, mehr Schaden |
 | Legendäres Pokémon | 12 | Dreifache KP, schießt fünffach |
-| Boss | 10, 20, 30 … | Fünffache KP, kommt mit Helfern |
+| Boss | 10, 20, 30 … | Dreifache KP, kommt mit Helfern |
 | Ab Etage 80 | 80 | In allen drei Modi auf jeder Etage ein bis drei weitere Mega-, legendäre, Paradox- oder Totem-Pokémon, die Hälfte davon mit einer Horde. Alle Gegner schießen einen Schuss mehr und ein Drittel schneller |
 
 Totem-, Mega- und legendäre Pokémon und Bosse sind zusätzlich 50 bis 60 % stärker, bei KP und Angriff. Sie haben **zwei Lebensleisten**: Die blaue Leiste über der normalen ist die zweite. Ist die erste leer, füllt sich die Lebensleiste noch einmal. Sie lassen eine Truhe und eine Beere fallen.

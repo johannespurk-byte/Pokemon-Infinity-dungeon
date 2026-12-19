@@ -2156,7 +2156,7 @@ static const struct EnemyKind sEnemyKinds[KIND_COUNT] =
     [KIND_MEGA]      = {sText_MegaPrefix, sText_Mega, sAffineAnims_Small, TAG_AURA, 25, 13, 40, 3},
     [KIND_TOTEM]     = {sText_TotemPrefix, sText_Totem, sAffineAnims_Medium, TAG_AURA + 1, 30, 12, 40, 3},
     [KIND_LEGENDARY] = {NULL, sText_Legendary, sAffineAnims_Small, TAG_AURA + 2, 30, 12, 60, 5},
-    [KIND_BOSS]      = {NULL, sText_BossFight, sAffineAnims_Large, TAG_AURA + 2, 50, 10, 50, 5},
+    [KIND_BOSS]      = {NULL, sText_BossFight, sAffineAnims_Large, TAG_AURA + 2, 30, 10, 50, 5},
 };
 
 static const s8 sNeighborX[] = {0, 0, -1, 1};
