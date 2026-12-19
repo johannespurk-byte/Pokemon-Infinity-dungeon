@@ -751,6 +751,7 @@ struct Dungeon
     u8 allyHurtTimer[MAX_ALLIES];
     u8 allyBarSpriteIds[MAX_ALLIES];
     u16 bossIdleTimer; // Frames since the boss was hit, for ABILITY_EFFECT_REGENERATE
+    bool8 pinchShown;  // The banner of the ability of the player came on this floor
 };
 
 struct Run
@@ -1427,6 +1428,12 @@ static const u8 sText_PauseB[] = _("B");
 static const u8 sText_PauseNoMega[] = _("Mega: keine Form");
 static const u8 sText_PauseShards[] = _(" Stücke");
 static const u8 sText_PauseEnemies[] = _("Gegner +");
+static const u8 sPinch_Blaze[] = _("Großbrand");
+static const u8 sPinch_Torrent[] = _("Sturzbach");
+static const u8 sPinch_Overgrow[] = _("Notdünger");
+static const u8 sPinch_Swarm[] = _("Hexaplaga");
+static const u8 sPinch_Other[] = _("Kampfgeist");
+static const u8 sText_PinchBonus[] = _("-Attacken +30%");
 static const u8 sText_Percent[] = _("%");
 static const u8 sText_PauseBoostAttack[] = _("Ang+");
 static const u8 sText_PauseBoostDefense[] = _(" Vert+");
@@ -5057,6 +5064,27 @@ static u32 GetTypeBonus(u8 type)
     return own ? 15 : 10;
 }
 
+// The ability of the player: attacks of the own type do 30 % more when the HP are low
+#define PINCH_PERCENT 130
+
+static const u8 *GetPinchAbilityName(void)
+{
+    switch (sKits[sRun.kit].type)
+    {
+    case TYPE_FIRE:  return sPinch_Blaze;
+    case TYPE_WATER: return sPinch_Torrent;
+    case TYPE_GRASS: return sPinch_Overgrow;
+    case TYPE_BUG:   return sPinch_Swarm;
+    }
+    return sPinch_Other;
+}
+
+// At a third of the HP or less
+static bool32 IsInPinch(void)
+{
+    return sRun.hp != 0 && sRun.hp * 3 <= sDungeon->maxHp;
+}
+
 static u32 CalcStat(u32 base, u32 level)
 {
     return base * 2 * level / 100 + 5;
@@ -7476,6 +7504,8 @@ static void HurtEnemy(u32 index, struct Projectile *shot)
     if (shot->owner == 0)
         damage = damage * (IsBossEffectActive(ABILITY_EFFECT_NO_TYPE_BONUS) ? 10 : GetTypeBonus(shot->type)) / 10
                         * (100 - sDungeon->trapWeak) / 100;
+    if (shot->owner == 0 && shot->type == sKits[sRun.kit].type && IsInPinch())
+        damage = damage * PINCH_PERCENT / 100;
     else if (IsAllyMega(attacker))
         damage = damage * 13 / 10;
     damage = damage * (10 + sRun.boosts[CHEST_ATTACK_BOOST]) * (20 + sSave.upgrades[UPGRADE_ATTACK]) / 200;
@@ -7534,6 +7564,13 @@ static void HurtPlayer(struct Enemy *enemy, u32 power)
     else
     {
         sRun.hp -= damage;
+        if (IsInPinch() && !sDungeon->pinchShown)
+        {
+            sDungeon->pinchShown = TRUE;
+            StringCopy(StringCopy(gStringVar1, sKits[sRun.kit].name), sText_PinchBonus);
+            ShowBanner(GetPinchAbilityName(), gStringVar1, 90);
+            PlayInfinitySE(SE_M_SWAGGER);
+        }
     }
 }
 
@@ -9669,7 +9706,15 @@ static void DrawPauseMenu(void)
         str = ConvertIntToDecimalStringN(str, CountTeraShards(), STR_CONV_MODE_LEFT_ALIGN, 2);
         StringCopy(str, sText_PauseShards);
         Print(WIN_PAUSE, x, 106, sTextYellow, gStringVar1);
+        x += GetStringWidth(FONT_SMALL_NARROW, gStringVar1, 0);
     }
+    else
+    {
+        x = 6 + GetStringWidth(FONT_SMALL_NARROW, GetTransformationText(TRUE), 0);
+    }
+    // The ability of the player, green while it works
+    if (x + 8 + GetStringWidth(FONT_SMALL_NARROW, GetPinchAbilityName(), 0) <= 202)
+        PrintPauseRight(202, 106, IsInPinch() ? sTextGreen : sTextGray, GetPinchAbilityName());
     CopyWindowToVram(WIN_PAUSE, COPYWIN_GFX);
 }
 

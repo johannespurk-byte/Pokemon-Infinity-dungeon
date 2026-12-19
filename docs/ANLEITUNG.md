@@ -328,6 +328,18 @@ Auch die Form wechselt mit jeder Etage: verwinkelte Höhle, Räume mit Gängen, 
 
 Die Typen zählen wie gewohnt: Gelbe Schadenszahlen bedeuten „sehr effektiv“. Attacken vom Typ deines Starters machen zusätzlich 50 % mehr Schaden, nach einer Fusion die von beiden Typen.
 
+### Fähigkeit deines Pokémon
+
+Dein Pokémon hat eine Fähigkeit nach dem Typ deines Starters: Sinken deine KP auf **ein Drittel oder weniger**, machen Attacken dieses Typs **30 % mehr Schaden**. Wenn sie das erste Mal auf einer Etage einsetzt, zeigt ein Banner es an. In der Pause steht die Fähigkeit unten rechts, grün, solange sie wirkt.
+
+| Typ des Starters | Fähigkeit |
+| --- | --- |
+| Feuer | Großbrand |
+| Wasser | Sturzbach |
+| Pflanze | Notdünger |
+| Käfer | Hexaplaga |
+| alle anderen | Kampfgeist |
+
 ## Statuseffekte
 
 Manche Treffer hinterlassen einen Statuseffekt. Das gilt für Gegner und für dich. Ein kleines Symbol über dem Pokémon zeigt ihn an.

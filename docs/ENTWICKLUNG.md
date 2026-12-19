@@ -50,6 +50,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | Wie starke Arten auf welcher Etage vorkommen | `sEnemyStatTotals` |
 | Bosse, ihre drei Angriffe (der dritte ab der zweiten Leiste) und ihre Fähigkeit | `sBosses` |
 | Ablauf der Boss-Angriffe | `UpdateBossAttack`, Pause dazwischen in `UpdateBoss` |
+| Fähigkeit des Spielers (+30 % bei wenig KP) | `GetPinchAbilityName`, `IsInPinch`, `PINCH_PERCENT` in `HurtEnemy` |
 | Fähigkeiten der Bosse: Name, Text, Wirkung | `sBossAbilities`, abgefragt mit `HasBossEffect` und `IsBossEffectActive`; Schaden in `ApplyBossDefense` |
 | Statuseffekte: Chance, Dauer, Schaden | `sStatuses` |
 | Rollen der Begleiter | `sTypeRoles`, `sRoles`, `HEAL_INTERVAL` |
