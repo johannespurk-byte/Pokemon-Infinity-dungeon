@@ -454,7 +454,7 @@ Als Mega-Pokémon kommen alle vor, die eine Mega-Entwicklung haben. Sie zeigen i
 
 ## Items
 
-Besiegte Gegner lassen Erfahrungskugeln fallen und manchmal eine Beere, die ein Viertel deiner KP und der KP deiner Begleiter heilt. Kugeln in der Nähe fliegen dir zu. Was am Ende noch liegt, sammelst du beim Portal automatisch ein.
+Besiegte Gegner lassen Erfahrungskugeln fallen (auf höheren Etagen und bei starken Gegnern mehr) und manchmal eine Beere, die ein Viertel deiner KP und der KP deiner Begleiter heilt. Kugeln in der Nähe fliegen dir zu. Was am Ende noch liegt, sammelst du beim Portal automatisch ein.
 
 | Truhe | Wirkung | Chance |
 | --- | --- | --- |

@@ -6738,11 +6738,13 @@ static void HealTeam(u32 divisor)
     HealAllies(divisor);
 }
 
+#define EXP_PERCENT 50 // Of the experience the enemies would give
+
 static void DropExpOrbs(struct Enemy *enemy)
 {
     u32 orbs = enemy->big ? 5 : enemy->kind == KIND_HORDE ? 1 : 2;
     // The normal mode has half the floors, so it gives twice the experience to keep up with the enemies
-    u32 value = (GetDepth() + 5) * sEnemyKinds[enemy->kind].exp * GetDepthScale() * (10 + sSave.upgrades[UPGRADE_EXP]) / 100 / orbs + 1;
+    u32 value = (GetDepth() + 5) * sEnemyKinds[enemy->kind].exp * GetDepthScale() * (10 + sSave.upgrades[UPGRADE_EXP]) * EXP_PERCENT / 10000 / orbs + 1;
 
     for (; orbs != 0; orbs--)
     {

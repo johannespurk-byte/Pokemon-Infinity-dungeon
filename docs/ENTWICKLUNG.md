@@ -55,6 +55,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | Statuseffekte: Chance, Dauer, Schaden | `sStatuses` |
 | Rollen der Begleiter | `sTypeRoles`, `sRoles`, `HEAL_INTERVAL` |
 | Erfolge | `sAchievements`, ausgelöst mit `UnlockAchievement` |
+| Erfahrung pro Gegner (zurzeit 50 %) | `EXP_PERCENT` in `DropExpOrbs` |
 | Preis der Starter im Pokédex | `GetDexPrice` |
 | Farben der Minikarte | `MAP_COLOR_FLOOR` und die Werte daneben |
 | Inhalt der Truhen | `sChestItems`, `OpenChest` |
