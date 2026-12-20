@@ -8119,7 +8119,7 @@ static void ShootBossRing(struct Enemy *boss, u32 shots, u8 angle)
     PlayInfinitySE(GetKitOfType(gInfinityMons[boss->species].types[0])->sfx);
     for (i = 0; i < shots; i++)
         ShootProjectile(boss->x, boss->y, angle + i * 256 / shots, 0x160, POWER_ENEMY_SHOT,
-                        gInfinityMons[boss->species].types[0], 100, FALSE, FALSE, 0);
+                        gInfinityMons[boss->species].types[0], 100, FALSE, FALSE, boss - sDungeon->enemies);
 }
 
 // A ring of 16 directions, three of them left out
@@ -8133,20 +8133,27 @@ static void ShootShockwave(struct Enemy *boss)
     {
         if ((i + 16 - gap) % 16 < 3)
             continue;
-        ShootProjectile(boss->x, boss->y, i * 16, 0x200, POWER_ENEMY_SHOT, gInfinityMons[boss->species].types[0], 70, FALSE, FALSE, 0);
+        ShootProjectile(boss->x, boss->y, i * 16, 0x200, POWER_ENEMY_SHOT, gInfinityMons[boss->species].types[0], 70, FALSE, FALSE, boss - sDungeon->enemies);
     }
 }
 
 // A slow shot that appears somewhere near the player and drifts on
 static void DropMeteor(struct Enemy *boss)
 {
-    s32 x = PX(sDungeon->playerX) - 64 + Random() % 129;
-    s32 y = PX(sDungeon->playerY) - 48 + Random() % 97;
+    u32 tries;
+    s32 x, y;
 
-    if (IsSolidAt(x, y) || DistanceSquared(x, y, PX(sDungeon->playerX), PX(sDungeon->playerY)) < 20 * 20)
+    for (tries = 0; tries < 12; tries++) // Walls and places too close to the player do not count
+    {
+        x = PX(sDungeon->playerX) - 64 + Random() % 129;
+        y = PX(sDungeon->playerY) - 48 + Random() % 97;
+        if (!IsSolidAt(x, y) && DistanceSquared(x, y, PX(sDungeon->playerX), PX(sDungeon->playerY)) >= 28 * 28)
+            break;
+    }
+    if (tries == 12)
         return;
     PlayInfinitySE(SE_BALL_BOUNCE_1);
-    ShootProjectile(Q_8(x), Q_8(y), Random(), 0x90, POWER_ENEMY_SHOT, gInfinityMons[boss->species].types[0], 90, FALSE, FALSE, 0);
+    ShootProjectile(Q_8(x), Q_8(y), Random(), 0x90, POWER_ENEMY_SHOT, gInfinityMons[boss->species].types[0], 90, FALSE, FALSE, boss - sDungeon->enemies);
 }
 
 // Weaker copies of the boss itself
@@ -8175,7 +8182,7 @@ static void ShootBlackHole(struct Enemy *boss)
     for (i = 0; i < 11; i++)
     {
         ShootProjectile(sDungeon->playerX + Cos(angle, 88) * 256, sDungeon->playerY + Sin(angle, 88) * 256,
-                        angle + 128, 0x120, POWER_ENEMY_SHOT, gInfinityMons[boss->species].types[0], 70, FALSE, FALSE, 0);
+                        angle + 128, 0x120, POWER_ENEMY_SHOT, gInfinityMons[boss->species].types[0], 70, FALSE, FALSE, boss - sDungeon->enemies);
         angle += 18;
     }
 }
@@ -8219,7 +8226,7 @@ static bool32 UpdateBossFlight(struct Enemy *boss, u32 step)
         boss->x += Q_8(6) * direction;
         if (step % 8 == 0)
             ShootProjectile(boss->x, boss->y, step % 16 == 0 ? 64 : 192, 0x180, POWER_ENEMY_SHOT,
-                            gInfinityMons[boss->species].types[0], 60, FALSE, FALSE, 0);
+                            gInfinityMons[boss->species].types[0], 60, FALSE, FALSE, boss - sDungeon->enemies);
     }
     else
     {
@@ -8248,8 +8255,8 @@ static bool32 UpdateBossAttack(struct Enemy *boss)
     case BOSS_ATTACK_SPIRAL:
         if (step >= BOSS_WARNING && step % (weak ? 5 : 7) == 0)
         {
-            ShootProjectile(boss->x, boss->y, step * 3, 0x1A0, POWER_ENEMY_SHOT, type, 60, FALSE, FALSE, 0);
-            ShootProjectile(boss->x, boss->y, step * 3 + 128, 0x1A0, POWER_ENEMY_SHOT, type, 60, FALSE, FALSE, 0);
+            ShootProjectile(boss->x, boss->y, step * 3, 0x1A0, POWER_ENEMY_SHOT, type, 60, FALSE, FALSE, boss - sDungeon->enemies);
+            ShootProjectile(boss->x, boss->y, step * 3 + 128, 0x1A0, POWER_ENEMY_SHOT, type, 60, FALSE, FALSE, boss - sDungeon->enemies);
         }
         return step < BOSS_WARNING + 100;
     case BOSS_ATTACK_TELEPORT:
@@ -8269,7 +8276,7 @@ static bool32 UpdateBossAttack(struct Enemy *boss)
         {
             d->bossAngle = AngleTo(PX(boss->x), PX(boss->y), PX(d->playerX), PX(d->playerY));
             for (i = 0; i < 5; i++)
-                ShootProjectile(boss->x, boss->y, d->bossAngle - 28 + i * 14, 0x1C0, POWER_ENEMY_SHOT, type, 80, FALSE, FALSE, 0);
+                ShootProjectile(boss->x, boss->y, d->bossAngle - 28 + i * 14, 0x1C0, POWER_ENEMY_SHOT, type, 80, FALSE, FALSE, boss - sDungeon->enemies);
         }
         return step < (weak ? 139 : 69);
     case BOSS_ATTACK_CHARGE:
