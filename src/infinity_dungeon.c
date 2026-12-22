@@ -739,6 +739,7 @@ struct Dungeon
     bool8 confirmFusion;
     bool8 fusionSwap;   // In the preview of a fusion
     u8 pauseSpriteId;   // The picture in the pause menu
+    u8 pauseTeraType;   // The tera type when the pause began
     u8 trapSlow;        // Less speed in percent, from traps, until the next floor
     u8 trapWeak;        // Less attack in percent, the same
     bool8 strongPoison; // From a trap
@@ -5102,6 +5103,9 @@ static u32 CalcPlayerMaxHp(void)
          * (20 + sSave.upgrades[UPGRADE_HP]) / (HasCondition(CONDITION_FRAGILE) ? 40 : 20);
 }
 
+// Every hit takes at least this much
+#define MIN_DAMAGE 2
+
 static u32 CalcDamage(u16 attacker, u32 attackerLevel, u16 defender, u32 defenderLevel, u32 power, u8 type, u32 *modifier)
 {
     const struct InfinityMon *atk = GetInfinityMon(attacker);
@@ -5124,7 +5128,7 @@ static u32 CalcDamage(u16 attacker, u32 attackerLevel, u16 defender, u32 defende
     damage = damage * (85 + Random() % 16) / 100;
     if (HasCondition(CONDITION_GLASS))
         damage *= 2;
-    return damage != 0 ? damage : 1;
+    return max(damage, MIN_DAMAGE);
 }
 
 static bool32 DoesSpeciesHover(u16 species)
@@ -5226,14 +5230,14 @@ static u16 GetBaseMoveA(void)
     return moves[tier];
 }
 
-// Attacks take the type of a tera shard or of a fusion, so that they keep the bonus of the type.
+// Attacks take the type of a tera shard, or the first type of a fusion.
 static u8 GetPlayerAttackType(void)
 {
     u8 type = sKits[sRun.kit].type;
 
     if (sRunExtra.tera && sRunExtra.teraType != 0)
         return sKits[sRunExtra.teraType - 1].type;
-    if (sRunExtra.fusion != MON_NONE && type != sPlayerTypes[0] && type != sPlayerTypes[1])
+    if (sRunExtra.fusion != MON_NONE)
         return sPlayerTypes[0];
     return type;
 }
@@ -7482,7 +7486,7 @@ static u32 ApplyBossDefense(struct Enemy *boss, u32 damage, u8 type, u32 modifie
         damage = damage * 3 / 4;
     if (HasBossEffect(boss, ABILITY_EFFECT_STURDY))
         damage = min(damage, boss->maxHp / 4);
-    return max(damage, 1);
+    return max(damage, MIN_DAMAGE);
 }
 
 static void HurtEnemy(u32 index, struct Projectile *shot)
@@ -7512,6 +7516,7 @@ static void HurtEnemy(u32 index, struct Projectile *shot)
         damage = damage * 13 / 10;
     damage = damage * (10 + sRun.boosts[CHEST_ATTACK_BOOST]) * (20 + sSave.upgrades[UPGRADE_ATTACK]) / 200;
     damage = damage * 1000 / GetEnemyMirrorPermille(CHEST_ATTACK_BOOST); // Their defense
+    damage = max(damage, MIN_DAMAGE);
     if (enemy->kind == KIND_BOSS)
         damage = ApplyBossDefense(enemy, damage, shot->type, modifier);
     PlayInfinitySE(modifier > 10 ? SE_SUPER_EFFECTIVE : modifier < 10 ? SE_NOT_EFFECTIVE : SE_EFFECTIVE);
@@ -7539,8 +7544,7 @@ static void HurtPlayer(struct Enemy *enemy, u32 power)
         damage = damage * 3 / 4;
     if (HasAllyWithRole(ROLE_GUARD))
         damage = damage * 4 / 5;
-    if (damage == 0)
-        damage = 1;
+    damage = max(damage, MIN_DAMAGE);
     ShowDamage(PX(sDungeon->playerX), PX(sDungeon->playerY), damage, DIGITS_RED);
     PlayInfinitySE(SE_EFFECTIVE);
     sDungeon->hurtTimer = 36;
@@ -7772,8 +7776,7 @@ static void HurtAlly(u32 index, struct Enemy *enemy, u32 power)
     if (HasBossEffect(enemy, ABILITY_EFFECT_STRONGER_SHOTS) || (!enemy->extraBar && HasBossEffect(enemy, ABILITY_EFFECT_BEAST_BOOST)))
         damage = damage * 5 / 4;
     damage = damage * 10 / (10 + sRun.boosts[CHEST_DEFENSE_BOOST]);
-    if (damage == 0)
-        damage = 1;
+    damage = max(damage, MIN_DAMAGE);
     ShowDamage(PX(ally->x), PX(ally->y), damage, DIGITS_RED);
     d->allyHurtTimer[index] = 30;
     d->allyDamage[index] = min(d->allyDamage[index] + damage, 0xFFFF);
@@ -9791,12 +9794,16 @@ static void OpenPause(void)
     CopyBgTilemapBufferToVram(0);
     DrawPauseHelp();
     CreatePausePicture();
+    sDungeon->pauseTeraType = sRunExtra.teraType;
     sDungeon->phase = PHASE_PAUSE;
 }
 
 static void ClosePause(void)
 {
     DestroyPausePicture();
+    // Once terastallized, the shard in use is spent when leaving with another one
+    if (sRunExtra.tera && sDungeon->pauseTeraType != 0 && sRunExtra.teraType != sDungeon->pauseTeraType)
+        sRunExtra2.teraShards &= ~(1 << (sDungeon->pauseTeraType - 1));
     ClearWindowTilemap(WIN_PAUSE);
     DrawGoalWindow();
     CopyBgTilemapBufferToVram(0);
@@ -9805,7 +9812,7 @@ static void ClosePause(void)
 }
 
 // Another one of the tera shards that were found. Does not heal like terastallizing does.
-// Once terastallized, the shard in use is spent when changing to another one.
+// Once terastallized, the shard in use is spent in ClosePause.
 static void ChangeTeraType(s32 step)
 {
     s32 count = ARRAY_COUNT(sKits);
@@ -9821,8 +9828,6 @@ static void ChangeTeraType(s32 step)
         if (sRunExtra2.teraShards & (1 << type))
             break;
     }
-    if (sRunExtra.tera)
-        sRunExtra2.teraShards &= ~(1 << old);
     sRunExtra.teraType = type + 1;
     PlayInfinitySE(SE_SELECT);
     if (sRunExtra.tera)

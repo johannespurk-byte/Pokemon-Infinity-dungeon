@@ -102,7 +102,7 @@ Schillernde Pokémon haben keine eigenen Bilder: `LoadInfinityShinyPalette` rech
 
 Das Pokémon des Spielers steht in `gInfinityPlayerMon`, ob verschmolzen oder nicht. Funktionen, die eine Nummer erwarten, bekommen dafür `MON_PLAYER` und lesen die Werte mit `GetInfinityMon`. `FuseInfinityMons` mischt Werte, Typen und Namen, `LoadInfinityFusionPalette` die Farben. Nach jeder Änderung an `sRun.species` oder `sRunExtra.fusion` muss `UpdatePlayerMon` laufen, im Dungeon am besten über `RenewPlayerSprite`.
 
-Die Werte der Mega-Formen stehen in `sMegas`, die Datei erzeugt `infinity_dungeon_mons.py`. Gibt es mehrere, zählt die erste. `FusePlayerMon` mischt Mega-Form und Fusion, danach setzt `UpdatePlayerMon` den Tera-Typ. `sPlayerTypes` behält die Typen davor. `TryTransform` prüft, ob es so weit ist.
+Die Werte der Mega-Formen stehen in `sMegas`, die Datei erzeugt `infinity_dungeon_mons.py`. Gibt es mehrere, zählt die erste. `FusePlayerMon` mischt Mega-Form und Fusion, danach setzt `UpdatePlayerMon` den Tera-Typ. `sPlayerTypes` behält die Typen davor. `GetPlayerAttackType` gibt Attacke A den Tera-Typ oder nach einer Fusion `sPlayerTypes[0]`. `OpenPause` merkt sich den Tera-Typ in `pauseTeraType`, `ClosePause` verbraucht das alte Stück, wenn der Typ ein anderer ist. `MIN_DAMAGE` (2) ist der kleinste Schaden eines Treffers. `TryTransform` prüft, ob es so weit ist.
 
 ## Spielstand
 

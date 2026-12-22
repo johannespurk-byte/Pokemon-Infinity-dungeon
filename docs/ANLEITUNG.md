@@ -132,7 +132,7 @@ Beides geht im Normalmodus, im Endlosmodus und in Challenges. Du brauchst dafür
 | Wirkung | Neue Gestalt, deutlich bessere Werte, manchmal ein anderer Typ | Dein Pokémon hat nur noch den Typ des Tera-Stücks, und Attacken dieses Typs sind stärker |
 | Zu erkennen an | Violette Flammen | Kristallfarbe und Kristall über dem Kopf |
 | Dauer | 5 Etagen, die Etage der Entwicklung mitgezählt. Danach ist der Megastein verbraucht | Bis zum Ende des Laufs |
-| Gegenleistung | Alle Gegner werden 20 % stärker, und auf jeder Etage wartet ein Mega-Rivale | Wechselst du danach den Typ, ist das benutzte Tera-Stück weg |
+| Gegenleistung | Alle Gegner werden 20 % stärker, und auf jeder Etage wartet ein Mega-Rivale | Verlässt du die Pause danach mit einem anderen Typ, ist das vorher benutzte Tera-Stück weg |
 
 So geht es:
 
@@ -148,7 +148,7 @@ Attacken vom Tera-Typ machen das 1,5-Fache an Schaden. War es vorher schon der T
 
 **Die Gegner halten mit:** Sobald du mega-entwickelt bist, haben alle Gegner 20 % mehr KP und Angriff. Außerdem taucht dann ab Etage 2 auf jeder normalen Etage ein zusätzliches Mega-Pokémon auf. Solange du Mega bist, steht in der Pause „Gegner +20%“.
 
-**Tera-Stücke** gibt es viele: Jede Truhe hat eine eigene Chance auf ein Stück, das du noch nicht hast, bis du alle 18 Typen besitzt. Das erste Stück legt den Tera-Typ fest. Mit jedem weiteren kannst du in der Pause mit ◄ ► den Typ wechseln. Vor der Terakristallisierung geht das beliebig oft. Danach **verbraucht jeder Wechsel das Tera-Stück, das du gerade benutzt**: Es ist weg und kann später wieder in Truhen auftauchen. Der Wechsel heilt dich nicht.
+**Tera-Stücke** gibt es viele: Jede Truhe hat eine eigene Chance auf ein Stück, das du noch nicht hast, bis du alle 18 Typen besitzt. Das erste Stück legt den Tera-Typ fest. Mit jedem weiteren kannst du in der Pause mit ◄ ► den Typ wechseln. Vor der Terakristallisierung geht das beliebig oft. Danach **verbrauchst du das Tera-Stück, mit dem du die Pause geöffnet hast, erst beim Verlassen der Pause mit einem anderen Typ**. In der Pause kannst du dir also alle Typen in Ruhe ansehen. Kehrst du zum alten Typ zurück, bevor du START drückst, geht nichts verloren. Ein verbrauchtes Stück kann später wieder in Truhen auftauchen. Der Wechsel heilt dich nicht.
 
 **Helfer** mit einer Mega-Form entwickeln sich ebenfalls, wenn du ihren Megastein in einer Truhe findest. Er heißt dann „Für deinen Helfer …“. Bis zu drei solche Steine kannst du tragen. Der Helfer muss ganz entwickelt sein, und du brauchst das Mega-Level. Ein Mega-Helfer trifft 30 % härter und hält 30 % mehr aus. Auch bei Helfern hält die Mega-Entwicklung 5 Etagen, danach ist ihr Stein verbraucht.
 
@@ -168,7 +168,7 @@ So geht es:
 2. Wähle es bei „Wer hilft dir?“ aus und drücke **SELECT**.
 3. Du siehst Name, Typen und Grundwerte der Fusion. Mit ◄ ► tauschst du das **Hauptpokémon**: Es gibt Körper, ersten Typ und den Anfang des Namens. Aus Xatu + Eisenrad wird so „Xanrad“, aus Eisenrad + Xatu „Eisetu“. A verschmilzt, B geht zurück.
 
-Am Sprite erkennst du die Fusion: Der Körper kommt vom Hauptpokémon, der Kopf vom anderen, die Farben sind gemischt. Ändert die Fusion deinen Typ, nehmen die automatischen Schüsse und Attacke A den neuen ersten Typ an. Hat ein Teil der Fusion eine Mega-Form, kann sich die Fusion auch mega-entwickeln.
+Am Sprite erkennst du die Fusion: Der Körper kommt vom Hauptpokémon, der Kopf vom anderen, die Farben sind gemischt. Die automatischen Schüsse und Attacke A nehmen immer den ersten Typ der Fusion an, also den des Hauptpokémon. Das gilt auch, wenn dein alter Typ noch der zweite Typ der Fusion ist. Hat ein Teil der Fusion eine Mega-Form, kann sich die Fusion auch mega-entwickeln.
 
 ![Fusion](images/fusion.png)
 
@@ -326,7 +326,7 @@ Auch die Form wechselt mit jeder Etage: verwinkelte Höhle, Räume mit Gängen, 
 | Trifft jeden Gegner im Bild | 10 s |
 | Heilt ein Drittel deiner KP und ein Drittel der KP jedes Begleiters (automatisch, sobald du oder ein Begleiter ein Drittel verloren hat) | 15 s |
 
-Die Typen zählen wie gewohnt: Gelbe Schadenszahlen bedeuten „sehr effektiv“. Attacken vom Typ deines Starters machen zusätzlich 50 % mehr Schaden, nach einer Fusion die von beiden Typen.
+Die Typen zählen wie gewohnt: Gelbe Schadenszahlen bedeuten „sehr effektiv“. Attacken vom Typ deines Starters machen zusätzlich 50 % mehr Schaden, nach einer Fusion die von beiden Typen. Jeder Treffer zieht mindestens 2 KP ab, bei dir, deinen Helfern und den Gegnern. Nur die Boss-Fähigkeiten Schwebe und Telepathie können Treffer ganz abwehren.
 
 ### Fähigkeit deines Pokémon
 
