@@ -144,13 +144,13 @@ class Song:
                     t["notes"].append((bar * 16 + i, (j - i) * .9, k, velocity))
                 i = j
 
-    def drums(self, volume, lines, fill=None, bars=None):
-        """lines: {drum: 16 steps}, x loud, o soft. fill replaces them in every 8th bar."""
+    def drums(self, volume, lines, fill=None, bars=None, every4=None):
+        """lines: {drum: 16 steps}, x loud, o soft. fill replaces them in every 8th bar, every4 in every other 4th."""
         t = self.track(DRUMS, volume)
         for bar in range(len(self.chords)):
             if bars and bar not in bars:
                 continue
-            use = fill if fill and bar % 8 == 7 else lines
+            use = fill if fill and bar % 8 == 7 else every4 if every4 and bar % 4 == 3 else lines
             if bar % 8 == 0 and fill:
                 t["notes"].append((bar * 16, 4, CRASH, 80))
             for drum, steps in use.items():
@@ -176,7 +176,7 @@ class Song:
                 now = time
             return b"MTrk" + struct.pack(">I", len(data)) + data
 
-        tempo = round(60000000 / self.bpm)
+        tempo = round(60000000 / (self.bpm * FASTER))
         meta = [(0, 0, b"\xFF\x58\x04\x04\x02\x18\x08"), (0, 1, b"\xFF\x51\x03" + tempo.to_bytes(3, "big")),
                 (0, 2, b"\xFF\x06\x01["), (end, 0, b"\xFF\x06\x01]"), (end, 9, b"\xFF\x2F\x00")]
         chunks = [chunk(meta)]
@@ -199,10 +199,18 @@ class Song:
             f.write(b"MThd" + struct.pack(">IHHH", 6, 1, len(chunks), 24) + b"".join(chunks))
 
 
-# A driving beat for every floor: the kick on each beat, the snare on 2 and 4, 16th hats
-BEAT = {KICK: "x...x...x...x.x.", SNARE: "....x.......x...", CLAP: "....x.......x...", HAT: "oxoxoxoxoxoxoxox", OPEN_HAT: "..o...o...o...o."}
-FILL = {KICK: "x...x...x.x.x.x.", SNARE: "....x...x.xxxxxx", TOM: "..........x.x...", HAT: "oxoxoxox........"}
-PUMP = "1818181818185858"  # 16th bass that pumps with the beat
+# Techno for every floor: the kick on each beat, a clap on 2 and 4, the open hat on the offbeat and closed hats
+# between them. So that there are seldom more than two drums at once, which leaves channels to the rest.
+BEAT = {KICK: "x...x...x...x...", CLAP: "....x.......x...", HAT: ".o.o.o.o.o.o.o.o", OPEN_HAT: "..x...x...x...x."}
+# Every 4th bar the kick doubles at the end, and a snare roll leads into every 8th
+BEAT2 = {KICK: "x...x...x...x.xx", CLAP: "....x.......x...", HAT: ".o.o.o.o.o.o.o.o", OPEN_HAT: "..x...x...x...x."}
+FILL = {KICK: "x...x...x...x...", SNARE: "..o...o.x.x.xxxx", CLAP: "....x.......x...", HAT: ".o.o.o.o........"}
+ROLL = ".111.181.111.185"  # Rolling bass: three 16ths after each kick
+PUMP = ROLL
+BOSS_BEAT = {KICK: "x...x...x...x.x.", CLAP: "....x.......x...", HAT: ".o.o.o.o.o.o.o.o", OPEN_HAT: "..x...x...x...x.",
+             SNARE: "..............oo"}
+BOSS_FILL = {KICK: "x...x...x.x.x.x.", SNARE: "x.o.x.o.x.xxxxxx", HAT: ".o.o.o.o........"}
+FASTER = 1.07  # Everything a little faster than the tempo written down
 
 
 def title():
@@ -216,7 +224,7 @@ def title():
     s.bass(SYNTH_BASS, 94, PUMP, 33)
     s.arp(SQUARE2, 46, "01234321", 62, pan=40)
     s.stars(SQUARE1, 40, 76, pan=92)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -231,7 +239,7 @@ def meteor():
     s.bass(SYNTH_BASS, 98, PUMP, 28)
     s.arp(SQUARE2, 42, "0120120134010120", 64, step=1, pan=40)
     s.arp(WAVE, 44, "2...1...2...3...", 52, step=1, pan=88, gate=2.5)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -246,7 +254,7 @@ def moon():
     s.bass(SYNTH_BASS, 86, PUMP, 33)
     s.arp(WAVE, 40, "0.2.1.3.", 57, pan=88)
     s.stars(SQUARE1, 36, 79, pan=36, per_bar=2, seed=3)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -261,7 +269,7 @@ def crystal():
     s.arp(WAVE, 34, "4...3...", 69, pan=96, gate=2)
     s.stars(SQUARE1, 38, 81, pan=24, seed=11)
     s.bass(SYNTH_BASS, 88, PUMP, 35)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -274,7 +282,7 @@ def station():
     s.arp(SQUARE2, 42, "0213021302130213", 60, step=1, pan=36)
     s.arp(WAVE, 34, "..3...3...3...4.", 72, step=1, pan=96)
     s.pad(CHOIR, 48, 60)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -290,7 +298,7 @@ def space():
     s.arp(HARP, 66, "01234321", 53, pan=44, velocity=76, gate=1)
     s.arp(WAVE, 32, "5...4...", 70, pan=92, gate=2)
     s.bass(SYNTH_BASS, 84, PUMP, 33)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -305,7 +313,7 @@ def rest():
     s.bass(SYNTH_BASS, 90, PUMP, 43)
     s.arp(SQUARE2, 26, "..3...4.", 60, pan=92)
     s.stars(SQUARE1, 34, 79, pan=24, per_bar=2, seed=9)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -318,8 +326,7 @@ def boss():
     s.bass(GUITAR, 62, "1.1.1.1.1.1.1.5.", 38, pan=44)
     s.bass(SYNTH_BASS, 96, "1111811118111181", 26)
     s.arp(SQUARE2, 44, "0121012101210121", 69, step=1, pan=90)
-    s.drums(94, {KICK: "x.x...x.x.x...x.", SNARE: "....x.......x..o", HAT: "x.o.x.o.x.o.x.o."},
-            {KICK: "x.x.x.x.x.x.x.x.", SNARE: "x...x...x.x.xxxx", TOM: "..x...x........."})
+    s.drums(96, BOSS_BEAT, BOSS_FILL)
     s.track(TIMPANI, 80)["notes"] = [(p, 3, 38 if p < 48 else 45, 100) for p in (0, 6, 12, 16, 22, 24, 28, 30)]
     s.save()
 
@@ -335,7 +342,7 @@ def nebula():
     s.arp(WAVE, 36, "0.1.2.1.", 57, pan=96, gate=1.5)
     s.stars(SQUARE1, 36, 79, pan=90, seed=21)
     s.bass(SYNTH_BASS, 94, PUMP, 33)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -350,7 +357,7 @@ def comet():
     s.stars(SQUARE1, 34, 83, pan=80, per_bar=2, seed=33)
     s.pad(CHOIR, 46, 52)
     s.bass(SYNTH_BASS, 100, PUMP, 28)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -366,7 +373,7 @@ def galaxy():
     s.arp(SQUARE2, 28, "3...2...", 69, pan=88, gate=2)
     s.stars(SQUARE1, 38, 81, pan=24, per_bar=3, seed=45)
     s.bass(SYNTH_BASS, 90, PUMP, 33)
-    s.drums(96, BEAT, FILL)
+    s.drums(96, BEAT, FILL, every4=BEAT2)
     s.save()
 
 
@@ -380,8 +387,7 @@ def boss2():
     s.bass(SYNTH_BASS, 96, "1111811118111151", 24)
     s.arp(SQUARE2, 42, "0120012001200121", 67, step=1, pan=40)
     s.pad(CHOIR, 50, 55, bars=range(2, 18))
-    s.drums(94, {KICK: "x.x.x...x.x.x...", SNARE: "....x.......x.x.", HAT: "x.o.x.o.x.o.x.o."},
-            {KICK: "x.x.x.x.x.x.x.x.", SNARE: "x.x.x.x.x.xxxxxx", TOM: "..x...x........."})
+    s.drums(96, BOSS_BEAT, BOSS_FILL)
     s.track(TIMPANI, 80)["notes"] = [(p, 3, 36, 100) for p in (0, 4, 8, 12, 16, 20, 24, 26, 28, 30)]
     s.save()
 

@@ -296,7 +296,7 @@ Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet 
 
 Es gibt zehn Höhlen mit je 10 Etagen. **Die Reihenfolge ist in jedem Spiel anders.** Nach fünf Höhlen ist der Normalmodus geschafft. Im Endlosmodus kommen alle zehn, danach geht es von vorn los.
 
-Die Musik wechselt mit jeder Etage zwischen sieben Stücken. Jede Höhle beginnt mit ihrem eigenen. Für die Bosse gibt es zwei Stücke, die sich abwechseln.
+Die Musik wechselt mit jeder Etage zwischen sieben Stücken. Jede Höhle beginnt mit ihrem eigenen. Für die Bosse gibt es zwei Stücke, die sich abwechseln. Alle Stücke sind schnelle Weltraum-Techno-Tracks mit 140 bis 200 Schlägen pro Minute.
 
 | Höhle | Hier leben vor allem |
 | --- | --- |

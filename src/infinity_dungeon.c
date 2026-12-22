@@ -115,6 +115,7 @@
 #define MAX_BOOSTS        20
 #define MAX_SPEED_BOOSTS  8
 #define PLAYER_SPEED_PERCENT 115 // Walking speed of the player, on top of the Pokémon's own
+#define GAME_SPEED_PERCENT 110   // Everybody walks and every shot flies this much faster. Shots reach as far as before
 #define TRAIL_LENGTH      64
 #define TRAIL_SPACING     16
 #define ALLY_DISTANCE     26
@@ -5173,7 +5174,7 @@ static u32 CalcPlayerSpeed(u16 species)
 
     if (DoesSpeciesHover(species))
         speed = speed * 5 / 4;
-    return speed;
+    return speed * GAME_SPEED_PERCENT / 100;
 }
 
 static u32 CalcEnemySpeed(u16 species)
@@ -6753,6 +6754,8 @@ static void ShootProjectile(s32 x, s32 y, u8 angle, s16 speed, u8 power, u8 type
     struct Projectile *shot;
     struct Sprite *sprite;
 
+    speed = speed * GAME_SPEED_PERCENT / 100;
+    life = life * 100 / GAME_SPEED_PERCENT;
     for (i = 0; i < MAX_PROJECTILES; i++)
     {
         shot = &sDungeon->projectiles[i];

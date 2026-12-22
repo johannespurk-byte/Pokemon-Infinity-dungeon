@@ -41,7 +41,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | Level und Stärke von A | `sLevelsA`, `sPowersA`, `sMaxMovePowersA` |
 | Ladezeit und Stärke der Wirkungen von B | `sPatterns` |
 | Welche Attacke welche Wirkung hat | `sAttackPatterns`, sonst `GetAttackPattern` |
-| Lauftempo | `CalcPlayerSpeed`, `CalcEnemySpeed`, `PLAYER_SPEED_PERCENT` (Spieler +15 %) |
+| Lauftempo | `CalcPlayerSpeed`, `CalcEnemySpeed`, `PLAYER_SPEED_PERCENT` (Spieler +15 %), `GAME_SPEED_PERCENT` (alle Läufer und Schüsse +10 %, Schüsse fliegen gleich weit) |
 | Anzahl und Level der Gegner | `SpawnEnemies` |
 | Horden, Totems, Megas und Legendäre, Häufigkeit und Stufe der Shinys | `SpawnSpecials`, `sEnemyKinds` |
 | Was Glück bewirkt | `GetLuck` und alle Stellen, die es benutzen |
@@ -126,7 +126,7 @@ python3 dev_scripts/infinity_dungeon_music.py
 make -j$(nproc)
 ```
 
-Die Musik soll nach Weltraum klingen: Synthesizer, Chor, langsames Vibrato (`mod`) auf der Melodie, viel Hall (`-R80` in `midi.cfg`), ein schneller Beat für alle Etagen (`BEAT`, `FILL`, `PUMP`) und funkelnde Sterne (`stars`) auf den Rechteck-Kanälen des Game Boy. Mehr als 5 Sample-Instrumente gleichzeitig spielt das Spiel nicht, deshalb laufen Sterne, Echos und Arpeggios auf `SQUARE1`, `SQUARE2` und `WAVE`.
+Die Musik soll nach Weltraum klingen: Synthesizer, Chor, langsames Vibrato (`mod`) auf der Melodie, viel Hall (`-R80` in `midi.cfg`), ein Techno-Beat für alle Etagen (`BEAT` mit der Kick auf jedem Schlag und der offenen Hi-Hat auf dem Offbeat, `BEAT2` mit doppelter Kick in jedem 4. Takt, `FILL` mit Snare-Wirbel in jedem 8. Takt, rollender Bass `ROLL`), eigene Boss-Beats (`BOSS_BEAT`, `BOSS_FILL`), alle Tempi mal `FASTER` (1,07) und funkelnde Sterne (`stars`) auf den Rechteck-Kanälen des Game Boy. Mehr als 5 Sample-Instrumente gleichzeitig spielt das Spiel nicht, deshalb laufen Sterne, Echos und Arpeggios auf `SQUARE1`, `SQUARE2` und `WAVE`.
 
 Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.inc`, `include/constants/songs.h`, `sound/songs/midi/midi.cfg` und `ld_script.ld`. Die vorhandenen Einträge `mus_infinity_*` dienen als Vorlage.
 
