@@ -758,6 +758,9 @@ struct Dungeon
     bool8 pinchShown;  // The banner of the ability of the player came on this floor
     u8 spriteRetryTimer; // After a sprite could not be made, no new ones for a while
     u8 crowd;            // Enemies close to the player
+    u8 spritesMade;      // Enemy sprites made in this frame
+    u8 frameVblank;      // gMain.vblankCounter1 when the frame began, to see whether it takes too long
+    u8 hudWait;          // Frames the bars at the top and bottom waited for time to be drawn
 };
 
 struct Run
@@ -5517,9 +5520,28 @@ static void DrawBottomPart(void)
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
 
-// At most one of the bars in each frame
+// Each frame begins when the picture ends, at line 160. A frame has 228 lines.
+#define HUD_LAST_LINE 140 // Later than this in a frame, the bars wait for the next one
+#define HUD_MAX_WAIT  10
+
+static bool32 IsFrameLate(void)
+{
+    u32 lines = (REG_VCOUNT + 228 - DISPLAY_HEIGHT) % 228;
+
+    return (u8)gMain.vblankCounter1 != sDungeon->frameVblank || lines > HUD_LAST_LINE;
+}
+
+// At most one of the bars in each frame, and only if there is time left
 static void RedrawHud(void)
 {
+    if (!sDungeon->redrawTop && !sDungeon->redrawBottom)
+        return;
+    if (IsFrameLate() && sDungeon->hudWait < HUD_MAX_WAIT)
+    {
+        sDungeon->hudWait++;
+        return;
+    }
+    sDungeon->hudWait = 0;
     if (sDungeon->redrawTop)
     {
         if (sDungeon->redrawTop & REDRAW_ALL)
@@ -5684,6 +5706,7 @@ static bool32 IsSpriteFree(void)
 
 // Shots, numbers and bars need some sprites as well
 #define ENEMY_SPRITE_RESERVE 10
+#define ENEMY_SPRITES_PER_FRAME 2
 
 static u32 CountFreeSprites(void)
 {
@@ -5704,8 +5727,10 @@ static void CreateEnemySprite(struct Enemy *enemy)
     const struct EnemyKind *kind = &sEnemyKinds[enemy->kind];
     struct Sprite *sprite;
 
-    if (sDungeon->spriteRetryTimer != 0)
+    // Making a sprite takes long. When many enemies come into sight at once, they appear over a few frames
+    if (sDungeon->spriteRetryTimer != 0 || sDungeon->spritesMade >= ENEMY_SPRITES_PER_FRAME)
         return;
+    sDungeon->spritesMade++;
     if (CountFreeSprites() < ENEMY_SPRITE_RESERVE)
     {
         sDungeon->spriteRetryTimer = 20;
@@ -9295,6 +9320,7 @@ static void UpdateSpritePositions(void)
 
     if (d->spriteRetryTimer != 0)
         d->spriteRetryTimer--;
+    d->spritesMade = 0;
     sprite = &gSprites[d->playerSpriteId];
     PlaceSprite(sprite, PX(d->playerX), PX(d->playerY) - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(MON_PLAYER) ? GetHoverHeight(0) : 0));
     SetActorDepth(sprite);
@@ -10544,6 +10570,7 @@ static void CB2_Dungeon(void)
     u8 *str;
 
     sDungeon->frame++;
+    sDungeon->frameVblank = gMain.vblankCounter1;
     switch (sDungeon->phase)
     {
     case PHASE_FADE_IN:
