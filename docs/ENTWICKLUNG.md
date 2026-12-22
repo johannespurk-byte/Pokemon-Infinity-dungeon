@@ -74,6 +74,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | Musik der Etagen und Bosse | `sFloorSongs`, `GetFloorSong`, `GetBossSong` |
 | Fusion trennen | `SplitFusion`, `DrawSplitPreview` |
 | Neue Attacken nach Fusion und Trennen | `ReassignAttacks` |
+| Tera in der Pause aus- und einschalten | `ToggleTera`, `teraOff` in `struct RunExtra` |
 | Aufbau der Etagen | `GenerateFloor` und die Funktionen davor |
 
 Zeiten werden in Bildern gezählt, 60 sind etwa eine Sekunde.

@@ -798,7 +798,8 @@ struct RunExtra
     u8 dailyDifficulty:4;
     u8 teraOrb:1;
     u8 tera:1;      // Terastallized
-    u8 unused:2;    // The next ones have to start a new byte
+    u8 teraOff:1;   // The player ended the tera in the pause. It only comes back from there
+    u8 unused:1;    // The next ones have to start a new byte
     u8 dailyCondition:3;
     u8 teraType:5;  // Of the tera shard. Index in sKits + 1, or 0 without one
 };
@@ -1395,6 +1396,9 @@ static const u8 sText_ShardMissing[] = _("Stück fehlt noch");
 static const u8 sText_EvolveFirst[] = _("Erst ganz entwickeln");
 static const u8 sText_AtLevel[] = _("Ab Lv");
 static const u8 sText_ActiveNow[] = _("Aktiv");
+static const u8 sText_TeraOff[] = _("Aus, R: An");
+static const u8 sText_PauseHelpR[] = _("START: Weiter   SELECT: Aufgeben   R: Tera an/aus");
+static const u8 sText_PauseHelpTeraR[] = _("START Weiter  SELECT Aufgeben  {LEFT_ARROW}{RIGHT_ARROW} Typ  R An/Aus");
 static const u8 sText_Trap[] = _("Eine Falle!");
 static const u8 sTrap_Horde[] = _("Eine Horde umzingelt dich!");
 static const u8 sTrap_Rage[] = _("Alle Gegner werden stärker!");
@@ -3253,6 +3257,7 @@ static void StartRun(u16 starter, u8 kit)
     sRunExtra.teraOrb = FALSE;
     sRunExtra.teraType = 0;
     sRunExtra.tera = FALSE;
+    sRunExtra.teraOff = FALSE;
     sRunExtra.fusionMain = FALSE;
     memset(&sRunExtra2, 0, sizeof(sRunExtra2));
     memset(sEndedMegas, 0, sizeof(sEndedMegas));
@@ -7058,7 +7063,7 @@ static bool32 TryTransform(void)
         ShowBanner(sText_MegaEvolved, gStringVar4, 150);
         UnlockAchievement(ACHIEVEMENT_MEGA_PLAYER);
     }
-    else if (sRunExtra.teraOrb && sRunExtra.teraType != 0 && !sRunExtra.tera && sRun.level >= GetTeraLevel())
+    else if (sRunExtra.teraOrb && sRunExtra.teraType != 0 && !sRunExtra.tera && !sRunExtra.teraOff && sRun.level >= GetTeraLevel())
     {
         sRunExtra.tera = TRUE;
         RenewPlayerSprite();
@@ -7098,6 +7103,8 @@ static const u8 *GetTransformationText(bool32 tera)
         if (!tera)
             ConvertIntToDecimalStringN(StringCopy(str, sText_FloorsLeft), MEGA_FLOORS - GetMegaFloors(0), STR_CONV_MODE_LEFT_ALIGN, 1);
     }
+    else if (tera && sRunExtra.teraOff)
+        StringCopy(str, sText_TeraOff);
     else if (!first && !second)
         StringCopy(str, sText_NothingFound);
     else if (!first)
@@ -9933,10 +9940,17 @@ static void DrawPauseMenu(void)
 
 static void DrawPauseHelp(void)
 {
+    const u8 *help;
+
     CopyToWindowPixelBuffer(WIN_BOTTOM, sHudBottomGfx, sizeof(sHudBottomGfx), 0);
-    Print(WIN_BOTTOM, 4, 0, sTextWhite, CountTeraShards() >= 2 ? sText_PauseHelpTera : sText_PauseHelp);
+    if (sRunExtra.tera || sRunExtra.teraOff)
+        help = CountTeraShards() >= 2 ? sText_PauseHelpTeraR : sText_PauseHelpR;
+    else
+        help = CountTeraShards() >= 2 ? sText_PauseHelpTera : sText_PauseHelp;
+    Print(WIN_BOTTOM, 4, 0, sTextWhite, help);
     StringCopyStardust(sText_StardustShort);
-    Print(WIN_BOTTOM, 236 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), 0, sTextYellow, gStringVar4);
+    if (4 + GetStringWidth(FONT_SMALL_NARROW, help, 0) + 8 + GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0) <= 236) // Else no room
+        Print(WIN_BOTTOM, 236 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), 0, sTextYellow, gStringVar4);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
 
@@ -9987,7 +10001,7 @@ static void ClosePause(void)
 {
     DestroyPausePicture();
     // Once terastallized, the shard in use is spent when leaving with another one
-    if (sRunExtra.tera && sDungeon->pauseTeraType != 0 && sRunExtra.teraType != sDungeon->pauseTeraType)
+    if ((sRunExtra.tera || sRunExtra.teraOff) && sDungeon->pauseTeraType != 0 && sRunExtra.teraType != sDungeon->pauseTeraType)
         sRunExtra2.teraShards &= ~(1 << (sDungeon->pauseTeraType - 1));
     ClearWindowTilemap(WIN_PAUSE);
     DrawGoalWindow();
@@ -10025,6 +10039,25 @@ static void ChangeTeraType(s32 step)
     DrawPauseMenu();
 }
 
+// Ends the tera or brings it back, without healing. Only after the first one.
+static void ToggleTera(void)
+{
+    if (!sRunExtra.tera && !sRunExtra.teraOff)
+        return;
+    sRunExtra.tera ^= TRUE;
+    sRunExtra.teraOff = !sRunExtra.tera;
+    PlayInfinitySE(sRunExtra.tera ? SE_EXP_MAX : SE_SELECT);
+    DestroyPausePicture();
+    RenewPlayerSprite();
+    CreatePausePicture();
+    UpdateMaxHp();
+    if (sRun.hp > sDungeon->maxHp)
+        sRun.hp = sDungeon->maxHp;
+    sDungeon->redrawTop = TRUE;
+    DrawPauseMenu();
+    DrawPauseHelp();
+}
+
 static void UpdatePause(void)
 {
     if (sDungeon->pauseSpriteId != MAX_SPRITES)
@@ -10046,6 +10079,10 @@ static void UpdatePause(void)
     else if (JOY_NEW(DPAD_RIGHT))
     {
         ChangeTeraType(1);
+    }
+    else if (JOY_NEW(R_BUTTON))
+    {
+        ToggleTera();
     }
 }
 

@@ -10,7 +10,7 @@
 | START | Pause mit Bild und Werten deines Pokémon, in der Pause: weiter |
 | ◄ ► | In der Pause: Tera-Typ wechseln, in der Fusionsvorschau: Hauptpokémon tauschen |
 | SELECT | Minikarte ein- und ausblenden, in der Pause: Versuch beenden, bei der Helferwahl: Fusion |
-| L und R | Im Pokédex zur vorigen oder nächsten Region, R bei der Helferwahl: Fusion trennen |
+| L und R | Im Pokédex zur vorigen oder nächsten Region, R bei der Helferwahl: Fusion trennen, R in der Pause: Tera aus- und wieder einschalten |
 
 Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 
@@ -149,6 +149,8 @@ Attacken vom Tera-Typ machen das 1,5-Fache an Schaden. War es vorher schon der T
 **Die Gegner halten mit:** Sobald du mega-entwickelt bist, haben alle Gegner 20 % mehr KP und Angriff. Außerdem taucht dann ab Etage 2 auf jeder normalen Etage ein zusätzliches Mega-Pokémon auf. Solange du Mega bist, steht in der Pause „Gegner +20%“.
 
 **Tera-Stücke** gibt es viele: Jede Truhe hat eine eigene Chance auf ein Stück, das du noch nicht hast, bis du alle 18 Typen besitzt. Das erste Stück legt den Tera-Typ fest. Mit jedem weiteren kannst du in der Pause mit ◄ ► den Typ wechseln. Vor der Terakristallisierung geht das beliebig oft. Danach **verbrauchst du das Tera-Stück, mit dem du die Pause geöffnet hast, erst beim Verlassen der Pause mit einem anderen Typ**. In der Pause kannst du dir also alle Typen in Ruhe ansehen. Kehrst du zum alten Typ zurück, bevor du START drückst, geht nichts verloren. Ein verbrauchtes Stück kann später wieder in Truhen auftauchen. Der Wechsel heilt dich nicht.
+
+**Tera selbst beenden:** Drücke in der Pause **R**. Dein Pokémon hat dann wieder seine eigenen Typen, und die Tera-Zeile zeigt „Aus, R: An“. Von selbst kommt die Terakristallisierung nicht zurück. Mit R schaltest du sie in der Pause jederzeit wieder ein. Das heilt dich nicht, und kein Tera-Stück geht dabei verloren. Wechselst du dabei den Typ, gilt dasselbe wie oben: Das vorher benutzte Stück ist weg.
 
 **Helfer** mit einer Mega-Form entwickeln sich ebenfalls, wenn du ihren Megastein in einer Truhe findest. Er heißt dann „Für deinen Helfer …“. Bis zu drei solche Steine kannst du tragen. Der Helfer muss ganz entwickelt sein, und du brauchst das Mega-Level. Ein Mega-Helfer trifft 30 % härter und hält 30 % mehr aus. Auch bei Helfern hält die Mega-Entwicklung 5 Etagen, danach ist ihr Stein verbraucht.
 
