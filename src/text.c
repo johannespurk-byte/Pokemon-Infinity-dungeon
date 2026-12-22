@@ -569,27 +569,32 @@ static u8 UNUSED GetLastTextColor(u8 colorType)
     }
 }
 
-inline static void GLYPH_COPY(u8 *windowTiles, u32 widthOffset, u32 j, u32 i, u32 *glyphPixels, s32 width, s32 height)
+// Copies a glyph block of at most 8x8 pixels into the window, one row of 8 pixels at a time.
+// A row lands in one or two tiles. Pixels with color 0 are transparent and keep what is below.
+inline static void GLYPH_COPY(u8 *windowTiles, u32 widthOffset, u32 x, u32 y, u32 *glyphPixels, s32 width, s32 height)
 {
-    u32 xAdd, yAdd, pixelData, bits, toOrr, dummyX;
-    u8 *dst;
+    u32 widthMask, shift, pixels, mask;
+    u32 *dst;
+    u8 *column;
 
-    xAdd = j + width;
-    yAdd = i + height;
-    dummyX = j;
-    for (; i < yAdd; i++)
+    if (width <= 0 || height <= 0)
+        return;
+    widthMask = width >= 8 ? 0xFFFFFFFF : (1u << (width * 4)) - 1;
+    shift = (x % 8) * 4;
+    column = windowTiles + (x / 8) * 32;
+    for (; height > 0; height--, y++)
     {
-        pixelData = *glyphPixels++;
-        for (j = dummyX; j < xAdd; j++)
-        {
-            if ((toOrr = pixelData & 0xF))
-            {
-                dst = windowTiles + ((j / 8) * 32) + ((j % 8) / 2) + ((i / 8) * widthOffset) + ((i % 8) * 4);
-                bits = ((j & 1) * 4);
-                *dst = (toOrr << bits) | (*dst & (0xF0 >> bits));
-            }
-            pixelData >>= 4;
-        }
+        pixels = *glyphPixels++ & widthMask;
+        if (pixels == 0)
+            continue;
+        // One bit per pixel that is not 0, then made into a full nibble
+        mask = pixels | (pixels >> 1);
+        mask |= mask >> 2;
+        mask = (mask & 0x11111111) * 0xF;
+        dst = (u32 *)(column + (y / 8) * widthOffset + (y % 8) * 4);
+        dst[0] = (dst[0] & ~(mask << shift)) | (pixels << shift);
+        if (shift != 0 && (mask >> (32 - shift)) != 0)
+            dst[8] = (dst[8] & ~(mask >> (32 - shift))) | (pixels >> (32 - shift));
     }
 }
 
