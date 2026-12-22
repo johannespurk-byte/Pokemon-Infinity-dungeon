@@ -136,7 +136,9 @@ Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.
 - **Compiler:** Der Code wird mit `agbcc` (C89) übersetzt. Variablen müssen am Anfang eines Blocks stehen, und Warnungen brechen den Bau ab.
 - **Speicher:** EWRAM ist zu etwa 95 % und IWRAM zu etwa 94 % belegt. Größere Daten gehören in den Heap (`struct Dungeon`) oder ins ROM.
 - **Tempo:** Die Leisten werden getrennt vom Rest der Anzeige neu gezeichnet (`redrawBars`). Wird jedes Mal alles gezeichnet, ruckelt das Spiel.
-- **Sprites:** Gegner haben nur in der Nähe des Bildschirms ein Sprite, weil es weniger Sprites als Gegner geben kann.
+- **Sprites:** Gegner haben nur in der Nähe des Bildschirms ein Sprite, weil es weniger Sprites als Gegner geben kann. `CreateEnemySprite` lässt `ENEMY_SPRITE_RESERVE` Sprites für Schüsse und Zahlen frei. Klappt ein Sprite nicht, wartet `spriteRetryTimer` eine Weile, denn ein Fehlversuch in jedem Bild kostete bei 30 Gegnern mehrere Bilder Zeit. Die Gegner-Bilder wechseln ihr Animationsbild versetzt.
+- **Gedränge:** Höchstens `CROWD_LIMIT` (12) Gegner kommen näher als `CROWD_RANGE` (80 Pixel). Die übrigen überspringen ihr Update fast ganz (`CountCrowd`, `UpdateEnemy`). 30 Gegner rund um den Spieler liefen vorher mit 20 Bildern pro Sekunde, jetzt mit etwa 55.
+- **Sichtlinie:** `HasLineOfSight` prüft in Schritten von 8 Pixeln. Eine Wand ist 16 breit und kann nicht übersprungen werden.
 
 ## Sternenstaub und Preise
 

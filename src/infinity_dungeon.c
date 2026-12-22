@@ -754,6 +754,8 @@ struct Dungeon
     u8 allyBarSpriteIds[MAX_ALLIES];
     u16 bossIdleTimer; // Frames since the boss was hit, for ABILITY_EFFECT_REGENERATE
     bool8 pinchShown;  // The banner of the ability of the player came on this floor
+    u8 spriteRetryTimer; // After a sprite could not be made, no new ones for a while
+    u8 crowd;            // Enemies close to the player
 };
 
 struct Run
@@ -5564,17 +5566,43 @@ static bool32 IsSpriteFree(void)
     return FALSE;
 }
 
+// Shots, numbers and bars need some sprites as well
+#define ENEMY_SPRITE_RESERVE 10
+
+static u32 CountFreeSprites(void)
+{
+    u32 i;
+    u32 count = 0;
+
+    for (i = 0; i < MAX_SPRITES; i++)
+    {
+        if (!gSprites[i].inUse)
+            count++;
+    }
+    return count;
+}
+
+// Trying again in every frame when the sprites or their tiles have run out would take several frames each time.
 static void CreateEnemySprite(struct Enemy *enemy)
 {
     const struct EnemyKind *kind = &sEnemyKinds[enemy->kind];
     struct Sprite *sprite;
 
-    if (!IsSpriteFree())
+    if (sDungeon->spriteRetryTimer != 0)
         return;
+    if (CountFreeSprites() < ENEMY_SPRITE_RESERVE)
+    {
+        sDungeon->spriteRetryTimer = 20;
+        return;
+    }
     if (enemy->kind == KIND_MEGA)
         enemy->spriteId = CreateInfinityMegaIcon(enemy->species, SpriteCallbackDummy, 0, 0, 100);
     else
         enemy->spriteId = CreateInfinityMonIcon(enemy->species, SpriteCallbackDummy, 0, 0, 100);
+    if (enemy->spriteId == MAX_SPRITES)
+        sDungeon->spriteRetryTimer = 60;
+    else // Not all of them change their picture in the same frame, which would take too long
+        gSprites[enemy->spriteId].animDelayCounter = Random() % 6;
     if (enemy->spriteId != MAX_SPRITES && enemy->kind == KIND_SHINY)
         gSprites[enemy->spriteId].oam.paletteNum = IndexOfSpritePaletteTag(TAG_SHINY_ENEMY);
     if (enemy->spriteId == MAX_SPRITES || !enemy->big)
@@ -6576,9 +6604,10 @@ static u8 AngleTo(s32 x1, s32 y1, s32 x2, s32 y2)
 }
 
 // Looks at a strip that is as wide as a shot, so that none of them gets stuck at a corner.
+// Steps of 8 pixels cannot jump over a wall, which is 16 wide.
 static bool32 HasLineOfSight(s32 x1, s32 y1, s32 x2, s32 y2)
 {
-    s32 steps = max(abs(x2 - x1), abs(y2 - y1)) / 4 + 1;
+    s32 steps = max(abs(x2 - x1), abs(y2 - y1)) / 8 + 1;
     s32 dx = Q_8(x2 - x1) / steps;
     s32 dy = Q_8(y2 - y1) / steps;
     s32 x = Q_8(x1);
@@ -8416,6 +8445,27 @@ static bool32 UpdateBoss(struct Enemy *boss)
     return TRUE;
 }
 
+// Only so many enemies come close to the player at once. The others wait a little further away, so that
+// there are not more than the screen can show, and the game does not slow down.
+#define CROWD_LIMIT 12
+#define CROWD_RANGE 80
+
+static u32 CountCrowd(void)
+{
+    u32 i;
+    u32 count = 0;
+    struct Enemy *enemy;
+
+    for (i = 0; i < sDungeon->enemyCount; i++)
+    {
+        enemy = &sDungeon->enemies[i];
+        if (enemy->active && !enemy->dying
+         && DistanceSquared(PX(enemy->x), PX(enemy->y), PX(sDungeon->playerX), PX(sDungeon->playerY)) < CROWD_RANGE * CROWD_RANGE)
+            count++;
+    }
+    return count;
+}
+
 static void UpdateEnemy(u32 index)
 {
     struct Enemy *enemy = &sDungeon->enemies[index];
@@ -8456,6 +8506,9 @@ static void UpdateEnemy(u32 index)
         return;
     if (enemy->kind == KIND_BOSS && UpdateBoss(enemy))
         return;
+    if (sDungeon->crowd >= CROWD_LIMIT && distance >= CROWD_RANGE * CROWD_RANGE && enemy->kind != KIND_BOSS
+     && !(enemy->ranged && enemy->seesPlayer))
+        return; // Waits until there is room, which costs hardly any time
 
     angle = enemy->seesPlayer ? AngleTo(x, y, playerX, playerY) : AngleAlongPath(x, y);
     speed = enemy->speed;
@@ -8486,7 +8539,10 @@ static void UpdateEnemy(u32 index)
                 enemy->shootTimer = enemy->shootTimer * 2 / 3;
         }
     }
-    MoveActor(&enemy->x, &enemy->y, Cos(angle, speed), Sin(angle, speed));
+    if (speed > 0 && sDungeon->crowd >= CROWD_LIMIT && distance >= CROWD_RANGE * CROWD_RANGE && enemy->kind != KIND_BOSS)
+        speed = 0; // Waits until there is room
+    if (speed != 0)
+        MoveActor(&enemy->x, &enemy->y, Cos(angle, speed), Sin(angle, speed));
 
     // Push overlapping enemies apart, checking some of the pairs in each frame
     for (j = sDungeon->frame % 8; j < sDungeon->enemyCount; j += 8)
@@ -9101,6 +9157,8 @@ static void UpdateSpritePositions(void)
     struct Dungeon *d = sDungeon;
     struct Sprite *sprite;
 
+    if (d->spriteRetryTimer != 0)
+        d->spriteRetryTimer--;
     sprite = &gSprites[d->playerSpriteId];
     PlaceSprite(sprite, PX(d->playerX), PX(d->playerY) - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(MON_PLAYER) ? GetHoverHeight(0) : 0));
     SetActorDepth(sprite);
@@ -10133,6 +10191,7 @@ static void UpdateGameplay(void)
     }
 
     UpdatePlayer();
+    sDungeon->crowd = CountCrowd();
     for (i = 0; i < sDungeon->enemyCount; i++)
     {
         if (sDungeon->enemies[i].active)

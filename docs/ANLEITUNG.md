@@ -367,6 +367,8 @@ Manche Treffer hinterlassen einen Statuseffekt. Das gilt für Gegner und für di
 
 Die Gegner werden **mit jeder Etage** stärker, und alle 5 Etagen tauchen stärkere Arten auf. Fliegende, schwebende und magnetische Pokémon sind schneller, ebenso alle mit hohem Initiative-Wert. Das gilt auch für dich. Auf den ersten fünf Etagen greifen sie noch seltener an, danach geht es richtig los.
 
+Höchstens 12 Gegner kommen gleichzeitig nah an dich heran. Die anderen warten etwas weiter weg, Fernkämpfer schießen von dort weiter. Sobald vorne Platz frei wird, rücken sie nach. So bleibt das Spiel auch bei großen Horden flüssig. Bosse halten sich nicht daran.
+
 | Etage | Level im Endlosmodus | Level im Normalmodus |
 | --- | --- | --- |
 | 1 | ab 3 | ab 3 |
