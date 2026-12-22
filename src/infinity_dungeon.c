@@ -597,6 +597,7 @@ struct Enemy
     u8 shootTimer;
     u8 kind;
     u8 group;       // Members of a group notice the player together. 0 for none
+    u8 angle;       // Where it walks. Worked out in every other frame only, which saves time
     u16 speed;
     u8 status;
     u8 statusSteps; // Left, of 4 frames each
@@ -685,8 +686,8 @@ struct Dungeon
     u8 portalSpriteId;
     u8 markerSpriteId;
     bool8 portalOpen;
-    bool8 redrawTop;
-    bool8 redrawBottom;
+    u8 redrawTop;       // REDRAW_ flags
+    u8 redrawBottom;
     bool8 redrawBars;   // Only the bars that change all the time. Much faster than the rest
     bool8 facingRight;
     u8 walkAngle;   // Where the player is heading. Turns slowly, so that the allies walk around them
@@ -4959,37 +4960,39 @@ static void DrawMap(void)
 }
 
 // Fills dist with the walking distance of every cell to the given one.
-// Returns the cell that is farthest away.
+// Returns the cell that is farthest away. Works on the cells as one row, which is much faster.
 static u32 CalculateDistances(u32 startX, u32 startY)
 {
     u32 head = 0;
     u32 tail = 0;
-    u32 cell = 0;
-    u32 i, x, y, nextX, nextY, dist;
-    struct Dungeon *d = sDungeon;
+    u32 cell = startY * MAP_SIZE + startX;
+    u32 dist, next;
+    u8 *distances = &sDungeon->dist[0][0];
+    const bool8 *isFloor = &sDungeon->isFloor[0][0];
+    u16 *queue = sDungeon->queue;
 
-    memset(d->dist, UNREACHED, sizeof(d->dist));
-    d->dist[startY][startX] = 0;
-    d->queue[tail++] = startY * MAP_SIZE + startX;
+    CpuFill32(0xFFFFFFFF, distances, sizeof(sDungeon->dist));
+    distances[cell] = 0;
+    queue[tail++] = cell;
     while (head != tail)
     {
-        cell = d->queue[head++];
-        x = cell % MAP_SIZE;
-        y = cell / MAP_SIZE;
-        dist = d->dist[y][x] + 1;
+        cell = queue[head++];
+        dist = distances[cell] + 1;
         if (dist == UNREACHED)
             break;
-        for (i = 0; i < 4; i++)
-        {
-            // Floor never touches the edge of the map, so this stays in bounds
-            nextX = x + sNeighborX[i];
-            nextY = y + sNeighborY[i];
-            if (d->isFloor[nextY][nextX] && d->dist[nextY][nextX] == UNREACHED)
-            {
-                d->dist[nextY][nextX] = dist;
-                d->queue[tail++] = nextY * MAP_SIZE + nextX;
-            }
+        // Up, down, left, right. Floor never touches the edge of the map, so this stays in bounds
+#define VISIT(offset)                                               \
+        next = cell + (offset);                                     \
+        if (isFloor[next] && distances[next] == UNREACHED)          \
+        {                                                           \
+            distances[next] = dist;                                 \
+            queue[tail++] = next;                                   \
         }
+        VISIT(-MAP_SIZE)
+        VISIT(MAP_SIZE)
+        VISIT(-1)
+        VISIT(1)
+#undef VISIT
     }
     return cell;
 }
@@ -5348,12 +5351,16 @@ static void DrawExpBar(void)
     DrawBar(WIN_TOP, 0, 14, 240, 2, sRun.exp, ExpToNextLevel(), COL_BLUE);
 }
 
-static void DrawCooldownBars(void)
+static void DrawCooldownBarA(void)
+{
+    DrawBar(WIN_BOTTOM, 17, 13, 64, 2, COOLDOWN_A - sDungeon->cooldownA, COOLDOWN_A,
+            sDungeon->cooldownA == 0 ? COL_GREEN : COL_YELLOW);
+}
+
+static void DrawCooldownBarB(void)
 {
     u32 cooldown;
 
-    DrawBar(WIN_BOTTOM, 17, 13, 64, 2, COOLDOWN_A - sDungeon->cooldownA, COOLDOWN_A,
-            sDungeon->cooldownA == 0 ? COL_GREEN : COL_YELLOW);
     if (sRun.attackB != ATTACK_NONE)
     {
         cooldown = sPatterns[GetAttackPattern(sRun.attackB)].cooldown;
@@ -5362,14 +5369,48 @@ static void DrawCooldownBars(void)
     }
 }
 
-static void DrawTopWindow(void)
+static void DrawCooldownBars(void)
+{
+    DrawCooldownBarA();
+    DrawCooldownBarB();
+}
+
+// Drawing text takes long, so when only a part of the bars at the top and bottom changes, only that part is drawn
+// again. Drawing all of a bar took as long as a whole frame.
+#define REDRAW_ALL    (1 << 0) // The same as TRUE
+#define REDRAW_HP     (1 << 1) // Top: level and HP
+#define REDRAW_LEFT   (1 << 1) // Bottom: attack A
+#define REDRAW_MIDDLE (1 << 2) // Bottom: attack B
+#define REDRAW_RIGHT  (1 << 3) // Bottom: enemies left
+
+#define HUD_WIDTH 30 // In tiles
+
+// Puts the background back into some columns of tiles
+static void RestoreHudTiles(u8 windowId, const u8 *gfx, u32 left, u32 right)
+{
+    u8 *tiles = (u8 *)GetWindowAttribute(windowId, WINDOW_TILE_DATA);
+    u32 row;
+
+    for (row = 0; row < 2; row++)
+        CpuCopy32(gfx + (row * HUD_WIDTH + left) * TILE_SIZE_4BPP, tiles + (row * HUD_WIDTH + left) * TILE_SIZE_4BPP,
+                  (right - left) * TILE_SIZE_4BPP);
+}
+
+static void StringCopyPlace(void)
+{
+    u8 *str = StringCopy(gStringVar4, sRun.area == AREA_REST ? sText_RestArea : sRun.area == AREA_SPACE ? sText_Space : sText_Floor);
+
+    if (sRun.area == AREA_DUNGEON)
+        ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+}
+
+// From the 8th column of tiles to the name of the floor
+static void DrawLevelAndHp(void)
 {
     u8 *str;
     u32 hp = sRun.hp;
     u32 maxHp = sDungeon->maxHp;
 
-    CopyToWindowPixelBuffer(WIN_TOP, sHudTopGfx, sizeof(sHudTopGfx), 0);
-    PrintShort(WIN_TOP, 3, 0, 52, sTextWhite, gInfinityPlayerMon.name);
     str = StringCopy(gStringVar4, sText_Lv);
     ConvertIntToDecimalStringN(str, sRun.level, STR_CONV_MODE_LEFT_ALIGN, 3);
     Print(WIN_TOP, 58, 0, sTextYellow, gStringVar4);
@@ -5379,32 +5420,52 @@ static void DrawTopWindow(void)
     str = StringCopy(str, sText_Slash);
     ConvertIntToDecimalStringN(str, maxHp, STR_CONV_MODE_LEFT_ALIGN, 5);
     Print(WIN_TOP, 138, 0, sTextWhite, gStringVar4);
-    str = StringCopy(gStringVar4, sRun.area == AREA_REST ? sText_RestArea : sRun.area == AREA_SPACE ? sText_Space : sText_Floor);
-    if (sRun.area == AREA_DUNGEON)
-        ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+}
+
+static void DrawTopWindow(void)
+{
+    CopyToWindowPixelBuffer(WIN_TOP, sHudTopGfx, sizeof(sHudTopGfx), 0);
+    PrintShort(WIN_TOP, 3, 0, 52, sTextWhite, gInfinityPlayerMon.name);
+    DrawLevelAndHp();
+    StringCopyPlace();
     Print(WIN_TOP, 236 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), 0, sTextWhite, gStringVar4);
     DrawExpBar();
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
 }
 
-static void DrawBottomWindow(void)
+static void DrawTopHp(void)
 {
-    const struct TypeKit *kit = &sKits[sRun.kit];
-    u8 *str;
+    StringCopyPlace();
+    RestoreHudTiles(WIN_TOP, sHudTopGfx, 7, (236 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0)) / 8);
+    DrawLevelAndHp();
+    DrawExpBar();
+    CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
+}
 
-    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudBottomGfx, sizeof(sHudBottomGfx), 0);
+// Tiles 0 to 10
+static void DrawAttackAPart(void)
+{
     DrawButtonIcon(WIN_BOTTOM, 0, 2, 1);
     PrintShort(WIN_BOTTOM, 17, 0, 69, sDungeon->cooldownA == 0 ? sTextWhite : sTextGray, gInfinityAttacks[GetMoveA()].name);
+    DrawCooldownBarA();
+}
+
+// Tiles 11 to 21
+static void DrawAttackBPart(void)
+{
     DrawButtonIcon(WIN_BOTTOM, 1, 88, 1);
     if (sRun.attackB == ATTACK_NONE)
-    {
         Print(WIN_BOTTOM, 103, 0, sTextGray, sText_FromLevelShort);
-    }
     else
-    {
         PrintShort(WIN_BOTTOM, 103, 0, 71, sDungeon->cooldownB == 0 ? sTextWhite : sTextGray, gInfinityAttacks[sRun.attackB].name);
-    }
-    DrawCooldownBars();
+    DrawCooldownBarB();
+}
+
+// Tiles 22 to 29
+static void DrawEnemiesPart(void)
+{
+    u8 *str;
+
     if (sRun.area == AREA_REST)
     {
         StringCopyStardust(sText_StardustShort);
@@ -5420,7 +5481,61 @@ static void DrawBottomWindow(void)
         ConvertIntToDecimalStringN(str, sDungeon->enemiesLeft, STR_CONV_MODE_LEFT_ALIGN, 2);
         Print(WIN_BOTTOM, 176, 0, sTextWhite, gStringVar4);
     }
+}
+
+static void DrawBottomWindow(void)
+{
+    CopyToWindowPixelBuffer(WIN_BOTTOM, sHudBottomGfx, sizeof(sHudBottomGfx), 0);
+    DrawAttackAPart();
+    DrawAttackBPart();
+    DrawEnemiesPart();
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
+}
+
+// Draws one of the parts, the others follow in the next frames
+static void DrawBottomPart(void)
+{
+    if (sDungeon->redrawBottom & REDRAW_LEFT)
+    {
+        sDungeon->redrawBottom &= ~REDRAW_LEFT;
+        RestoreHudTiles(WIN_BOTTOM, sHudBottomGfx, 0, 11);
+        DrawAttackAPart();
+    }
+    else if (sDungeon->redrawBottom & REDRAW_MIDDLE)
+    {
+        sDungeon->redrawBottom &= ~REDRAW_MIDDLE;
+        RestoreHudTiles(WIN_BOTTOM, sHudBottomGfx, 11, 22);
+        DrawAttackBPart();
+    }
+    else
+    {
+        sDungeon->redrawBottom = 0;
+        RestoreHudTiles(WIN_BOTTOM, sHudBottomGfx, 22, HUD_WIDTH);
+        DrawEnemiesPart();
+    }
+    CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
+}
+
+// At most one of the bars in each frame
+static void RedrawHud(void)
+{
+    if (sDungeon->redrawTop)
+    {
+        if (sDungeon->redrawTop & REDRAW_ALL)
+            DrawTopWindow();
+        else
+            DrawTopHp();
+        sDungeon->redrawTop = 0;
+    }
+    else if (sDungeon->redrawBottom & REDRAW_ALL)
+    {
+        sDungeon->redrawBottom = 0;
+        DrawBottomWindow();
+    }
+    else if (sDungeon->redrawBottom)
+    {
+        DrawBottomPart();
+    }
 }
 
 static void DrawGoalWindow(void)
@@ -6578,10 +6693,18 @@ static bool32 IsSolidAt(s32 x, s32 y)
     return !IsFloorCell(x >> 4, y >> 4);
 }
 
+// The same as checking the four corners with IsSolidAt, only faster, since it is used so often
 static bool32 CanStandAt(s32 x, s32 y)
 {
-    return !IsSolidAt(x - 5, y - 2) && !IsSolidAt(x + 5, y - 2)
-        && !IsSolidAt(x - 5, y + 6) && !IsSolidAt(x + 5, y + 6);
+    s32 left = (x - 5) >> 4;
+    s32 right = (x + 5) >> 4;
+    s32 top = (y - 2) >> 4;
+    s32 bottom = (y + 6) >> 4;
+    bool8 (*isFloor)[MAP_SIZE] = sDungeon->isFloor;
+
+    if (left < 0 || top < 0 || right >= MAP_SIZE || bottom >= MAP_SIZE)
+        return FALSE;
+    return isFloor[top][left] && isFloor[top][right] && isFloor[bottom][left] && isFloor[bottom][right];
 }
 
 // Moves along both axes separately, so that actors slide along walls.
@@ -6788,7 +6911,7 @@ static void GainExp(u32 amount)
 static void HealPlayer(u32 divisor)
 {
     sRun.hp = min(sRun.hp + sDungeon->maxHp / divisor, sDungeon->maxHp);
-    sDungeon->redrawTop = TRUE;
+    sDungeon->redrawTop |= REDRAW_HP;
 }
 
 static void HealAllies(u32 divisor);
@@ -7390,7 +7513,7 @@ static void DefeatEnemy(struct Enemy *enemy)
     GainStardust(enemy);
     RecordDefeat(enemy);
     sDungeon->enemiesLeft--;
-    sDungeon->redrawBottom = TRUE;
+    sDungeon->redrawBottom |= REDRAW_RIGHT;
     if (enemy->big && (enemy->kind != KIND_BOSS || !IsBossFloor()) // There is always a chest on boss floors
      && SpawnPickup(PICKUP_CHEST, PX(enemy->x), PX(enemy->y), 0) && sDungeon->goal == GOAL_CHESTS)
     {
@@ -7527,7 +7650,7 @@ static void UpdatePlayerStatus(void)
                      sRun.hp - 1); // Never defeats the player
         ShowDamage(PX(d->playerX), PX(d->playerY), damage, DIGITS_RED);
         sRun.hp -= damage;
-        d->redrawTop = TRUE;
+        d->redrawTop |= REDRAW_HP;
     }
     if (--d->statusSteps == 0)
     {
@@ -7610,7 +7733,7 @@ static void HurtPlayer(struct Enemy *enemy, u32 power)
     PlayInfinitySE(SE_EFFECTIVE);
     sDungeon->hurtTimer = 36;
     sDungeon->wasHurt = TRUE;
-    sDungeon->redrawTop = TRUE;
+    sDungeon->redrawTop |= REDRAW_HP;
     GivePlayerStatus(GetStatusOfType(gInfinityMons[enemy->species].types[0]));
     if (damage >= sRun.hp && sRun.boosts[CHEST_REVIVE] != 0)
     {
@@ -7901,7 +8024,7 @@ static void UpdateAllies(struct Enemy *target)
             amount = min(sDungeon->maxHp / 25 + 1, sDungeon->maxHp - sRun.hp);
             ShowDamage(PX(sDungeon->playerX), PX(sDungeon->playerY), amount, DIGITS_GREEN);
             sRun.hp += amount;
-            sDungeon->redrawTop = TRUE;
+            sDungeon->redrawTop |= REDRAW_HP;
         }
         if (ally->timer != 0)
         {
@@ -7971,7 +8094,7 @@ static void UseAttackB(void)
     d->cooldownB = effect->cooldown;
     if (IsBossEffectActive(ABILITY_EFFECT_PRESSURE))
         d->cooldownB = d->cooldownB * 13 / 10;
-    d->redrawBottom = TRUE;
+    d->redrawBottom |= REDRAW_MIDDLE;
 }
 
 // Attacks need an enemy in sight, and healing needs lost HP to restore.
@@ -8075,7 +8198,7 @@ static void UpdatePlayer(void)
         PlayInfinitySE(GetKitOfType(gInfinityAttacks[GetMoveA()].type)->sfx);
         d->burstShots = SHOTS_SPECIAL_A;
         d->cooldownA = COOLDOWN_A;
-        d->redrawBottom = TRUE;
+        d->redrawBottom |= REDRAW_LEFT;
     }
     if (d->burstShots != 0 && d->frame % 4 == 0)
     {
@@ -8089,14 +8212,14 @@ static void UpdatePlayer(void)
     if (d->cooldownA != 0)
     {
         if (--d->cooldownA == 0)
-            d->redrawBottom = TRUE;
+            d->redrawBottom |= REDRAW_LEFT;
         else if (d->cooldownA % 8 == 0)
             d->redrawBars = TRUE;
     }
     if (d->cooldownB != 0)
     {
         if (--d->cooldownB == 0)
-            d->redrawBottom = TRUE;
+            d->redrawBottom |= REDRAW_MIDDLE;
         else if (d->cooldownB % 8 == 0)
             d->redrawBars = TRUE;
     }
@@ -8449,6 +8572,8 @@ static bool32 UpdateBoss(struct Enemy *boss)
 // there are not more than the screen can show, and the game does not slow down.
 #define CROWD_LIMIT 12
 #define CROWD_RANGE 80
+// Further away than this, enemies are off the screen. They move in every other frame, twice as far each time.
+#define FAR_RANGE 160
 
 static u32 CountCrowd(void)
 {
@@ -8478,6 +8603,7 @@ static void UpdateEnemy(u32 index)
     u32 shots = sEnemyKinds[enemy->kind].shots + (GetDepth() >= DEEP_FLOOR);
     s32 speed;
     u8 angle;
+    bool32 far;
 
     if (enemy->dying)
     {
@@ -8509,11 +8635,18 @@ static void UpdateEnemy(u32 index)
     if (sDungeon->crowd >= CROWD_LIMIT && distance >= CROWD_RANGE * CROWD_RANGE && enemy->kind != KIND_BOSS
      && !(enemy->ranged && enemy->seesPlayer))
         return; // Waits until there is room, which costs hardly any time
+    far = distance >= FAR_RANGE * FAR_RANGE && enemy->kind != KIND_BOSS;
+    if (far && (sDungeon->frame + index) % 2 != 0)
+        return;
 
-    angle = enemy->seesPlayer ? AngleTo(x, y, playerX, playerY) : AngleAlongPath(x, y);
+    if ((sDungeon->frame + index) % 2 == 0)
+        enemy->angle = enemy->seesPlayer ? AngleTo(x, y, playerX, playerY) : AngleAlongPath(x, y);
+    angle = enemy->angle;
     speed = enemy->speed;
     if (enemy->status == STATUS_SLOW || enemy->status == STATUS_PARALYSIS)
         speed /= 2;
+    if (far)
+        speed *= 2;
     if (enemy->ranged && enemy->seesPlayer)
     {
         // Ranged enemies keep their distance
@@ -10490,15 +10623,6 @@ static void CB2_Dungeon(void)
         CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
         CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
     }
-    if (sDungeon->redrawTop)
-    {
-        sDungeon->redrawTop = FALSE;
-        DrawTopWindow();
-    }
-    if (sDungeon->redrawBottom)
-    {
-        sDungeon->redrawBottom = FALSE;
-        DrawBottomWindow();
-    }
+    RedrawHud();
     RunScreen();
 }
