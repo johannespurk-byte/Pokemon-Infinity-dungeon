@@ -552,6 +552,10 @@
 #define MUS_INFINITY_SPACE          615
 #define MUS_INFINITY_REST           616
 #define MUS_INFINITY_BOSS           617
+#define MUS_INFINITY_NEBULA         618
+#define MUS_INFINITY_COMET          619
+#define MUS_INFINITY_GALAXY         620
+#define MUS_INFINITY_BOSS2          621
 
 #define MUS_ROUTE118                0x7FFF  // Map is split into 2 music sections. controlled by GetCurrLocationDefaultMusic().
 

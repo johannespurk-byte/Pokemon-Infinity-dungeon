@@ -12,7 +12,7 @@
 | `src/infinity_intro.c` | Intro und Titelbild |
 | `include/infinity_dungeon.h` | Schalter `INFINITY_DUNGEON_MODE` und gemeinsame Funktionen |
 | `dev_scripts/infinity_dungeon_gfx.py` | Erzeugt alle Bilder in `graphics/infinity_dungeon/` |
-| `dev_scripts/infinity_dungeon_music.py` | Erzeugt die acht Musikstücke `sound/songs/midi/mus_infinity_*.mid` |
+| `dev_scripts/infinity_dungeon_music.py` | Erzeugt die zwölf Musikstücke `sound/songs/midi/mus_infinity_*.mid` |
 | `sound/voicegroups/infinity_dungeon.inc` | Instrumente der Musik |
 
 Mit dem Originalspiel verbunden ist das vor allem in `src/intro.c`, das das eigene Intro startet. `src/sound.c` und `src/pokemon_icon.c` haben je eine zusätzliche Funktion für die neuen Pokémon. Das originale Hauptmenü in `src/main_menu.c` und das Optionsmenü werden nicht mehr benutzt. Steht `INFINITY_DUNGEON_MODE` auf `FALSE`, startet wieder das normale Pokémon Emerald.
@@ -71,6 +71,9 @@ Alles steht in `src/infinity_dungeon.c`:
 | Name und Jahr im Titelbild | `sText_Copyright` in `src/infinity_intro.c` |
 | Reihenfolge der Höhlen | `GetCaveTheme`, `sCaveSteps` |
 | Musik, Typen und Formen einer Höhle | `sThemeSongs`, `sThemeTypes`, `sThemeLayouts` |
+| Musik der Etagen und Bosse | `sFloorSongs`, `GetFloorSong`, `GetBossSong` |
+| Fusion trennen | `SplitFusion`, `DrawSplitPreview` |
+| Neue Attacken nach Fusion und Trennen | `ReassignAttacks` |
 | Aufbau der Etagen | `GenerateFloor` und die Funktionen davor |
 
 Zeiten werden in Bildern gezählt, 60 sind etwa eine Sekunde.
@@ -122,7 +125,7 @@ python3 dev_scripts/infinity_dungeon_music.py
 make -j$(nproc)
 ```
 
-Die Musik soll nach Weltraum klingen: Synthesizer, Chor, langsames Vibrato (`mod`) auf der Melodie, viel Hall (`-R80` in `midi.cfg`) und funkelnde Sterne (`stars`) auf den Rechteck-Kanälen des Game Boy. Mehr als 5 Sample-Instrumente gleichzeitig spielt das Spiel nicht, deshalb laufen Sterne, Echos und Arpeggios auf `SQUARE1`, `SQUARE2` und `WAVE`.
+Die Musik soll nach Weltraum klingen: Synthesizer, Chor, langsames Vibrato (`mod`) auf der Melodie, viel Hall (`-R80` in `midi.cfg`), ein schneller Beat für alle Etagen (`BEAT`, `FILL`, `PUMP`) und funkelnde Sterne (`stars`) auf den Rechteck-Kanälen des Game Boy. Mehr als 5 Sample-Instrumente gleichzeitig spielt das Spiel nicht, deshalb laufen Sterne, Echos und Arpeggios auf `SQUARE1`, `SQUARE2` und `WAVE`.
 
 Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.inc`, `include/constants/songs.h`, `sound/songs/midi/midi.cfg` und `ld_script.ld`. Die vorhandenen Einträge `mus_infinity_*` dienen als Vorlage.
 

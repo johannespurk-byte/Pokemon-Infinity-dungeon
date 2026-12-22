@@ -10,7 +10,7 @@
 | START | Pause mit Bild und Werten deines Pokémon, in der Pause: weiter |
 | ◄ ► | In der Pause: Tera-Typ wechseln, in der Fusionsvorschau: Hauptpokémon tauschen |
 | SELECT | Minikarte ein- und ausblenden, in der Pause: Versuch beenden, bei der Helferwahl: Fusion |
-| L und R | Im Pokédex zur vorigen oder nächsten Region |
+| L und R | Im Pokédex zur vorigen oder nächsten Region, R bei der Helferwahl: Fusion trennen |
 
 Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 
@@ -168,7 +168,7 @@ So geht es:
 2. Wähle es bei „Wer hilft dir?“ aus und drücke **SELECT**.
 3. Du siehst Name, Typen und Grundwerte der Fusion. Mit ◄ ► tauschst du das **Hauptpokémon**: Es gibt Körper, ersten Typ und den Anfang des Namens. Aus Xatu + Eisenrad wird so „Xanrad“, aus Eisenrad + Xatu „Eisetu“. A verschmilzt, B geht zurück.
 
-Am Sprite erkennst du die Fusion: Der Körper kommt vom Hauptpokémon, der Kopf vom anderen, die Farben sind gemischt. Die automatischen Schüsse und Attacke A nehmen immer den ersten Typ der Fusion an, also den des Hauptpokémon. Das gilt auch, wenn dein alter Typ noch der zweite Typ der Fusion ist. Hat ein Teil der Fusion eine Mega-Form, kann sich die Fusion auch mega-entwickeln.
+Am Sprite erkennst du die Fusion: Der Körper kommt vom Hauptpokémon, der Kopf vom anderen, die Farben sind gemischt. Die automatischen Schüsse und Attacke A nehmen immer den ersten Typ der Fusion an, also den des Hauptpokémon. Das gilt auch, wenn dein alter Typ noch der zweite Typ der Fusion ist. Nach jeder Fusion bekommen der automatische Angriff und Attacke A neue Attacken aus dem Hauptpokémon, und ab Level 10 öffnet sich gleich danach die Wahl für Attacke B. Hat ein Teil der Fusion eine Mega-Form, kann sich die Fusion auch mega-entwickeln.
 
 ![Fusion](images/fusion.png)
 
@@ -180,7 +180,9 @@ Am Sprite erkennst du die Fusion: Der Körper kommt vom Hauptpokémon, der Kopf 
 | Werte | Wo das andere besser ist, steigt dein Wert deutlich. Schlechter wird nichts |
 | Attacken | Ab Level 10 wählst du sofort eine neue Attacke B, auch aus denen des anderen |
 
-Die Wahl kommt gleich bei der Ankunft am Rastplatz. Einen dort gekauften Keil kannst du deshalb erst am nächsten Rastplatz benutzen. Das andere Pokémon steht danach nicht mehr als Helfer bereit. Beide Teile entwickeln sich weiter. Jedes Pokémon lässt sich mit jedem verschmelzen. Eine neue Fusion ersetzt die alte. Der alte Partner verschwindet dabei nicht: Er stellt sich an den Platz des neuen in die Reihe am Rastplatz, und du kannst ihn gleich als Helfer mitnehmen. Sie gilt bis zum Ende des Versuchs und wird am nächsten Rastplatz gespeichert. Du kannst bis zu 9 Keile tragen, die Pause zeigt sie als „DNA“.
+Die Wahl kommt gleich bei der Ankunft am Rastplatz. Einen dort gekauften Keil kannst du deshalb erst am nächsten Rastplatz benutzen. Das andere Pokémon steht danach nicht mehr als Helfer bereit. Beide Teile entwickeln sich weiter. Jedes Pokémon lässt sich mit jedem verschmelzen. Eine Fusion gilt, bis du sie trennst, und wird am nächsten Rastplatz gespeichert. Eine neue Fusion ersetzt die alte. Der alte Partner verschwindet dabei nicht: Er stellt sich an den Platz des neuen in die Reihe am Rastplatz, und du kannst ihn gleich als Helfer mitnehmen. Du kannst bis zu 9 Keile tragen, die Pause zeigt sie als „DNA“.
+
+**Fusion trennen:** Am Rastplatz drückst du in der Helferwahl **R**. Das geht auch, wenn sonst niemand dort wartet, und kostet keinen Keil. Du siehst, wen du behältst. Vorausgewählt ist das Hauptpokémon der Fusion. Hast du bei der Fusion also den Partner zum Hauptpokémon gemacht, behältst du ihn. Mit ◄ ► wählst du den anderen Teil, A trennt, B geht zurück. Das behaltene Pokémon bekommt seinen eigenen Typ, Attacke A und die Fähigkeit dieses Typs, und ab Level 10 darfst du Attacke B neu wählen. Der andere Teil stellt sich in die Reihe und kann gleich als Helfer mitkommen. Hatte nur er eine Mega-Form, endet eine laufende Mega-Entwicklung, und sein Megastein geht mit ihm. Behältst du den Partner, ist dein Pokémon nicht mehr schillernd.
 
 ## Challenge
 
@@ -291,6 +293,8 @@ Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet 
 ![Höhlen](images/hoehlen.png)
 
 Es gibt zehn Höhlen mit je 10 Etagen. **Die Reihenfolge ist in jedem Spiel anders.** Nach fünf Höhlen ist der Normalmodus geschafft. Im Endlosmodus kommen alle zehn, danach geht es von vorn los.
+
+Die Musik wechselt mit jeder Etage zwischen sieben Stücken. Jede Höhle beginnt mit ihrem eigenen. Für die Bosse gibt es zwei Stücke, die sich abwechseln.
 
 | Höhle | Hier leben vor allem |
 | --- | --- |

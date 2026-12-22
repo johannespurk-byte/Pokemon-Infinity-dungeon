@@ -737,7 +737,8 @@ struct Dungeon
     bool8 trapBoss;     // One came out of a chest
     u16 pauseTimer;
     bool8 confirmFusion;
-    bool8 fusionSwap;   // In the preview of a fusion
+    bool8 fusionSwap;   // In the preview of a fusion, and which part is kept when splitting one
+    bool8 confirmSplit;
     u8 pauseSpriteId;   // The picture in the pause menu
     u8 pauseTeraType;   // The tera type when the pause began
     u8 trapSlow;        // Less speed in percent, from traps, until the next floor
@@ -1037,6 +1038,9 @@ static const u8 sThemeLayouts[THEME_COUNT][4] =
 
 static const u16 sThemeSongs[THEME_COUNT] = {MUS_INFINITY_MOON, MUS_INFINITY_METEOR, MUS_INFINITY_CRYSTAL, MUS_INFINITY_STATION,
     MUS_INFINITY_METEOR, MUS_INFINITY_CRYSTAL, MUS_INFINITY_MOON, MUS_INFINITY_STATION, MUS_INFINITY_METEOR, MUS_INFINITY_CRYSTAL};
+// Each floor plays the next one of these, starting with the song of the cave
+static const u16 sFloorSongs[] = {MUS_INFINITY_METEOR, MUS_INFINITY_NEBULA, MUS_INFINITY_MOON, MUS_INFINITY_COMET,
+    MUS_INFINITY_CRYSTAL, MUS_INFINITY_GALAXY, MUS_INFINITY_STATION};
 
 static const u8 sTextWhite[] = {COL_CLEAR, COL_WHITE, COL_SHADOW};
 static const u8 sTextYellow[] = {COL_CLEAR, COL_YELLOW, COL_SHADOW};
@@ -1412,6 +1416,12 @@ static const u8 sText_FusionStats[] = _("Grundwerte: ");
 static const u8 sText_FusionTo[] = _(" wird zu ");
 static const u8 sText_FusionHelp[] = _("A: Verschmelzen  B: Zurück  {LEFT_ARROW}{RIGHT_ARROW}: Tauschen");
 static const u8 sText_Fused[] = _("Die Fusion ist gelungen!");
+static const u8 sText_FusionHintSplit[] = _("SELECT: Fusion  R: Trennen  Keile: ");
+static const u8 sText_ChooseHelperSplit[] = _("Wer hilft dir?   R: Fusion trennen");
+static const u8 sText_SplitTitle[] = _("Die Fusion trennen?");
+static const u8 sText_SplitKeep[] = _("Du behältst: ");
+static const u8 sText_SplitWaits[] = _(" wartet am Rastplatz.");
+static const u8 sText_SplitHelp[] = _("A: Trennen  B: Zurück  {LEFT_ARROW}{RIGHT_ARROW}: Wen behalten");
 static const u8 sText_Of[] = _(" von ");
 static const u8 sText_PauseLuck[] = _("Glück ");
 static const u8 sText_PauseDna[] = _("  DNA ");
@@ -5172,6 +5182,21 @@ static bool32 IsFinalFloor(void)
     return sRun.area == AREA_DUNGEON && sRun.floor == GetLastFloor();
 }
 
+static u16 GetFloorSong(u32 theme)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sFloorSongs) - 1 && sFloorSongs[i] != sThemeSongs[theme]; i++)
+        ;
+    return sFloorSongs[(i + sRun.floor) % ARRAY_COUNT(sFloorSongs)];
+}
+
+// The two boss songs take turns.
+static u16 GetBossSong(void)
+{
+    return (sRun.floor / BOSS_INTERVAL) % 2 != 0 ? MUS_INFINITY_BOSS : MUS_INFINITY_BOSS2;
+}
+
 static bool32 IsBossFloor(void)
 {
     return sRun.area == AREA_DUNGEON && sRun.floor % BOSS_INTERVAL == 0;
@@ -6177,7 +6202,7 @@ static void SetUpRestArea(void)
     u32 count = HasCondition(CONDITION_ALONE) ? 0 : sRun.allyCount + sRun.rescuedCount;
     struct Npc *npc;
 
-    if (count != 0)
+    if (count != 0 || sRunExtra.fusion != MON_NONE) // A fusion can be split here
     {
         DestroyAllySprites();
         for (i = 0; i < count; i++)
@@ -6506,7 +6531,7 @@ static void CB2_InitFloor(void)
         if (GetLastFloor() != 0)
             ConvertIntToDecimalStringN(StringCopy(str, sText_Of), GetLastFloor(), STR_CONV_MODE_LEFT_ALIGN, 3);
         ShowBanner(gStringVar4, IsBossFloor() ? sText_Boss : sThemeNames[theme], 120);
-        PlaySongIfNew(IsBossFloor() ? MUS_INFINITY_BOSS : sThemeSongs[theme]);
+        PlaySongIfNew(IsBossFloor() ? GetBossSong() : GetFloorSong(theme));
     }
     ShowScreen(CB2_Dungeon);
 }
@@ -7176,7 +7201,7 @@ static void SpringTrap(struct Pickup *chest)
         StringCopy(StringCopy(gStringVar4, sTrap_Boss), gInfinityMons[species].name);
         text = gStringVar4;
         PlayInfinityCry(species);
-        PlaySongIfNew(MUS_INFINITY_BOSS);
+        PlaySongIfNew(GetBossSong());
         break;
     case TRAP_SHOCK: // The rest of these last until the next floor
         SetTrapStatus(STATUS_PARALYSIS, 40);
@@ -9246,6 +9271,20 @@ static u32 AddMonAttacks(u16 *pool, u32 count, u16 species, u16 last, u32 relax)
     }
 }
 
+// The starter, or the Pokémon itself if it was the partner of a fusion that was split
+static u16 GetLineStart(void)
+{
+    u16 species = sRun.starter;
+    u32 i;
+
+    for (i = 0; i < 4 && species != sRun.species; i++)
+    {
+        if (GetNextForm(species, sRun.evolutionSeed, &species) == 0)
+            break;
+    }
+    return species == sRun.species ? sRun.starter : sRun.species;
+}
+
 // A fusion can also use what its partner knows.
 static u32 FillAttackPool(u16 *pool, u32 relax)
 {
@@ -9253,7 +9292,32 @@ static u32 FillAttackPool(u16 *pool, u32 relax)
 
     if (sRunExtra.fusion != MON_NONE)
         count = AddMonAttacks(pool, count, sRunExtra.fusion, sRunExtra.fusion, relax);
-    return AddMonAttacks(pool, count, sRun.starter, sRun.species, relax);
+    return AddMonAttacks(pool, count, GetLineStart(), sRun.species, relax);
+}
+
+// After a fusion or its end: the automatic attack and attack A come from the attacks of the main part,
+// of the type its attacks have now. Attack B can be chosen again.
+static void ReassignAttacks(void)
+{
+    struct StarterMoves moves;
+    u16 main = sRun.species;
+    u16 other = sRunExtra.fusion;
+    u8 type = sKits[sRun.kit].type;
+
+    if (sRunExtra.fusion != MON_NONE)
+    {
+        type = sPlayerTypes[0];
+        if (sRunExtra.fusionMain)
+        {
+            main = sRunExtra.fusion;
+            other = sRun.species;
+        }
+    }
+    if (FindStarterMoves(main, type, sRun.evolutionSeed, &moves)
+     || (other != MON_NONE && FindStarterMoves(other, type, sRun.evolutionSeed, &moves)))
+        sRun.moves = moves;
+    if (sRun.level >= SPECIAL_B_LEVEL)
+        sRun.canChooseAttack = TRUE;
 }
 
 static void OpenAttackMenu(void)
@@ -9384,6 +9448,79 @@ static void DrawFusionPreview(void)
     CopyWindowToVram(WIN_HELPERS, COPYWIN_GFX);
 }
 
+static void DrawHelperMenu(void);
+
+// Which part stays the Pokémon of the player when the fusion is split
+static void DrawSplitPreview(void)
+{
+    u16 kept = sDungeon->fusionSwap ? sRunExtra.fusion : sRun.species;
+    u16 other = sDungeon->fusionSwap ? sRun.species : sRunExtra.fusion;
+    const struct InfinityMon *mon = &gInfinityMons[kept];
+    u8 *str;
+
+    CopyToWindowPixelBuffer(WIN_HELPERS, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
+    PrintHelperTitle(sText_SplitTitle);
+    str = StringCopy(StringCopy(gStringVar4, sText_SplitKeep), mon->name);
+    Print(WIN_HELPERS, 8, 17, sTextWhite, gStringVar4);
+    str = StringCopy(gStringVar4, GetKitOfType(mon->types[0])->name);
+    if (mon->types[1] != mon->types[0])
+    {
+        str = StringCopy(str, sText_Slash);
+        StringCopy(str, GetKitOfType(mon->types[1])->name);
+    }
+    Print(WIN_HELPERS, 8, 31, sTextGreen, gStringVar4);
+    StringCopy(StringCopy(gStringVar4, gInfinityMons[other].name), sText_SplitWaits);
+    Print(WIN_HELPERS, 8, 45, sTextWhite, gStringVar4);
+    FillWindowPixelRect(WIN_HELPERS, PIXEL_FILL(COL_GLOW), 8, 64, 192, 1);
+    Print(WIN_HELPERS, 8, 65, sTextWhite, sText_SplitHelp);
+    CopyWindowToVram(WIN_HELPERS, COPYWIN_GFX);
+}
+
+// Ends the fusion. The part that is kept becomes the Pokémon of the player, with the type and the attacks
+// of that part. The other one lines up in the rest area and can come along as a helper.
+static void SplitFusion(void)
+{
+    struct Dungeon *d = sDungeon;
+    u16 kept = d->fusionSwap ? sRunExtra.fusion : sRun.species;
+    u16 other = d->fusionSwap ? sRun.species : sRunExtra.fusion;
+    u32 i;
+
+    if (kept != sRun.species)
+    {
+        sRun.species = kept;
+        sRun.kit = GetKitOfType(gInfinityMons[kept].types[0]) - sKits;
+        sRun.shiny = FALSE; // The shiny one is the other part now
+        AddToDex(DEX_OWNED, kept);
+    }
+    sRunExtra.fusion = MON_NONE;
+    sRunExtra.fusionMain = FALSE;
+    if (sRunExtra.mega && GetMegaForm(kept, sRun.evolutionSeed) == MON_NONE) // The mega part has gone
+    {
+        sRunExtra.mega = FALSE;
+        sRunExtra.megaStone = FALSE;
+        SetMegaFloors(0, 0);
+    }
+    SpawnNpc(d->choiceCount, NPC_RESCUED, other, 0);
+    d->choiceCount++;
+    for (i = 0; i < d->choiceCount; i++)
+    {
+        d->npcs[i].x = Q_8(MAP_SIZE * 8 - (d->choiceCount - 1) * 13 + i * 26);
+        d->npcs[i].y = Q_8(15 * 16 + 14);
+    }
+    RenewPlayerSprite();
+    ReassignAttacks();
+    UpdateMaxHp();
+    sRun.hp = d->maxHp;
+    d->redrawTop = TRUE;
+    d->redrawBottom = TRUE;
+    PlayInfinityCry(kept);
+    PlayInfinitySE(SE_EXP_MAX);
+    BeginNormalPaletteFade(PALETTES_ALL, 1, 16, 0, RGB_WHITE);
+    d->menuPos = d->choiceCount - 1;
+    d->menuDelay = 40;
+    DrawHelperMenu();
+}
+
 // The last choice is to go alone.
 static void DrawHelperMenu(void)
 {
@@ -9395,8 +9532,13 @@ static void DrawHelperMenu(void)
     CopyToWindowPixelBuffer(WIN_HELPERS, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
     if (CanFuse())
     {
-        ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_FusionHint), sRunExtra.splicers, STR_CONV_MODE_LEFT_ALIGN, 1);
+        ConvertIntToDecimalStringN(StringCopy(gStringVar4, sRunExtra.fusion != MON_NONE ? sText_FusionHintSplit : sText_FusionHint),
+                                   sRunExtra.splicers, STR_CONV_MODE_LEFT_ALIGN, 1);
         PrintHelperTitle(gStringVar4);
+    }
+    else if (sRunExtra.fusion != MON_NONE)
+    {
+        PrintHelperTitle(sText_ChooseHelperSplit);
     }
     else
     {
@@ -9482,10 +9624,9 @@ static void FuseWithChoice(void)
         RemoveNpc(npc);
     }
     RenewPlayerSprite();
+    ReassignAttacks(); // Now with the attacks of the partner
     UpdateMaxHp();
     sRun.hp = d->maxHp;
-    if (sRun.level >= SPECIAL_B_LEVEL)
-        sRun.canChooseAttack = TRUE; // Now with the attacks of the partner
     d->redrawTop = TRUE;
     UnlockAchievement(ACHIEVEMENT_FUSION);
     PlayInfinityCry(sRun.species);
@@ -9535,6 +9676,40 @@ static void UpdateHelperMenu(void)
             PlayInfinitySE(SE_SELECT);
             DrawHelperMenu();
         }
+        return;
+    }
+    if (d->confirmSplit)
+    {
+        if (JOY_NEW(A_BUTTON))
+        {
+            d->confirmSplit = FALSE;
+            SplitFusion();
+        }
+        else if (JOY_NEW(DPAD_LEFT | DPAD_RIGHT))
+        {
+            d->fusionSwap ^= TRUE;
+            PlayInfinitySE(SE_SELECT);
+            DrawSplitPreview();
+        }
+        else if (JOY_NEW(B_BUTTON | R_BUTTON))
+        {
+            d->confirmSplit = FALSE;
+            PlayInfinitySE(SE_SELECT);
+            DrawHelperMenu();
+        }
+        return;
+    }
+    if (JOY_NEW(R_BUTTON) && sRunExtra.fusion != MON_NONE)
+    {
+        if (d->choiceCount >= SHOP_NPC) // No room in the line
+        {
+            PlayInfinitySE(SE_FAILURE);
+            return;
+        }
+        d->confirmSplit = TRUE;
+        d->fusionSwap = sRunExtra.fusionMain; // The main part is kept, unless the player changes it
+        PlayInfinitySE(SE_SELECT);
+        DrawSplitPreview();
         return;
     }
     if (JOY_NEW(SELECT_BUTTON) && CanFuse() && pos < d->choiceCount)
