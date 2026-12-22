@@ -180,7 +180,7 @@ Am Sprite erkennst du die Fusion: Der Körper kommt vom Hauptpokémon, der Kopf 
 | Werte | Wo das andere besser ist, steigt dein Wert deutlich. Schlechter wird nichts |
 | Attacken | Ab Level 10 wählst du sofort eine neue Attacke B, auch aus denen des anderen |
 
-Die Wahl kommt gleich bei der Ankunft am Rastplatz. Einen dort gekauften Keil kannst du deshalb erst am nächsten Rastplatz benutzen. Das andere Pokémon steht danach nicht mehr als Helfer bereit. Beide Teile entwickeln sich weiter. Jedes Pokémon lässt sich mit jedem verschmelzen. Eine neue Fusion ersetzt die alte. Sie gilt bis zum Ende des Versuchs und wird am nächsten Rastplatz gespeichert. Du kannst bis zu 9 Keile tragen, die Pause zeigt sie als „DNA“.
+Die Wahl kommt gleich bei der Ankunft am Rastplatz. Einen dort gekauften Keil kannst du deshalb erst am nächsten Rastplatz benutzen. Das andere Pokémon steht danach nicht mehr als Helfer bereit. Beide Teile entwickeln sich weiter. Jedes Pokémon lässt sich mit jedem verschmelzen. Eine neue Fusion ersetzt die alte. Der alte Partner verschwindet dabei nicht: Er stellt sich an den Platz des neuen in die Reihe am Rastplatz, und du kannst ihn gleich als Helfer mitnehmen. Sie gilt bis zum Ende des Versuchs und wird am nächsten Rastplatz gespeichert. Du kannst bis zu 9 Keile tragen, die Pause zeigt sie als „DNA“.
 
 ## Challenge
 

@@ -9461,16 +9461,26 @@ static bool32 RemoveHelperChoice(u32 pos)
     return d->choiceCount != 0;
 }
 
-// A later fusion replaces the partner of the one before.
+// A later fusion replaces the partner of the one before, who then waits at its place in the rest area.
 static void FuseWithChoice(void)
 {
     struct Dungeon *d = sDungeon;
     struct Npc *npc = &d->npcs[d->menuPos];
+    u16 old = sRunExtra.fusion;
 
     sRunExtra.fusion = npc->species;
     sRunExtra.fusionMain = d->fusionSwap;
     sRunExtra.splicers--;
-    RemoveNpc(npc);
+    if (old != MON_NONE)
+    {
+        FreeAndDestroyMonIconSprite(&gSprites[npc->spriteId]);
+        npc->species = old;
+        npc->spriteId = CreateInfinityMonIcon(old, SpriteCallbackDummy, 0, 0, 100);
+    }
+    else
+    {
+        RemoveNpc(npc);
+    }
     RenewPlayerSprite();
     UpdateMaxHp();
     sRun.hp = d->maxHp;
@@ -9481,7 +9491,7 @@ static void FuseWithChoice(void)
     PlayInfinityCry(sRun.species);
     PlayInfinitySE(SE_EXP_MAX);
     BeginNormalPaletteFade(PALETTES_ALL, 1, 16, 0, RGB_WHITE);
-    if (RemoveHelperChoice(d->menuPos))
+    if (old != MON_NONE || RemoveHelperChoice(d->menuPos))
     {
         d->menuDelay = 40;
         DrawHelperMenu();

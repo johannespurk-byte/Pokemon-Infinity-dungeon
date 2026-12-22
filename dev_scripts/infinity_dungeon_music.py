@@ -4,6 +4,10 @@
 Run from the root of the repository. The instruments are those of
 sound/voicegroups/infinity_dungeon.inc. Everything loops from the first bar after the
 intro. Lengths are in 16th notes, so a bar is 16 long.
+
+The sound is meant for space: synthesizers, a choir, slow vibrato on the leads, long echoes
+and twinkling stars on the square channels of the Game Boy, which leave the 5 sample
+channels to the rest.
 """
 import re
 import struct
@@ -38,13 +42,14 @@ class Song:
         assert len(self.chords) == sig_bars, (name, len(self.chords))
         self.tracks = []
 
-    def track(self, program, volume, pan=64, echo=0):
-        t = dict(program=program, volume=volume, pan=pan, notes=[])
+    def track(self, program, volume, pan=64, mod=0):
+        """mod: depth of a slow vibrato"""
+        t = dict(program=program, volume=volume, pan=pan, mod=mod, notes=[])
         self.tracks.append(t)
         return t
 
-    def melody(self, program, volume, text, pan=64, transpose=0, velocity=104, gate=.94, start=0):
-        t = self.track(program, volume, pan)
+    def melody(self, program, volume, text, pan=64, transpose=0, velocity=104, gate=.94, start=0, mod=0):
+        t = self.track(program, volume, pan, mod)
         pos = start * 16
         for bar, line in enumerate(text.strip().split("|")):
             begin = pos
@@ -62,7 +67,7 @@ class Song:
     def echo(self, t, delay, volume, program=None, pan=90):
         """A quiet copy that comes a little later."""
         end = 16 * len(self.chords)
-        e = self.track(t["program"] if program is None else program, volume, pan)
+        e = self.track(t["program"] if program is None else program, volume, pan, t["mod"])
         e["notes"] = [(p + delay, l, k, v) for p, l, k, v in t["notes"] if p + delay + l < end]
 
     def arp(self, program, volume, pattern, low, pan=64, step=2, velocity=84, bars=None, gate=.8):
@@ -97,6 +102,27 @@ class Song:
             last = keys
             for k in keys:
                 tracks[0]["notes"].append((bar * 16, 15.6, k, velocity))
+
+    def stars(self, program, volume, low, pan=64, per_bar=3, velocity=84, seed=7, bars=None):
+        """Short high notes of the chord at uneven places, each with a quieter repeat like an echo."""
+        t = self.track(program, volume, pan)
+        x = seed
+        for bar, name in enumerate(self.chords):
+            if bars and bar not in bars:
+                continue
+            root, tones = chord(name)
+            scale = sorted((root + tone) % 12 + 12 * o for o in range(3, 9) for tone in tones
+                           if low <= (root + tone) % 12 + 12 * o < low + 19)
+            used = set()
+            for _ in range(per_bar):
+                x = (x * 1103515245 + 12345) & 0x7FFFFFFF
+                step = (x >> 8) % 13
+                if step in used:
+                    continue
+                used.add(step)
+                k = scale[(x >> 16) % len(scale)]
+                t["notes"].append((bar * 16 + step, 1.5, k, velocity))
+                t["notes"].append((bar * 16 + step + 3, 1.5, k, velocity // 2))
 
     def bass(self, program, volume, pattern, low=28, velocity=100, bars=None, pan=64):
         """pattern: 1 root, 5 fifth, 8 octave, - holds the note before, . is a rest"""
@@ -157,6 +183,8 @@ class Song:
         for ch, t in enumerate(self.tracks):
             c = ch if ch < 9 else ch + 1
             ev = [(0, 0, bytes((0xC0 | c, t["program"]))), (0, 1, bytes((0xB0 | c, 7, t["volume"]))), (0, 2, bytes((0xB0 | c, 10, t["pan"])))]
+            if t["mod"]:
+                ev += [(0, 3, bytes((0xB0 | c, 21, 10))), (0, 3, bytes((0xB0 | c, 1, t["mod"])))]  # Slow LFO
             busy = {}
             for pos, length, k, v in sorted(t["notes"]):
                 on, off = round(pos * STEP), min(round((pos + length) * STEP), end - 1)
@@ -173,27 +201,28 @@ class Song:
 
 def title():
     s = Song("title", 96, 18, "Dm Dm  Dm Bb F C Dm Bb Gm A  Bb C Dm F Gm A Dm Dm")
-    lead = s.melody(HORN, 92, """A4:4 D5:8 E5:2 F5:2 | F5:6 E5:2 D5:8 | C5:4 F5:8 G5:2 A5:2 | G5:12 E5:4
+    lead = s.melody(KEYS, 96, """A4:4 D5:8 E5:2 F5:2 | F5:6 E5:2 D5:8 | C5:4 F5:8 G5:2 A5:2 | G5:12 E5:4
         | A5:6 G5:2 F5:4 E5:4 | D5:4 F5:4 Bb5:8 | A5:4 G5:4 D5:4 G5:4 | E5:8 C#5:8
         | D5:6 F5:2 Bb5:8 | C6:4 Bb5:4 G5:8 | A5:12 F5:4 | C5:4 F5:4 A5:8
-        | Bb5:6 A5:2 G5:8 | A5:6 G5:2 E5:8 | D5:16 | r:16""", start=2)
+        | Bb5:6 A5:2 G5:8 | A5:6 G5:2 E5:8 | D5:16 | r:16""", start=2, mod=6)
     s.echo(lead, 3, 40, WAVE)
-    s.pad(STRINGS, 72, 55)
-    s.bass(BASS, 92, "1-----1-5---8---", 33)
+    s.pad(CHOIR, 66, 55)
+    s.bass(SYNTH_BASS, 88, "1-----1-5---8---", 33)
     s.arp(SQUARE2, 46, "01234321", 62, pan=40)
-    s.arp(SQUARE1, 30, "4.3.2.3.4.5.4.3.", 74, pan=92, step=1)
-    s.drums(74, {KICK: "x.....x.x.......", SNARE: "....x.......x...", HAT: "o.o.o.o.o.o.o.o."},
+    s.stars(SQUARE1, 40, 76, pan=92)
+    s.drums(64, {KICK: "x.....x.x.......", SNARE: "....x.......x...", HAT: "o.o.o.o.o.o.o.o."},
             {KICK: "x.....x.x.......", SNARE: "....x.....x.x.xx", TOM: "........x.x....."}, range(2, 18))
     s.save()
 
 
 def meteor():
     s = Song("meteor", 122, 16, "Em Em C D Em G Am B  C D Em Em C D B B")
-    s.melody(TRUMPET, 76, """E4:3 G4:3 B4:6 A4:2 G4:2 | F#4:6 G4:2 E4:8 | E4:3 G4:3 C5:6 B4:2 A4:2 | A4:6 F#4:2 D4:8
+    lead = s.melody(SQUARE_LEAD, 70, """E4:3 G4:3 B4:6 A4:2 G4:2 | F#4:6 G4:2 E4:8 | E4:3 G4:3 C5:6 B4:2 A4:2 | A4:6 F#4:2 D4:8
         | B4:3 E5:3 G5:6 F#5:2 E5:2 | D5:6 B4:2 G4:8 | C5:4 B4:4 A4:4 E5:4 | D#5:8 F#5:4 B4:4
         | E5:12 G5:4 | F#5:12 A5:4 | G5:8 E5:8 | r:4 B4:4 E5:4 G5:4
-        | E5:6 D5:2 C5:8 | D5:6 E5:2 F#5:8 | D#5:12 B4:4 | r:16""")
-    s.pad(STRINGS, 58, 52)
+        | E5:6 D5:2 C5:8 | D5:6 E5:2 F#5:8 | D#5:12 B4:4 | r:16""", mod=5)
+    s.echo(lead, 3, 30, SQUARE1, pan=96)
+    s.pad(CHOIR, 54, 52)
     s.bass(SYNTH_BASS, 92, "1.11.11.1.11.585", 28)
     s.arp(SQUARE2, 42, "0120120134010120", 64, step=1, pan=40)
     s.arp(WAVE, 44, "2...1...2...3...", 52, step=1, pan=88, gate=2.5)
@@ -210,8 +239,9 @@ def moon():
         | F5:4 E5:4 C5:4 A4:4 | B4:8 D5:8 | E5:16 | r:16""")
     s.echo(bell, 3, 34, SQUARE2)
     s.pad(CHOIR, 56, 55)
-    s.bass(BASS, 84, "1-------5---1---", 33)
+    s.bass(SYNTH_BASS, 80, "1-------5---1---", 33)
     s.arp(WAVE, 40, "0.2.1.3.", 57, pan=88)
+    s.stars(SQUARE1, 36, 79, pan=36, per_bar=2, seed=3)
     s.drums(60, {KICK: "x.........o.....", HAT: "....o.......o..."})
     s.save()
 
@@ -225,7 +255,8 @@ def crystal():
     s.echo(lead, 2, 38, SQUARE2)
     s.arp(HARP, 70, "0123432101234321", 62, step=1, pan=44, velocity=78, gate=.95)
     s.arp(WAVE, 34, "4...3...", 69, pan=96, gate=2)
-    s.bass(BASS, 86, "1-----5-1---8---", 35)
+    s.stars(SQUARE1, 38, 81, pan=24, seed=11)
+    s.bass(SYNTH_BASS, 82, "1-----5-1---8---", 35)
     s.drums(58, {KICK: "x.......x.......", HAT: "..o...o...o...o.", CLAP: "............o..."})
     s.save()
 
@@ -234,11 +265,11 @@ def station():
     s = Song("station", 126, 16, "Cm Cm Ab Bb Cm Eb Fm G  Ab Bb Cm Cm Ab Bb G G")
     s.melody(SQUARE1, 70, """C5:3 Eb5:3 G5:2 r:2 F5:2 Eb5:4 | D5:3 Eb5:3 C5:10 | C5:3 Eb5:3 Ab5:2 r:2 G5:2 Eb5:4 | F5:3 D5:3 Bb4:10
         | G5:3 C6:3 Bb5:2 G5:8 | Eb5:3 G5:3 Bb5:2 G5:8 | Ab5:3 G5:3 F5:2 C5:8 | D5:4 G5:4 B5:8
-        | C5:16 | D5:16 | Eb5:12 G5:4 | G5:16 | Ab5:8 C6:8 | Bb5:8 F5:8 | G5:16 | B5:8 r:8""")
+        | C5:16 | D5:16 | Eb5:12 G5:4 | G5:16 | Ab5:8 C6:8 | Bb5:8 F5:8 | G5:16 | B5:8 r:8""", mod=4)
     s.bass(SYNTH_BASS, 96, "1..1..1.1..1.8.5", 36)
     s.arp(SQUARE2, 42, "0213021302130213", 60, step=1, pan=36)
     s.arp(WAVE, 34, "..3...3...3...4.", 72, step=1, pan=96)
-    s.pad(ORGAN, 44, 67)
+    s.pad(CHOIR, 48, 60)
     s.drums(88, {KICK: "x...x...x...x...", CLAP: "....x.......x...", HAT: "o.o.o.o.o.o.o.oo", OPEN_HAT: "..o...o...o....."},
             {KICK: "x...x...x...x.x.", SNARE: "....x...x.x.xxxx", HAT: "o.o.o.o........."})
     s.save()
@@ -246,38 +277,40 @@ def station():
 
 def space():
     s = Song("space", 74, 16, "Fmaj7 G Em Am Fmaj7 G C C  Am F C G Am F Dm G")
-    flute = s.melody(FLUTE, 72, """E5:12 C5:4 | D5:12 B4:4 | G5:8 B4:8 | C5:16
+    flute = s.melody(KEYS, 80, """E5:12 C5:4 | D5:12 B4:4 | G5:8 B4:8 | C5:16
         | A4:4 C5:4 F5:4 A5:4 | G5:12 D5:4 | E5:16 | r:16
         | A5:12 E5:4 | F5:8 A5:8 | G5:12 E5:4 | D5:16
-        | C5:4 E5:4 A5:8 | A5:6 G5:2 F5:8 | F5:8 D5:8 | D5:8 B4:8""")
+        | C5:4 E5:4 A5:8 | A5:6 G5:2 F5:8 | F5:8 D5:8 | D5:8 B4:8""", mod=8)
     s.echo(flute, 4, 32, SQUARE2)
+    s.stars(SQUARE1, 40, 79, pan=96, per_bar=4, seed=5)
     s.pad(CHOIR, 60, 55)
     s.arp(HARP, 66, "01234321", 53, pan=44, velocity=76, gate=1)
     s.arp(WAVE, 32, "5...4...", 70, pan=92, gate=2)
-    s.bass(BASS, 82, "1-----------5---", 33)
+    s.bass(SYNTH_BASS, 78, "1-----------5---", 33)
     s.save()
 
 
 def rest():
     s = Song("rest", 92, 16, "G D Em C G Em Am D  C D Bm Em C D G G")
-    s.melody(FLUTE, 76, """D5:4 G5:4 B5:6 A5:2 | A5:8 F#5:8 | G5:4 E5:4 B4:8 | C5:4 E5:4 G5:8
+    s.melody(KEYS, 82, """D5:4 G5:4 B5:6 A5:2 | A5:8 F#5:8 | G5:4 E5:4 B4:8 | C5:4 E5:4 G5:8
         | B5:6 A5:2 G5:4 D5:4 | E5:6 F#5:2 G5:8 | C6:4 B5:4 A5:4 E5:4 | F#5:16
         | E5:4 G5:4 C6:8 | B5:4 A5:4 F#5:8 | D5:4 F#5:4 B5:8 | G5:16
-        | E5:6 G5:2 E5:8 | D5:4 E5:4 F#5:4 A5:4 | G5:16 | r:16""")
-    s.arp(HARP, 78, "02132132", 55, pan=48, velocity=82, gate=1)
-    s.pad(STRINGS, 50, 55)
-    s.bass(PIZZICATO, 92, "1...5...1...5...", 43)
+        | E5:6 G5:2 E5:8 | D5:4 E5:4 F#5:4 A5:4 | G5:16 | r:16""", mod=6)
+    s.arp(HARP, 72, "02132132", 55, pan=48, velocity=82, gate=1)
+    s.pad(CHOIR, 50, 55)
+    s.bass(BASS, 84, "1-------5-------", 43)
     s.arp(SQUARE2, 26, "..3...4.", 60, pan=92)
+    s.stars(SQUARE1, 34, 79, pan=24, per_bar=2, seed=9)
     s.drums(50, {KICK: "x.......o.......", HAT: "....o.......o.o."})
     s.save()
 
 
 def boss():
     s = Song("boss", 160, 18, "Dm Dm  Dm Dm Eb Dm Dm Bb Gm A  Bb C Dm Dm Eb Eb A A")
-    s.melody(TRUMPET, 84, """D5:3 D5:3 F5:2 A5:6 G#5:2 | A5:4 F5:4 D5:8 | Eb5:3 Eb5:3 G5:2 Bb5:8 | A5:4 G5:2 F5:2 D5:8
+    s.melody(SQUARE_LEAD, 80, """D5:3 D5:3 F5:2 A5:6 G#5:2 | A5:4 F5:4 D5:8 | Eb5:3 Eb5:3 G5:2 Bb5:8 | A5:4 G5:2 F5:2 D5:8
         | D6:6 C6:2 A5:4 F5:4 | Bb5:6 A5:2 F5:8 | G5:4 Bb5:4 D6:8 | C#6:8 A5:8
         | F5:4 Bb5:4 D6:8 | E5:4 G5:4 C6:8 | A5:12 F5:4 | D5:2 E5:2 F5:2 G5:2 A5:8
-        | Bb5:8 G5:8 | Eb5:4 G5:4 Bb5:8 | A5:4 C#6:4 E6:8 | C#6:8 A5:8""", start=2)
+        | Bb5:8 G5:8 | Eb5:4 G5:4 Bb5:8 | A5:4 C#6:4 E6:8 | C#6:8 A5:8""", start=2, mod=4)
     s.bass(GUITAR, 62, "1.1.1.1.1.1.1.5.", 38, pan=44)
     s.bass(SYNTH_BASS, 96, "1111811118111181", 26)
     s.arp(SQUARE2, 44, "0121012101210121", 69, step=1, pan=90)

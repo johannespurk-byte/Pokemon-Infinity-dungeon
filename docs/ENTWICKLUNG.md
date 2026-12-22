@@ -122,6 +122,8 @@ python3 dev_scripts/infinity_dungeon_music.py
 make -j$(nproc)
 ```
 
+Die Musik soll nach Weltraum klingen: Synthesizer, Chor, langsames Vibrato (`mod`) auf der Melodie, viel Hall (`-R80` in `midi.cfg`) und funkelnde Sterne (`stars`) auf den Rechteck-Kanälen des Game Boy. Mehr als 5 Sample-Instrumente gleichzeitig spielt das Spiel nicht, deshalb laufen Sterne, Echos und Arpeggios auf `SQUARE1`, `SQUARE2` und `WAVE`.
+
 Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.inc`, `include/constants/songs.h`, `sound/songs/midi/midi.cfg` und `ld_script.ld`. Die vorhandenen Einträge `mus_infinity_*` dienen als Vorlage.
 
 ## Worauf man achten muss
