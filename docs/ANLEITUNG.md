@@ -9,7 +9,7 @@
 | B | Spezialattacke B von Hand auslösen, in Menüs zurück |
 | START | Pause mit Bild und Werten deines Pokémon, in der Pause: weiter |
 | ◄ ► | In der Pause: Tera-Typ wechseln, in der Fusionsvorschau: Hauptpokémon tauschen |
-| SELECT | Minikarte ein- und ausblenden, in der Pause: Versuch beenden, bei der Helferwahl: Fusion |
+| SELECT | Minikarte ein- und ausblenden, in der Pause: Versuch beenden, bei der Helferwahl: Fusion, bei der Starterwahl und im Pokédex: Endentwicklung wechseln |
 | L und R | Im Pokédex zur vorigen oder nächsten Region, R bei der Helferwahl: Fusion trennen, R in der Pause: Tera aus- und wieder einschalten |
 
 Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
@@ -136,7 +136,7 @@ Beides geht im Normalmodus, im Endlosmodus und in Challenges. Du brauchst dafür
 
 So geht es:
 
-1. Achte bei der Starterwahl auf den grünen Hinweis **„Mega möglich“**. 86 Pokémon können es. Terakristallisieren können alle.
+1. Achte bei der Starterwahl auf den grünen Hinweis **„Mega möglich“**. 86 Pokémon können es. Terakristallisieren können alle. Bei Pokémon mit mehreren Endentwicklungen steht dort stattdessen die gewählte Endform, grün, wenn sie eine Mega-Form hat.
 2. Öffne Truhen. Ring, Stein und Orb findest du nur, solange sie dir fehlen. Der Megastein passt immer zu deinem Pokémon. Ist dein Pokémon eine Fusion, passt er zu dem Teil, der eine Mega-Form hat.
 3. Hast du beide Gegenstände und das Level erreicht, verwandelt sich dein Pokémon von selbst. Für die Mega-Entwicklung muss es vorher ganz entwickelt sein. Deine KP werden dabei aufgefüllt.
 
@@ -607,7 +607,9 @@ Der erste Typ eines Begleiters bestimmt seine **Rolle**. Sie steht auch bei der 
 | Bremser | Eis, Elektro, Gift, Käfer | Seine Schüsse machen Gegner oft langsam |
 | Beschützer | Gestein, Stahl, Boden, Kampf | Fängt Schüsse ab, die ihn berühren. Du nimmst ein Fünftel weniger Schaden |
 
-Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst einen Stein oder Tausch braucht, entwickelt sich auf Level 32, bei Freundschaft auf Level 18. Eine zweite Entwicklung dieser Art kommt frühestens 8 Level nach der ersten, spätestens auf Level 50. Bei mehreren Möglichkeiten entscheidet der Zufall.
+Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst einen Stein oder Tausch braucht, entwickelt sich auf Level 32, bei Freundschaft auf Level 18. Eine zweite Entwicklung dieser Art kommt frühestens 8 Level nach der ersten, spätestens auf Level 50.
+
+**Mehrere Endentwicklungen:** Manche Pokémon können sich in verschiedene Formen entwickeln, etwa Trasla und Kirlia zu Guardevoir oder Galagladi, Schneppke zu Firnontor oder Frosdedje und Evoli in alle acht Evoli-Formen. Bei der Starterwahl und im Pokédex steht dann unten rechts zum Beispiel **„SEL: Galagladi“**. Mit **SELECT** wechselst du zur nächsten Endform. Grün heißt, dass diese Endform eine Mega-Form hat. Deine Wahl gilt für den ganzen Lauf, auch für deine Begleiter, bei denen es mehrere Möglichkeiten gibt.
 
 ![Helfer wählen am Rastplatz](images/rastplatz.png)
 

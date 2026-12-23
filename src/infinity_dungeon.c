@@ -1444,6 +1444,8 @@ static const u8 sText_MegaEvolved[] = _("Mega-Entwicklung!");
 static const u8 sText_Terastallized[] = _("Terakristallisierung!");
 static const u8 sText_TypeOnly[] = _("Dein Typ ist jetzt ");
 static const u8 sText_CanMega[] = _("Mega möglich");
+static const u8 sText_FinalForm[] = _("SEL: ");
+static const u8 sText_DexBranch[] = _("Als Starter wählbar.");
 static const u8 sText_PauseMega[] = _("Mega: ");
 static const u8 sText_PauseTera[] = _("Tera: ");
 static const u8 sText_NothingFound[] = _("Noch nichts gefunden");
@@ -3056,12 +3058,65 @@ static void PrintShinyCount(void)
         Print(WIN_BOTTOM, 157, 26, sTextYellow, sText_ArrowDown);
 }
 
-// The last evolution, if it has a mega evolution
-static u16 GetMegaForm(u16 species, u8 seed)
+// The last evolution that the seed leads to
+static u16 GetFinalForm(u16 species, u8 seed)
 {
     while (GetNextForm(species, seed, &species) != 0)
         ;
+    return species;
+}
+
+// The last evolution, if it has a mega evolution
+static u16 GetMegaForm(u16 species, u8 seed)
+{
+    species = GetFinalForm(species, seed);
     return gInfinityMons[species].flags & MON_FLAG_MEGA ? species : MON_NONE;
+}
+
+// Whether the Pokémon can become more than one last evolution, like Kirlia
+static bool32 HasSeveralFinalForms(u16 species)
+{
+    u32 count;
+
+    while (TRUE)
+    {
+        for (count = 0; gInfinityMons[species].evolutions[count].target != MON_NONE; count++)
+            ;
+        if (count != 1)
+            return count > 1;
+        species = gInfinityMons[species].evolutions[0].target;
+    }
+}
+
+// "SEL: Gallade", green if it can mega evolve. FALSE if there is only one last evolution.
+static bool32 PrintFinalForm(u16 species, u32 x, u32 y)
+{
+    const u8 *color = GetMegaForm(species, sEvolutionSeed) != MON_NONE ? sTextGreen : sTextYellow;
+
+    if (!HasSeveralFinalForms(species))
+        return FALSE;
+    StringCopy(StringCopy(gStringVar4, sText_FinalForm), gInfinityMons[GetFinalForm(species, sEvolutionSeed)].name);
+    PrintShort(WIN_BOTTOM, x, y, 88, color, gStringVar4);
+    return TRUE;
+}
+
+// SELECT switches to the next last evolution with which the Pokémon can still be played
+static bool32 ChangeFinalForm(u16 species, bool32 (*canPlay)(void))
+{
+    u8 seed = sEvolutionSeed;
+    u16 final = GetFinalForm(species, seed);
+    u32 i;
+
+    if (!HasSeveralFinalForms(species))
+        return FALSE;
+    for (i = 1; i < 256; i++)
+    {
+        sEvolutionSeed = seed + i;
+        if (GetFinalForm(species, sEvolutionSeed) != final && canPlay())
+            return TRUE;
+    }
+    sEvolutionSeed = seed;
+    return FALSE;
 }
 
 static void DrawStarterInfo(void)
@@ -3099,9 +3154,18 @@ static void DrawStarterInfo(void)
     }
     DrawButtonIcon(WIN_BOTTOM, 1, 6, 26);
     Print(WIN_BOTTOM, 21, 26, sTextGray, sText_FromLevel);
-    if (GetMegaForm(GetStarterChoice(sCursorPos), sEvolutionSeed) != MON_NONE)
+    if (!PrintFinalForm(GetStarterChoice(sCursorPos), 148, 26)
+     && GetMegaForm(GetStarterChoice(sCursorPos), sEvolutionSeed) != MON_NONE)
         Print(WIN_BOTTOM, 148, 26, sTextGreen, sText_CanMega);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
+}
+
+static bool32 CanPlayStarterChoice(void)
+{
+    u8 kit;
+    struct StarterMoves moves;
+
+    return FindStarterKit(sCursorPos, &kit, &moves);
 }
 
 static void MoveStarterCursor(void)
@@ -3378,6 +3442,14 @@ static void CB2_StarterSelect(void)
             }
             MoveStarterCursor();
             DrawStarterInfo();
+        }
+        else if (JOY_NEW(SELECT_BUTTON))
+        {
+            if (ChangeFinalForm(GetStarterChoice(sCursorPos), CanPlayStarterChoice))
+            {
+                PlayInfinitySE(SE_SELECT);
+                DrawStarterInfo();
+            }
         }
         else if (JOY_NEW(A_BUTTON))
         {
@@ -4223,6 +4295,7 @@ static void DrawDexInfo(void)
     const u8 *text = sText_DexUnknown;
     u32 price = GetDexPrice(species);
     bool32 canPlay = FALSE;
+    bool32 branch = FALSE;
     u8 kit;
     u8 *str;
 
@@ -4253,9 +4326,22 @@ static void DrawDexInfo(void)
         {
             canPlay = FindDexKit(species, &kit);
             text = !canPlay ? sText_DexNoAttacks : IsInDex(DEX_SHINY, species) ? gStringVar1 : sText_DexOwned;
+            branch = canPlay && HasSeveralFinalForms(species);
+            if (branch) // Shorter, to leave room for the last evolution
+            {
+                text = sText_DexBranch;
+                if (IsInDex(DEX_SHINY, species))
+                {
+                    str = ConvertIntToDecimalStringN(StringCopy(gStringVar1, sText_ShinyTier), GetCaughtTier(species), STR_CONV_MODE_LEFT_ALIGN, 1);
+                    ConvertIntToDecimalStringN(StringCopy(str, sText_Luck), GetCaughtTier(species), STR_CONV_MODE_LEFT_ALIGN, 1);
+                    text = gStringVar1;
+                }
+            }
         }
     }
     Print(WIN_BOTTOM, 6, 13, sTextWhite, text);
+    if (branch)
+        PrintFinalForm(species, 148, 13);
     if (canPlay)
     {
         DrawButtonIcon(WIN_BOTTOM, 0, 6, 26);
@@ -4317,6 +4403,13 @@ static u32 FindDexRegion(u32 pos, bool32 forward)
     while (pos != 0 && gInfinityMons[pos].region == region)
         pos--;
     return pos;
+}
+
+static bool32 CanPlayDexChoice(void)
+{
+    u8 kit;
+
+    return FindDexKit(sDexPos + 1, &kit);
 }
 
 static void StartDexRun(void)
@@ -4396,6 +4489,15 @@ static void CB2_Dex(void)
         {
             PlayInfinitySE(SE_SELECT);
             SetDexPos(pos);
+        }
+        else if (JOY_NEW(SELECT_BUTTON) && IsInDex(DEX_OWNED, sDexPos + 1))
+        {
+            if (ChangeFinalForm(sDexPos + 1, CanPlayDexChoice))
+            {
+                PlayInfinitySE(SE_SELECT);
+                sDexConfirm = FALSE;
+                DrawDexInfo();
+            }
         }
         else if (JOY_NEW(A_BUTTON))
         {

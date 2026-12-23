@@ -63,6 +63,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | Level für Mega und Tera | `MEGA_LEVEL`, `TERA_LEVEL`, für die Tages-Challenge mit `_DAILY` |
 | Farben der Tera-Typen | `sTeraColors` |
 | Auswahl der Starter | `GenerateStarters`, `sStarterStatTotals` |
+| Endentwicklung wählen (SELECT) | `HasSeveralFinalForms`, `GetFinalForm`, `ChangeFinalForm`, `PrintFinalForm` |
 | Tages-Challenge: Ziele, Belohnung, Bedingungen | `sDailyGoals`, `sDailyStardust`, `sConditions` |
 | Welcher Tag welche Regeln hat | `SetUpDailyChallenge` |
 | Was eine Bedingung bewirkt | alle Stellen mit `HasCondition` |
