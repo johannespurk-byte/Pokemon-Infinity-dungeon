@@ -765,6 +765,8 @@ struct Dungeon
     u8 frameVblank;      // gMain.vblankCounter1 when the frame began, to see whether it takes too long
     u8 hudWait;          // Frames the bars at the top and bottom waited for time to be drawn
     u8 lootMade;         // Orbs and berries dropped in this frame
+    bool8 noFreeSprite;  // A search for a free sprite failed in this frame
+    bool8 explorePending; // The player reached a new cell, and the map shows it a little later
     u8 bannerStep;       // The banner is drawn over two frames, one line in each. See DrawBannerStep
     u8 bannerLines[2][BANNER_LINE_SIZE];
 };
@@ -5833,6 +5835,20 @@ static void RemoveEnemySprites(struct Enemy *enemy)
 }
 
 // The small image above a Pokémon. It only exists while there is something to show.
+// The search for a free sprite looks at all of them. When there is none, the others wait for the next frame,
+// instead of searching again for each enemy.
+static u8 CreateSpriteIfFree(const struct SpriteTemplate *template, u8 subpriority)
+{
+    u8 spriteId;
+
+    if (sDungeon->noFreeSprite)
+        return MAX_SPRITES;
+    spriteId = CreateSprite(template, 0, 0, subpriority);
+    if (spriteId == MAX_SPRITES)
+        sDungeon->noFreeSprite = TRUE;
+    return spriteId;
+}
+
 static void UpdateStatusSprite(u8 *spriteId, bool32 visible, u32 icon, s32 x, s32 y)
 {
     struct Sprite *sprite;
@@ -5845,7 +5861,7 @@ static void UpdateStatusSprite(u8 *spriteId, bool32 visible, u32 icon, s32 x, s3
         return;
     }
     if (*spriteId == MAX_SPRITES)
-        *spriteId = CreateSprite(&sStatusTemplate, 0, 0, 0);
+        *spriteId = CreateSpriteIfFree(&sStatusTemplate, 0);
     if (*spriteId == MAX_SPRITES)
         return;
     sprite = &gSprites[*spriteId];
@@ -6465,18 +6481,26 @@ static void SetMapCell(u32 cell, u32 color)
     pixels[0] = pixels[4] = color | (color << 4);
 }
 
-// Everything that is in view now
+// Everything that is in view now. Only looks at cells within the map, which IsFloorCell would refuse anyway.
 static void ExploreMap(void)
 {
     s32 x, y;
     s32 centerX = PX(sDungeon->playerX) >> 4;
     s32 centerY = PX(sDungeon->playerY) >> 4;
+    s32 left = max(centerX - 7, 0);
+    s32 right = min(centerX + 7, MAP_SIZE - 1);
+    s32 top = max(centerY - 5, 0);
+    s32 bottom = min(centerY + 5, MAP_SIZE - 1);
+    const bool8 *isFloor;
+    bool8 *explored;
 
-    for (y = centerY - 5; y <= centerY + 5; y++)
+    for (y = top; y <= bottom; y++)
     {
-        for (x = centerX - 7; x <= centerX + 7; x++)
+        isFloor = sDungeon->isFloor[y];
+        explored = sDungeon->explored[y];
+        for (x = left; x <= right; x++)
         {
-            if (!IsFloorCell(x, y) || sDungeon->explored[y][x])
+            if (!isFloor[x] || explored[x])
                 continue;
             sDungeon->explored[y][x] = TRUE;
             SetMapCell(y * MAP_SIZE + x, MAP_COLOR_FLOOR);
@@ -6778,12 +6802,32 @@ static bool32 CanStandAt(s32 x, s32 y)
 }
 
 // Moves along both axes separately, so that actors slide along walls.
+// Skips an axis without movement, where CanStandAt would only check the spot again.
+// The checks are the same as in CanStandAt, written out to save the calls. A negative cell turns into a big
+// unsigned number, so it fails like a cell beyond the map.
+#define STANDS_AT(px, py) ((u32)(((px) - 5) >> 4) < MAP_SIZE && (u32)(((px) + 5) >> 4) < MAP_SIZE           \
+                        && (u32)(((py) - 2) >> 4) < MAP_SIZE && (u32)(((py) + 6) >> 4) < MAP_SIZE           \
+                        && isFloor[((py) - 2) >> 4][((px) - 5) >> 4] && isFloor[((py) - 2) >> 4][((px) + 5) >> 4] \
+                        && isFloor[((py) + 6) >> 4][((px) - 5) >> 4] && isFloor[((py) + 6) >> 4][((px) + 5) >> 4])
 static void MoveActor(s32 *x, s32 *y, s32 dx, s32 dy)
 {
-    if (CanStandAt(PX(*x + dx), PX(*y)))
-        *x += dx;
-    if (CanStandAt(PX(*x), PX(*y + dy)))
-        *y += dy;
+    bool8 (*isFloor)[MAP_SIZE] = sDungeon->isFloor;
+    s32 px, py;
+
+    if (dx != 0)
+    {
+        px = PX(*x + dx);
+        py = PX(*y);
+        if (STANDS_AT(px, py))
+            *x += dx;
+    }
+    if (dy != 0)
+    {
+        px = PX(*x);
+        py = PX(*y + dy);
+        if (STANDS_AT(px, py))
+            *y += dy;
+    }
 }
 
 static u32 DistanceSquared(s32 x1, s32 y1, s32 x2, s32 y2)
@@ -6798,6 +6842,8 @@ static u8 AngleTo(s32 x1, s32 y1, s32 x2, s32 y2)
 
 // Looks at a strip that is as wide as a shot, so that none of them gets stuck at a corner.
 // Steps of 8 pixels cannot jump over a wall, which is 16 wide.
+// Checks the cells the same way as IsSolidAt, only without the calls. A negative cell turns into a big
+// unsigned number, so it counts as solid, just like a cell beyond the map.
 static bool32 HasLineOfSight(s32 x1, s32 y1, s32 x2, s32 y2)
 {
     s32 steps = max(abs(x2 - x1), abs(y2 - y1)) / 8 + 1;
@@ -6805,13 +6851,19 @@ static bool32 HasLineOfSight(s32 x1, s32 y1, s32 x2, s32 y2)
     s32 dy = Q_8(y2 - y1) / steps;
     s32 x = Q_8(x1);
     s32 y = Q_8(y1);
+    u32 left, right, top, bottom;
+    bool8 (*isFloor)[MAP_SIZE] = sDungeon->isFloor;
 
     for (; steps > 0; steps--)
     {
         x += dx;
         y += dy;
-        if (IsSolidAt(PX(x) - 2, PX(y) - 2) || IsSolidAt(PX(x) + 2, PX(y) - 2)
-         || IsSolidAt(PX(x) - 2, PX(y) + 2) || IsSolidAt(PX(x) + 2, PX(y) + 2))
+        left = (PX(x) - 2) >> 4;
+        right = (PX(x) + 2) >> 4;
+        top = (PX(y) - 2) >> 4;
+        bottom = (PX(y) + 2) >> 4;
+        if (left >= MAP_SIZE || right >= MAP_SIZE || top >= MAP_SIZE || bottom >= MAP_SIZE
+         || !isFloor[top][left] || !isFloor[top][right] || !isFloor[bottom][left] || !isFloor[bottom][right])
             return FALSE;
     }
     return TRUE;
@@ -8685,7 +8737,7 @@ static void UpdateEnemy(u32 index)
     s32 playerX = PX(sDungeon->playerX);
     s32 playerY = PX(sDungeon->playerY);
     u32 distance, reach, i, j;
-    u32 shots = sEnemyKinds[enemy->kind].shots + (GetDepth() >= DEEP_FLOOR);
+    u32 shots;
     s32 speed;
     u8 angle;
     bool32 far;
@@ -8748,6 +8800,7 @@ static void UpdateEnemy(u32 index)
         }
         else if (distance < 120 * 120)
         {
+            shots = sEnemyKinds[enemy->kind].shots + (GetDepth() >= DEEP_FLOOR);
             for (i = 0; i < shots; i++)
                 ShootProjectile(enemy->x, enemy->y, angle - (shots - 1) * 8 + i * 16, 0x1A0, POWER_ENEMY_SHOT,
                                 gInfinityMons[enemy->species].types[0], 72, FALSE, FALSE, index);
@@ -8768,7 +8821,8 @@ static void UpdateEnemy(u32 index)
     for (j = sDungeon->frame % 8; j < sDungeon->enemyCount; j += 8)
     {
         other = &sDungeon->enemies[j];
-        if (j != index && other->active && DistanceSquared(x, y, PX(other->x), PX(other->y)) < 15 * 15)
+        if (j != index && other->active && abs(x - PX(other->x)) < 15 && abs(y - PX(other->y)) < 15
+         && DistanceSquared(x, y, PX(other->x), PX(other->y)) < 15 * 15)
             MoveActor(&enemy->x, &enemy->y, x < PX(other->x) || (x == PX(other->x) && index < j) ? -0x180 : 0x180,
                       y < PX(other->y) ? -0x180 : 0x180);
     }
@@ -8849,6 +8903,9 @@ static void UpdateProjectiles(void)
         for (j = 0; j < sDungeon->enemyCount; j++)
         {
             enemy = &sDungeon->enemies[j];
+            // Most enemies are far from the shot, and no reach is bigger than 24
+            if (abs(x - PX(enemy->x)) >= 24 || abs(y - PX(enemy->y)) >= 24)
+                continue;
             if (!CanHitEnemy(enemy) || (shot->hitMask & (1 << j)))
                 continue;
             reach = enemy->big ? 24 : 14;
@@ -9336,7 +9393,7 @@ static void UpdateEnemySprites(u32 index)
     // Only those that were hit have a bar
     if (enemy->barSpriteId == MAX_SPRITES && (enemy->big || enemy->hp < enemy->maxHp))
     {
-        enemy->barSpriteId = CreateSprite(&sHpBarTemplate, 0, 0, 1);
+        enemy->barSpriteId = CreateSpriteIfFree(&sHpBarTemplate, 1);
         UpdateEnemyHpBar(enemy);
     }
     if (enemy->barSpriteId != MAX_SPRITES)
@@ -9348,7 +9405,7 @@ static void UpdateEnemySprites(u32 index)
     }
     if (enemy->extraBar && enemy->barSpriteId != MAX_SPRITES && enemy->reserveBarSpriteId == MAX_SPRITES)
     {
-        enemy->reserveBarSpriteId = CreateSprite(&sHpBarTemplate, 0, 0, 1);
+        enemy->reserveBarSpriteId = CreateSpriteIfFree(&sHpBarTemplate, 1);
         if (enemy->reserveBarSpriteId != MAX_SPRITES)
             gSprites[enemy->reserveBarSpriteId].oam.tileNum = GetSpriteTileStartByTag(TAG_HP_BAR) + 15 * 2;
     }
@@ -9381,6 +9438,7 @@ static void UpdateSpritePositions(void)
         d->spriteRetryTimer--;
     d->spritesMade = 0;
     d->lootMade = 0;
+    d->noFreeSprite = FALSE;
     sprite = &gSprites[d->playerSpriteId];
     PlaceSprite(sprite, PX(d->playerX), PX(d->playerY) - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(MON_PLAYER) ? GetHoverHeight(0) : 0));
     SetActorDepth(sprite);
@@ -10409,6 +10467,11 @@ static void UpdateGameplay(void)
     {
         sDungeon->distCell = cell;
         CalculateDistances(cell % MAP_SIZE, cell / MAP_SIZE);
+        sDungeon->explorePending = TRUE;
+    }
+    else if (sDungeon->explorePending && sDungeon->frame % 8 == 4) // Not in the same frame as the distances
+    {
+        sDungeon->explorePending = FALSE;
         ExploreMap();
     }
 

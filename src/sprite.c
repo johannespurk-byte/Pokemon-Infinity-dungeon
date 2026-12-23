@@ -307,17 +307,38 @@ void ResetSpriteData(void)
 
 void AnimateSprites(void)
 {
-    u8 i;
-    for (i = 0; i < MAX_SPRITES; i++)
-    {
-        struct Sprite *sprite = &gSprites[i];
+    u32 i;
+    struct Sprite *sprite = gSprites;
 
+    for (i = 0; i < MAX_SPRITES; i++, sprite++)
+    {
         if (sprite->inUse)
         {
-            sprite->callback(sprite);
+            if (sprite->callback != SpriteCallbackDummy) // Saves a call for most sprites
+                sprite->callback(sprite);
 
             if (sprite->inUse)
-                AnimateSprite(sprite);
+            {
+                // A paused animation only set the flip bits of its frame again, which undid the facing of
+                // pokemon icons, whose frames the icon code changes itself. So it is skipped.
+                if (sprite->animPaused && !sprite->animBeginning)
+                {
+                }
+                // BeginAnim only resets these for the dummy animation, which never starts
+                else if (sprite->animBeginning && sprite->anims == gDummySpriteAnimTable && sprite->animNum == 0)
+                {
+                    sprite->animCmdIndex = 0;
+                    sprite->animEnded = FALSE;
+                    sprite->animLoopCounter = 0;
+                }
+                else
+                {
+                    sAnimFuncs[sprite->animBeginning](sprite);
+                }
+                // Both affine functions do nothing for a sprite that is not affine
+                if (!gAffineAnimsDisabled && (sprite->oam.affineMode & ST_OAM_AFFINE_ON_MASK))
+                    sAffineAnimFuncs[sprite->affineAnimBeginning](sprite);
+            }
         }
     }
 }
@@ -325,9 +346,7 @@ void AnimateSprites(void)
 void BuildOamBuffer(void)
 {
     u8 temp;
-    UpdateOamCoords();
-    BuildSpritePriorities();
-    SortSprites();
+    SortSprites(); // Also does the work of UpdateOamCoords and BuildSpritePriorities
     temp = gMain.oamLoadDisabled;
     gMain.oamLoadDisabled = TRUE;
     AddSpritesToOamBuffer();
@@ -370,11 +389,12 @@ void BuildSpritePriorities(void)
 }
 
 // Sorts by priority, and sprites further down come first. This gives the same order as before, but works out
-// the key of each sprite only once, which is much faster when many sprites move.
+// the key of each sprite only once, which is much faster when many sprites move. The same loop places the
+// sprites and works out their priorities, which saves two more passes over all sprites.
 void SortSprites(void)
 {
     u32 keys[MAX_SPRITES];
-    u32 i, j, key;
+    u32 i, j, key, priority;
     s32 y;
     u8 current;
     struct Sprite *sprite;
@@ -382,13 +402,28 @@ void SortSprites(void)
     for (i = 0; i < MAX_SPRITES; i++)
     {
         sprite = &gSprites[i];
+        if (sprite->inUse && !sprite->invisible)
+        {
+            if (sprite->coordOffsetEnabled)
+            {
+                sprite->oam.x = sprite->x + sprite->x2 + sprite->centerToCornerVecX + gSpriteCoordOffsetX;
+                sprite->oam.y = sprite->y + sprite->y2 + sprite->centerToCornerVecY + gSpriteCoordOffsetY;
+            }
+            else
+            {
+                sprite->oam.x = sprite->x + sprite->x2 + sprite->centerToCornerVecX;
+                sprite->oam.y = sprite->y + sprite->y2 + sprite->centerToCornerVecY;
+            }
+        }
+        priority = sprite->subpriority | (sprite->oam.priority << 8);
+        sSpritePriorities[i] = priority;
         y = sprite->oam.y;
         if (y >= DISPLAY_HEIGHT)
             y -= 256;
         if (sprite->oam.affineMode == ST_OAM_AFFINE_DOUBLE && sprite->oam.size == ST_OAM_SIZE_3
          && (sprite->oam.shape == ST_OAM_SQUARE || sprite->oam.shape == ST_OAM_V_RECTANGLE) && y > 128)
             y -= 256;
-        keys[i] = (sSpritePriorities[i] << 16) | (u16)(0x7FFF - y);
+        keys[i] = (priority << 16) | (u16)(0x7FFF - y);
     }
 
     for (i = 1; i < MAX_SPRITES; i++)
@@ -414,17 +449,32 @@ void CopyMatricesToOamBuffer(void)
     }
 }
 
+// Copies sprites without subsprites right here, which is the same as AddSpriteToOamBuffer, only faster
 void AddSpritesToOamBuffer(void)
 {
-    u8 i = 0;
+    u32 i;
     u8 oamIndex = 0;
+    struct Sprite *sprite;
+    u32 *dest;
 
-    while (i < MAX_SPRITES)
+    for (i = 0; i < MAX_SPRITES; i++)
     {
-        struct Sprite *sprite = &gSprites[sSpriteOrder[i]];
-        if (sprite->inUse && !sprite->invisible && AddSpriteToOamBuffer(sprite, &oamIndex))
+        sprite = &gSprites[sSpriteOrder[i]];
+        if (!sprite->inUse || sprite->invisible)
+            continue;
+        if (oamIndex >= gOamLimit)
             return;
-        i++;
+        if (!sprite->subspriteTables || sprite->subspriteMode == SUBSPRITES_OFF)
+        {
+            dest = (u32 *)&gMain.oamBuffer[oamIndex];
+            dest[0] = ((u32 *)&sprite->oam)[0];
+            dest[1] = ((u32 *)&sprite->oam)[1];
+            oamIndex++;
+        }
+        else if (AddSubspritesToOamBuffer(sprite, &gMain.oamBuffer[oamIndex], &oamIndex))
+        {
+            return;
+        }
     }
 
     while (oamIndex < gOamLimit)
