@@ -628,6 +628,7 @@ gSongTable::
 	song mus_infinity_comet, MUSIC_PLAYER_BGM, 0
 	song mus_infinity_galaxy, MUSIC_PLAYER_BGM, 0
 	song mus_infinity_boss2, MUSIC_PLAYER_BGM, 0
+	song mus_infinity_legend, MUSIC_PLAYER_BGM, 0
 
 	.align 2
 dummy_song_header:

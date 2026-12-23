@@ -211,6 +211,9 @@ BOSS_BEAT = {KICK: "x...x...x...x.x.", CLAP: "....x.......x...", HAT: ".o.o.o.o.
              SNARE: "..............oo"}
 BOSS_FILL = {KICK: "x...x...x.x.x.x.", SNARE: "x.o.x.o.x.xxxxxx", HAT: ".o.o.o.o........"}
 FASTER = 1.07  # Everything a little faster than the tempo written down
+# For legendary Pokémon: half-time drums with toms, and a tom roll into every 8th bar
+EPIC_BEAT = {KICK: "x.....x...x.....", SNARE: "....x.......x...", TOM_LOW: "..........o...o.", OPEN_HAT: "..x...x...x...x."}
+EPIC_FILL = {KICK: "x.......x.......", TOM: "x.x.x.x.........", TOM_LOW: "........x.x.xoxx", SNARE: "............xxxx"}
 
 
 def title():
@@ -392,6 +395,26 @@ def boss2():
     s.save()
 
 
+def legend():
+    """Epic, for legendary and mythical Pokémon: horns over a choir, timpani and a pulsing string of square waves."""
+    s = Song("legend", 150, 18, "Dm Dm  Dm Bb F C Dm Bb C A  Bb C Dm Dm Gm Bb A A")
+    horn = s.melody(HORN, 96, """D5:6 E5:2 F5:4 A5:4 | Bb5:8 A5:4 F5:4 | C6:6 A5:2 F5:8 | G5:4 E5:4 C5:8
+        | D5:4 F5:4 A5:6 G5:2 | F5:4 D5:4 Bb4:8 | C5:4 E5:4 G5:4 C6:4 | A5:12 C#5:4
+        | D6:6 C6:2 Bb5:8 | C6:6 Bb5:2 G5:8 | A5:6 G5:2 F5:4 E5:4 | D5:12 A4:4
+        | Bb4:4 D5:4 G5:8 | F5:6 G5:2 D6:8 | C#6:8 E6:8 | A5:16""", start=2, mod=3)
+    s.echo(horn, 3, 28, SQUARE1, pan=96)
+    s.pad(CHOIR, 72, 55)
+    s.arp(SQUARE2, 40, "0010001000100012", 62, step=1, pan=36)
+    s.arp(WAVE, 36, "4.3.2.3.", 69, pan=88, gate=2, bars=range(2, 18))
+    s.bass(SYNTH_BASS, 96, "1.1.1.1.8.1.1.5.", 26, bars=range(2, 18))
+    s.drums(96, EPIC_BEAT, EPIC_FILL, bars=range(2, 18))
+    roll = [(p, 1.8, 38, 60 + p * 2) for p in range(0, 32, 2)]  # Grows into the first bar
+    hits = [(bar * 16 + p, 3, 45 if name[0] in "ACF" else 38, 110 if p == 0 else 90)
+            for bar, name in enumerate(s.chords) if bar >= 2 for p in (0, 6)]
+    s.track(TIMPANI, 84)["notes"] = roll + hits
+    s.save()
+
+
 if __name__ == "__main__":
-    for song in (title, meteor, moon, crystal, station, space, rest, boss, nebula, comet, galaxy, boss2):
+    for song in (title, meteor, moon, crystal, station, space, rest, boss, nebula, comet, galaxy, boss2, legend):
         song()

@@ -12,7 +12,7 @@
 | `src/infinity_intro.c` | Intro und Titelbild |
 | `include/infinity_dungeon.h` | Schalter `INFINITY_DUNGEON_MODE` und gemeinsame Funktionen |
 | `dev_scripts/infinity_dungeon_gfx.py` | Erzeugt alle Bilder in `graphics/infinity_dungeon/` |
-| `dev_scripts/infinity_dungeon_music.py` | Erzeugt die zwölf Musikstücke `sound/songs/midi/mus_infinity_*.mid` |
+| `dev_scripts/infinity_dungeon_music.py` | Erzeugt die dreizehn Musikstücke `sound/songs/midi/mus_infinity_*.mid` |
 | `sound/voicegroups/infinity_dungeon.inc` | Instrumente der Musik |
 
 Mit dem Originalspiel verbunden ist das vor allem in `src/intro.c`, das das eigene Intro startet. `src/sound.c` und `src/pokemon_icon.c` haben je eine zusätzliche Funktion für die neuen Pokémon. Das originale Hauptmenü in `src/main_menu.c` und das Optionsmenü werden nicht mehr benutzt. Steht `INFINITY_DUNGEON_MODE` auf `FALSE`, startet wieder das normale Pokémon Emerald.
@@ -72,6 +72,8 @@ Alles steht in `src/infinity_dungeon.c`:
 | Reihenfolge der Höhlen | `GetCaveTheme`, `sCaveSteps` |
 | Musik, Typen und Formen einer Höhle | `sThemeSongs`, `sThemeTypes`, `sThemeLayouts` |
 | Musik der Etagen und Bosse | `sFloorSongs`, `GetFloorSong`, `GetBossSong` |
+| Epische Musik bei legendären Pokémon | `UpdateLegendSong`, `IsLegendEnemy` |
+| Wetter einer Höhle | `sThemeWeathers`, `SetUpWeather`, `UpdateWeather` |
 | Fusion trennen | `SplitFusion`, `DrawSplitPreview` |
 | Neue Attacken nach Fusion und Trennen | `ReassignAttacks` |
 | Tera in der Pause aus- und einschalten | `ToggleTera`, `teraOff` in `struct RunExtra` |
@@ -126,7 +128,9 @@ python3 dev_scripts/infinity_dungeon_music.py
 make -j$(nproc)
 ```
 
-Die Musik soll nach Weltraum klingen: Synthesizer, Chor, langsames Vibrato (`mod`) auf der Melodie, viel Hall (`-R80` in `midi.cfg`), ein Techno-Beat für alle Etagen (`BEAT` mit der Kick auf jedem Schlag und der offenen Hi-Hat auf dem Offbeat, `BEAT2` mit doppelter Kick in jedem 4. Takt, `FILL` mit Snare-Wirbel in jedem 8. Takt, rollender Bass `ROLL`), eigene Boss-Beats (`BOSS_BEAT`, `BOSS_FILL`), alle Tempi mal `FASTER` (1,07) und funkelnde Sterne (`stars`) auf den Rechteck-Kanälen des Game Boy. Mehr als 5 Sample-Instrumente gleichzeitig spielt das Spiel nicht, deshalb laufen Sterne, Echos und Arpeggios auf `SQUARE1`, `SQUARE2` und `WAVE`.
+Die Musik soll nach Weltraum klingen: Synthesizer, Chor, langsames Vibrato (`mod`) auf der Melodie, viel Hall (`-R80` in `midi.cfg`), ein Techno-Beat für alle Etagen (`BEAT` mit der Kick auf jedem Schlag und der offenen Hi-Hat auf dem Offbeat, `BEAT2` mit doppelter Kick in jedem 4. Takt, `FILL` mit Snare-Wirbel in jedem 8. Takt, rollender Bass `ROLL`), eigene Boss-Beats (`BOSS_BEAT`, `BOSS_FILL`), für legendäre Pokémon das epische Stück `legend` mit Hörnern, Chor, Pauken und halbem Takt (`EPIC_BEAT`, `EPIC_FILL`), alle Tempi mal `FASTER` (1,07) und funkelnde Sterne (`stars`) auf den Rechteck-Kanälen des Game Boy. Mehr als 5 Sample-Instrumente gleichzeitig spielt das Spiel nicht, deshalb laufen Sterne, Echos und Arpeggios auf `SQUARE1`, `SQUARE2` und `WAVE`.
+
+Das Wetter liegt auf BG3 (Priorität 1: über dem Boden, unter den Pokémon). `SetUpWeather` zeichnet beim Laden einer Etage 16 Kacheln mit je einem Teilchen (`WEATHER_TILE` in `CHARBASE_WEATHER`, hinter den Kacheln des Weltraums) und verteilt sie zufällig auf die Karte `MAPBASE_WEATHER`. Nebel benutzt stattdessen vier Dichten mit Bayer-Raster (`sFogPattern`), die über die Karte weich ineinander übergehen. Der Zufall dafür ist eigener (`NextWeatherRandom`), damit die Etagen, auch die der Tages-Challenge, gleich bleiben. `UpdateWeather` verschiebt die Ebene jedes Bild mit der Kamera, lässt sie treiben und schwanken (`speedX`, `speedY`, `sway`) und tauscht bei `twinkle` die Farben durch. Die Hardware zeichnet und mischt die Ebene halb durchsichtig (`BLDCNT_TGT1_BG3`), das kostet fast keine Rechenzeit.
 
 Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.inc`, `include/constants/songs.h`, `sound/songs/midi/midi.cfg` und `ld_script.ld`. Die vorhandenen Einträge `mus_infinity_*` dienen als Vorlage.
 

@@ -1248,6 +1248,7 @@ SECTIONS {
         sound/songs/midi/mus_infinity_comet.o(.rodata);
         sound/songs/midi/mus_infinity_galaxy.o(.rodata);
         sound/songs/midi/mus_infinity_boss2.o(.rodata);
+        sound/songs/midi/mus_infinity_legend.o(.rodata);
     } > ROM =0
 
     lib_rodata :

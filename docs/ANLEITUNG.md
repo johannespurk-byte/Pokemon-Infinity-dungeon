@@ -296,20 +296,22 @@ Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet 
 
 Es gibt zehn Höhlen mit je 10 Etagen. **Die Reihenfolge ist in jedem Spiel anders.** Nach fünf Höhlen ist der Normalmodus geschafft. Im Endlosmodus kommen alle zehn, danach geht es von vorn los.
 
-Die Musik wechselt mit jeder Etage zwischen sieben Stücken. Jede Höhle beginnt mit ihrem eigenen. Für die Bosse gibt es zwei Stücke, die sich abwechseln. Alle Stücke sind schnelle Weltraum-Techno-Tracks mit 140 bis 200 Schlägen pro Minute.
+Die Musik wechselt mit jeder Etage zwischen sieben Stücken. Jede Höhle beginnt mit ihrem eigenen. Für die Bosse gibt es zwei Stücke, die sich abwechseln. Alle Stücke sind schnelle Weltraum-Techno-Tracks mit 140 bis 200 Schlägen pro Minute. Begegnest du einem legendären oder mysteriösen Pokémon, spielt ein episches Stück mit Hörnern, Chor und Pauken, bis es besiegt ist. Paradox-Pokémon und Bosse behalten ihre Musik.
 
-| Höhle | Hier leben vor allem |
-| --- | --- |
-| Meteoritenhöhle | Gestein, Boden, Kampf |
-| Mondhöhle | Normal, Psycho, Fee |
-| Kristallhöhle | Fee, Gestein, Drache |
-| Raumstation | Stahl, Elektro, Normal |
-| Vulkanhöhle | Feuer, Boden, Drache |
-| Eishöhle | Eis, Wasser, Flug |
-| Pilzhöhle | Pflanze, Käfer, Gift |
-| Sternenruine | Geist, Psycho, Kampf |
-| Schattenhöhle | Unlicht, Geist, Gift |
-| Tiefseegrotte | Wasser, Elektro, Drache |
+Jede Höhle hat ihr eigenes Wetter. Es liegt über dem Boden, aber unter den Pokémon, und verdeckt nichts Wichtiges.
+
+| Höhle | Hier leben vor allem | Wetter |
+| --- | --- | --- |
+| Meteoritenhöhle | Gestein, Boden, Kampf | Staubsturm |
+| Mondhöhle | Normal, Psycho, Fee | Funkelnder Sternenstaub |
+| Kristallhöhle | Fee, Gestein, Drache | Glitzer |
+| Raumstation | Stahl, Elektro, Normal | Funkenregen |
+| Vulkanhöhle | Feuer, Boden, Drache | Aufsteigende Glut |
+| Eishöhle | Eis, Wasser, Flug | Schnee |
+| Pilzhöhle | Pflanze, Käfer, Gift | Schwebende Sporen |
+| Sternenruine | Geist, Psycho, Kampf | Nebel |
+| Schattenhöhle | Unlicht, Geist, Gift | Dunkler Nebel |
+| Tiefseegrotte | Wasser, Elektro, Drache | Regen |
 
 Ein paar fremde Pokémon sind überall dabei.
 

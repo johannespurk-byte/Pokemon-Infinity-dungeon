@@ -207,6 +207,11 @@
 #define PAL_DUNGEON       1
 #define PAL_PLANETS       2 // and 3
 #define PAL_TEXT          15
+#define PAL_WEATHER       14
+#define CHARBASE_WEATHER  2
+#define MAPBASE_WEATHER   24
+#define WEATHER_TILE      288 // In CHARBASE_WEATHER, after the tiles of deep space
+#define WEATHER_PARTICLES 16  // Tiles with one particle each, after an empty one
 
 enum {
     AREA_DUNGEON,
@@ -768,6 +773,7 @@ struct Dungeon
     u8 lootMade;         // Orbs and berries dropped in this frame
     bool8 noFreeSprite;  // A search for a free sprite failed in this frame
     bool8 explorePending; // The player reached a new cell, and the map shows it a little later
+    bool8 hasWeather;
     u8 bannerStep;       // The banner is drawn over two frames, one line in each. See DrawBannerStep
     u8 bannerLines[2][BANNER_LINE_SIZE];
 };
@@ -1051,6 +1057,42 @@ static const u8 sThemeLayouts[THEME_COUNT][4] =
     [THEME_RUIN]     = {LAYOUT_ROOMS, LAYOUT_HALL, LAYOUT_MAZE, LAYOUT_RING},
     [THEME_SHADOW]   = {LAYOUT_MAZE, LAYOUT_CAVE, LAYOUT_ROOMS, LAYOUT_CHAMBERS},
     [THEME_OCEAN]    = {LAYOUT_CAVE, LAYOUT_RING, LAYOUT_CANYON, LAYOUT_CHAMBERS},
+};
+
+enum
+{
+    WEATHER_SHAPE_SPARKLE, // A small cross
+    WEATHER_SHAPE_DOT,
+    WEATHER_SHAPE_FLAKE,   // 2x2
+    WEATHER_SHAPE_DASH,    // Across
+    WEATHER_SHAPE_STREAK,  // Falling, a little to the left
+    WEATHER_SHAPE_FOG,
+};
+
+struct Weather
+{
+    u8 shape;
+    u8 density;   // Particles in 64 cells of 8x8 pixels
+    s8 speedX;    // In 1/16 pixels per frame
+    s8 speedY;
+    u8 sway;      // Pixels to each side
+    bool8 twinkle; // The colors take turns
+    u16 colors[3];
+};
+
+// Each cave has a weather of its own. It is a background, so it costs the game hardly any time.
+static const struct Weather sThemeWeathers[THEME_COUNT] =
+{
+    [THEME_MOON]     = {WEATHER_SHAPE_SPARKLE, 5, -3, 5, 0, TRUE, {RGB(31, 31, 31), RGB(31, 30, 20), RGB(26, 22, 31)}},    // Stardust
+    [THEME_ASTEROID] = {WEATHER_SHAPE_DASH, 14, 44, 6, 0, FALSE, {RGB(25, 21, 14), RGB(21, 17, 11), RGB(28, 25, 18)}},    // Dust storm
+    [THEME_CRYSTAL]  = {WEATHER_SHAPE_SPARKLE, 6, 0, 2, 3, TRUE, {RGB(20, 31, 31), RGB(31, 22, 30), RGB(31, 31, 31)}},     // Glitter
+    [THEME_STATION]  = {WEATHER_SHAPE_STREAK, 4, -4, 56, 0, TRUE, {RGB(31, 31, 14), RGB(16, 30, 31), RGB(31, 31, 31)}},   // Sparks
+    [THEME_LAVA]     = {WEATHER_SHAPE_DOT, 9, 3, -12, 3, TRUE, {RGB(31, 20, 4), RGB(31, 29, 10), RGB(31, 10, 4)}},        // Embers
+    [THEME_ICE]      = {WEATHER_SHAPE_FLAKE, 10, -3, 10, 4, FALSE, {RGB(31, 31, 31), RGB(24, 28, 31), RGB(28, 30, 31)}}, // Snow
+    [THEME_SPORE]    = {WEATHER_SHAPE_FLAKE, 7, 2, -5, 5, TRUE, {RGB(22, 30, 10), RGB(28, 31, 18), RGB(31, 22, 26)}},    // Spores
+    [THEME_RUIN]     = {WEATHER_SHAPE_FOG, 0, 6, 1, 0, FALSE, {RGB(26, 26, 28), RGB(23, 23, 27), RGB(26, 26, 28)}},      // Fog
+    [THEME_SHADOW]   = {WEATHER_SHAPE_FOG, 0, -5, 2, 0, FALSE, {RGB(8, 3, 12), RGB(12, 5, 16), RGB(8, 3, 12)}},          // Dark mist
+    [THEME_OCEAN]    = {WEATHER_SHAPE_STREAK, 12, -10, 64, 0, FALSE, {RGB(22, 26, 31), RGB(28, 30, 31), RGB(18, 22, 30)}}, // Rain
 };
 
 static const u16 sThemeSongs[THEME_COUNT] = {MUS_INFINITY_MOON, MUS_INFINITY_METEOR, MUS_INFINITY_CRYSTAL, MUS_INFINITY_STATION,
@@ -2037,6 +2079,12 @@ static const struct BgTemplate sBgTemplates[] =
         .charBaseIndex = CHARBASE_TILES,
         .mapBaseIndex = MAPBASE_SPACE,
         .priority = 3,
+    },
+    {
+        .bg = 3,
+        .charBaseIndex = CHARBASE_WEATHER,
+        .mapBaseIndex = MAPBASE_WEATHER,
+        .priority = 1, // Over the floor, under the Pokémon
     },
 };
 
@@ -6605,6 +6653,141 @@ static void LoadMap(void)
     ExploreMap();
 }
 
+// Which pixels fog fills first (a 4x4 Bayer matrix)
+static const u8 sFogPattern[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+
+// A small random number for the weather, so that the floor itself stays as it would be without
+static u32 NextWeatherRandom(u32 *seed)
+{
+    *seed = *seed * 1103515245 + 12345;
+    return *seed >> 16;
+}
+
+static void SetWeatherPixel(u32 *tile, s32 x, s32 y, u32 color)
+{
+    if (x >= 0 && x < 8 && y >= 0 && y < 8)
+        tile[y] |= color << (x * 4);
+}
+
+// Tiles with one particle each, or for fog, four levels of thickness with two looks each
+static void DrawWeatherTile(u32 *tile, const struct Weather *weather, u32 index, u32 *seed)
+{
+    u32 i, color;
+    s32 x, y;
+
+    for (i = 0; i < 8; i++)
+        tile[i] = 0;
+    if (weather->shape == WEATHER_SHAPE_FOG) // An even pattern looks like a veil, random pixels like noise
+    {
+        for (i = 0; i < 64; i++)
+        {
+            if (sFogPattern[(i / 8) % 4][i % 4] < (index / 2 + 1) * 2)
+                SetWeatherPixel(tile, i % 8, i / 8, 1 + index % 2);
+        }
+        return;
+    }
+    color = 1 + index % 3;
+    x = 1 + NextWeatherRandom(seed) % 6;
+    y = 1 + NextWeatherRandom(seed) % 5;
+    switch (weather->shape)
+    {
+    case WEATHER_SHAPE_SPARKLE:
+        SetWeatherPixel(tile, x, y, color);
+        SetWeatherPixel(tile, x - 1, y, color);
+        SetWeatherPixel(tile, x + 1, y, color);
+        SetWeatherPixel(tile, x, y - 1, color);
+        SetWeatherPixel(tile, x, y + 1, color);
+        break;
+    case WEATHER_SHAPE_DOT:
+        SetWeatherPixel(tile, x, y, color);
+        if (index % 4 == 0)
+            SetWeatherPixel(tile, x, y + 1, color);
+        break;
+    case WEATHER_SHAPE_FLAKE:
+        SetWeatherPixel(tile, x, y, color);
+        SetWeatherPixel(tile, x + 1, y, color);
+        SetWeatherPixel(tile, x, y + 1, color);
+        SetWeatherPixel(tile, x + 1, y + 1, color);
+        break;
+    case WEATHER_SHAPE_DASH:
+        for (i = 0; i < 3 + index % 3; i++)
+            SetWeatherPixel(tile, x - 2 + i, y, color);
+        break;
+    case WEATHER_SHAPE_STREAK:
+        for (i = 0; i < 4; i++)
+            SetWeatherPixel(tile, x + 1 - i / 2, i + (y > 3 ? 3 : y), color);
+        break;
+    }
+}
+
+// Fills the background of the weather. Fog gets thicker and thinner over the map.
+static void SetUpWeather(u32 theme)
+{
+    const struct Weather *weather = &sThemeWeathers[theme];
+    u16 *tilemap = (u16 *)BG_SCREEN_ADDR(MAPBASE_WEATHER);
+    u32 tile[8];
+    u8 thickness[4][4];
+    u32 seed = sRun.floor * 2654435761u + theme;
+    u32 i, x, y, value, fx, fy;
+
+    for (i = 0; i <= WEATHER_PARTICLES; i++)
+    {
+        if (i != 0)
+            DrawWeatherTile(tile, weather, i - 1, &seed);
+        else
+            memset(tile, 0, sizeof(tile));
+        CpuCopy32(tile, (void *)(BG_CHAR_ADDR(CHARBASE_WEATHER) + (WEATHER_TILE + i) * TILE_SIZE_4BPP), sizeof(tile));
+    }
+    for (i = 0; i < 16; i++)
+        thickness[i / 4][i % 4] = NextWeatherRandom(&seed) % 5;
+    for (y = 0; y < 32; y++)
+    {
+        for (x = 0; x < 32; x++)
+        {
+            if (weather->shape == WEATHER_SHAPE_FOG) // Mixes the thickness of the four nearest points
+            {
+                fx = x % 8;
+                fy = y % 8;
+                value = (thickness[y / 8][x / 8] * (8 - fx) * (8 - fy) + thickness[y / 8][(x / 8 + 1) % 4] * fx * (8 - fy)
+                       + thickness[(y / 8 + 1) % 4][x / 8] * (8 - fx) * fy + thickness[(y / 8 + 1) % 4][(x / 8 + 1) % 4] * fx * fy) / 64;
+                i = value == 0 ? 0 : (value - 1) * 2 + 1 + NextWeatherRandom(&seed) % 2;
+            }
+            else
+            {
+                i = NextWeatherRandom(&seed) % 64 < weather->density ? 1 + NextWeatherRandom(&seed) % WEATHER_PARTICLES : 0;
+            }
+            tilemap[y * 32 + x] = (WEATHER_TILE + i) | (PAL_WEATHER << 12);
+        }
+    }
+    LoadPalette(weather->colors, BG_PLTT_ID(PAL_WEATHER) + 1, sizeof(weather->colors));
+    SetGpuReg(REG_OFFSET_BLDCNT, GetGpuReg(REG_OFFSET_BLDCNT) | BLDCNT_TGT1_BG3 | BLDCNT_EFFECT_BLEND);
+    sDungeon->hasWeather = TRUE;
+    ShowBg(3);
+}
+
+// Moves with the camera, and drifts and sways by itself
+static void UpdateWeather(s32 x, s32 y)
+{
+    const struct Weather *weather = &sThemeWeathers[sDungeon->theme];
+    u32 frame = sDungeon->frame;
+    u32 i;
+
+    x -= (s32)(frame * weather->speedX) / 16;
+    y -= (s32)(frame * weather->speedY) / 16;
+    if (weather->sway != 0)
+        x += gSineTable[(frame * 2) & 0xFF] * weather->sway / 256;
+    SetGpuReg(REG_OFFSET_BG3HOFS, x);
+    SetGpuReg(REG_OFFSET_BG3VOFS, y);
+    if (weather->twinkle && frame % 12 == 0)
+    {
+        for (i = 0; i < 3; i++)
+        {
+            gPlttBufferUnfaded[BG_PLTT_ID(PAL_WEATHER) + 1 + i] = weather->colors[(i + frame / 12) % 3];
+            gPlttBufferFaded[BG_PLTT_ID(PAL_WEATHER) + 1 + i] = weather->colors[(i + frame / 12) % 3];
+        }
+    }
+}
+
 static void UpdateCamera(void)
 {
     s32 x = PX(sDungeon->playerX) - DISPLAY_WIDTH / 2;
@@ -6625,6 +6808,8 @@ static void UpdateCamera(void)
     // The stars move slower than the dungeon and drift by themselves
     SetGpuReg(REG_OFFSET_BG2HOFS, x / 4 + sDungeon->frame / 16);
     SetGpuReg(REG_OFFSET_BG2VOFS, y / 4);
+    if (sDungeon->hasWeather)
+        UpdateWeather(x, y);
 }
 
 static void CreatePlayerSprite(void)
@@ -6744,6 +6929,7 @@ static void CB2_InitFloor(void)
         SpawnFinds();
         TrySpawnRarePortal();
         LoadMap();
+        SetUpWeather(theme);
         RecordFloorReached();
     }
     UpdateCamera();
@@ -7559,6 +7745,8 @@ static void GainStardust(struct Enemy *enemy)
     sSave.stardust = min(sSave.stardust + amount, MAX_STARDUST);
 }
 
+static void UpdateLegendSong(void);
+
 static void RecordDefeat(struct Enemy *enemy)
 {
     AddToDex(enemy->big ? DEX_OWNED : DEX_SEEN, enemy->species);
@@ -7571,6 +7759,7 @@ static void RecordDefeat(struct Enemy *enemy)
         break;
     case KIND_LEGENDARY:
         UnlockAchievement(ACHIEVEMENT_LEGENDARY);
+        UpdateLegendSong();
         break;
     case KIND_BOSS:
         UnlockAchievement(ACHIEVEMENT_BOSS);
@@ -8364,6 +8553,33 @@ static void UpdatePlayer(void)
         d->hurtTimer--;
 }
 
+// Legendary and mythical Pokémon, not paradox ones
+static bool32 IsLegendEnemy(const struct Enemy *enemy)
+{
+    return enemy->kind == KIND_LEGENDARY && enemy->hp != 0 && enemy->dying == 0
+        && (gInfinityMons[enemy->species].flags & MON_FLAG_SPECIAL);
+}
+
+// The epic song plays while a legendary Pokémon that the player has met is still there. Bosses keep theirs.
+static void UpdateLegendSong(void)
+{
+    struct Dungeon *d = sDungeon;
+    u32 i;
+
+    if (sRun.area != AREA_DUNGEON || IsBossFloor() || d->trapBoss)
+        return;
+    for (i = 0; i < d->enemyCount; i++)
+    {
+        if (IsLegendEnemy(&d->enemies[i]) && (d->alertedGroups & (1 << d->enemies[i].group)))
+        {
+            PlaySongIfNew(MUS_INFINITY_LEGEND);
+            return;
+        }
+    }
+    if (sCurrentSong == MUS_INFINITY_LEGEND)
+        PlaySongIfNew(GetFloorSong(d->theme));
+}
+
 static void AlertGroup(u32 group)
 {
     struct Enemy *leader = &sDungeon->enemies[sDungeon->groupLeaders[group]];
@@ -8389,6 +8605,8 @@ static void AlertGroup(u32 group)
         text = sDungeon->shinyTier == 2 ? sText_Shiny2 : sText_Shiny3;
     ShowBanner(gStringVar4, text, 120);
     PlayInfinityCry(leader->species);
+    if (IsLegendEnemy(leader))
+        UpdateLegendSong();
 }
 
 // Steps towards the neighboring cell that is closest to the player.
