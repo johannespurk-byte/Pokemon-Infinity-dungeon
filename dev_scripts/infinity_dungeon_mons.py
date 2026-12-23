@@ -231,6 +231,9 @@ def load_learnsets(rom, mons, attacks):
             address += 2
 
 
+EXTRA_EVOLUTIONS = [("NINCADA", "SHEDINJA", 20, True), ("BASCULIN", "BASCULEGION", 32, False)]
+
+
 def load_evolutions(rom, source, mons, by_source):
     text = f"{source}/include/constants/pokemon.h"
     conditions, methods = parse_enum(text, "IF_"), parse_enum(text, "EVO_")
@@ -257,6 +260,14 @@ def load_evolutions(rom, source, mons, by_source):
             if target_id != mon.id and all(t != target_id for t, _, _ in mon.evolutions):
                 mon.evolutions.append((target_id, level, fixed))
                 mons[target_id - 1].pre_evolution = mon.const
+    # Evolutions that the source does not list as such: Shedinja splits off from Nincada,
+    # and Basculegion comes from a form of Basculin that the dungeon does not have.
+    by_const = {m.const: m for m in mons}
+    for base, target, level, fixed in EXTRA_EVOLUTIONS:
+        mon, later = by_const[base], by_const[target]
+        if all(t != later.id for t, _, _ in mon.evolutions):
+            mon.evolutions.append((later.id, level, fixed))
+            later.pre_evolution = mon.const
     # The second evolution comes some levels after the first one
     for _ in range(3):
         for mon in mons:

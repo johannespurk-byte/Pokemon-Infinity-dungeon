@@ -101,6 +101,8 @@ python3 dev_scripts/infinity_dungeon_mons.py "/pfad/zu/Pokemon Gangster Outbreak
 make -j$(nproc)
 ```
 
+Entwicklungen, die dort fehlen, stehen in `EXTRA_EVOLUTIONS` im Skript: Ninjatom als zweite Endform von Nincada (Level 20) und Salmagnis als Entwicklung von Barschuft (Level 32).
+
 Die Positionen der Werte stehen oben im Skript und passen zur pokeemerald-expansion 1.17.2. Bei einer anderen Version müssen sie vielleicht angepasst werden.
 
 Die deutschen Namen stehen in `dev_scripts/infinity_dungeon_names_de.txt`, je Zeile `Englisch=Deutsch`. Ein Pokémon-Name darf höchstens 12 Zeichen haben, eine Attacke 16. Nach einer Änderung muss das Skript neu laufen.

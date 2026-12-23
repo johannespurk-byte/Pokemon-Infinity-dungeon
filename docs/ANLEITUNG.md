@@ -607,9 +607,9 @@ Der erste Typ eines Begleiters bestimmt seine **Rolle**. Sie steht auch bei der 
 | Bremser | Eis, Elektro, Gift, Käfer | Seine Schüsse machen Gegner oft langsam |
 | Beschützer | Gestein, Stahl, Boden, Kampf | Fängt Schüsse ab, die ihn berühren. Du nimmst ein Fünftel weniger Schaden |
 
-Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst einen Stein oder Tausch braucht, entwickelt sich auf Level 32, bei Freundschaft auf Level 18. Eine zweite Entwicklung dieser Art kommt frühestens 8 Level nach der ersten, spätestens auf Level 50.
+Du und deine Begleiter entwickeln sich auf dem festgelegten Level. Wer sonst einen Stein oder Tausch braucht, entwickelt sich auf Level 32, bei Freundschaft auf Level 18. Eine zweite Entwicklung dieser Art kommt frühestens 8 Level nach der ersten, spätestens auf Level 50. Barschuft wird auf Level 32 zu Salmagnis.
 
-**Mehrere Endentwicklungen:** Manche Pokémon können sich in verschiedene Formen entwickeln, etwa Trasla und Kirlia zu Guardevoir oder Galagladi, Schneppke zu Firnontor oder Frosdedje und Evoli in alle acht Evoli-Formen. Bei der Starterwahl und im Pokédex steht dann unten rechts zum Beispiel **„SEL: Galagladi“**. Mit **SELECT** wechselst du zur nächsten Endform. Grün heißt, dass diese Endform eine Mega-Form hat. Deine Wahl gilt für den ganzen Lauf, auch für deine Begleiter, bei denen es mehrere Möglichkeiten gibt.
+**Mehrere Endentwicklungen:** Manche Pokémon können sich in verschiedene Formen entwickeln, etwa Trasla und Kirlia zu Guardevoir oder Galagladi, Schneppke zu Firnontor oder Frosdedje, Nincada zu Ninjask oder Ninjatom und Evoli in alle acht Evoli-Formen. Bei der Starterwahl und im Pokédex steht dann unten rechts zum Beispiel **„SEL: Galagladi“**. Mit **SELECT** wechselst du zur nächsten Endform. Grün heißt, dass diese Endform eine Mega-Form hat. Deine Wahl gilt für den ganzen Lauf, auch für deine Begleiter, bei denen es mehrere Möglichkeiten gibt.
 
 ![Helfer wählen am Rastplatz](images/rastplatz.png)
 
