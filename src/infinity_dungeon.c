@@ -6633,8 +6633,7 @@ static void CreatePlayerSprite(void)
     sDungeon->playerSpriteId = CreateInfinityMonIcon(MON_PLAYER, SpriteCallbackDummy, 0, 0, 100);
     sprite = &gSprites[sDungeon->playerSpriteId];
     if (sRunExtra.fusion != MON_NONE)
-        sprite->oam.paletteNum = LoadInfinityFusionPalette(TAG_SHINY, MON_PLAYER,
-                                                          sRunExtra.fusionMain ? sRun.species : sRunExtra.fusion, GetPlayerTier());
+        sprite->oam.paletteNum = LoadInfinityFusionPalette(TAG_SHINY, GetPlayerTier());
     else if (sRun.shiny)
         sprite->oam.paletteNum = LoadInfinityShinyPalette(TAG_SHINY, gInfinityPlayerMon.iconPalette, GetPlayerTier());
     if (sRunExtra.tera)
@@ -10616,7 +10615,9 @@ static void CB2_InitVictory(void)
         spriteId = CreateInfinityMonIcon(i == 0 ? MON_PLAYER : sRun.allies[i - 1], SpriteCB_MonIcon,
                                          DISPLAY_WIDTH / 2 - (count - 1) * 20 + i * 40, 84, 1);
         gSprites[spriteId].oam.priority = 0; // In front of the window
-        if (i == 0 && sRun.shiny)
+        if (i == 0 && sRunExtra.fusion != MON_NONE) // The head has colors of its own
+            gSprites[spriteId].oam.paletteNum = LoadInfinityFusionPalette(TAG_SHINY, GetPlayerTier());
+        else if (i == 0 && sRun.shiny)
             MakeIconShiny(&gSprites[spriteId], MON_PLAYER, GetPlayerTier());
     }
 

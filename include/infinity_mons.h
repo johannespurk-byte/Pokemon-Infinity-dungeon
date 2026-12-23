@@ -103,7 +103,7 @@ const struct InfinityMon *GetInfinityMon(u16 mon);
 void MakeInfinityMega(struct InfinityMon *mega, u16 mon);
 void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *body, const struct InfinityMon *partner);
 void MakeInfinityFusionIcon(struct InfinityMon *fusion, const struct InfinityMon *head);
-u8 LoadInfinityFusionPalette(u16 tag, u16 body, u16 partner, u32 shinyTier);
+u8 LoadInfinityFusionPalette(u16 tag, u32 shinyTier);
 u32 GetInfinityTypeModifier(u8 attackType, u16 defender);
 void LoadInfinityMonPalettes(void);
 u8 CreateInfinityMonIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority);
