@@ -168,9 +168,9 @@ So geht es:
 
 1. Geh mit einem geretteten Pokémon oder Begleiter zum Rastplatz.
 2. Wähle es bei „Wer hilft dir?“ aus und drücke **SELECT**.
-3. Du siehst Name, Typen und Grundwerte der Fusion. Mit ◄ ► tauschst du das **Hauptpokémon**: Es gibt Körper, ersten Typ und den Anfang des Namens. Aus Xatu + Eisenrad wird so „Xanrad“, aus Eisenrad + Xatu „Eisetu“. A verschmilzt, B geht zurück.
+3. Du siehst Name, Typen und Grundwerte der Fusion. Mit ◄ ► tauschst du das **Hauptpokémon**: Es gibt den Körper, den zweiten Typ und den Anfang des Namens. Das andere Pokémon gibt den Kopf und den ersten Typ. Aus Xatu + Eisenrad wird so „Xanrad“, aus Eisenrad + Xatu „Eisetu“. A verschmilzt, B geht zurück.
 
-Am Sprite erkennst du die Fusion: Der Körper kommt vom Hauptpokémon, der Kopf vom anderen. Der Kopf behält seine eigenen Farben, der Körper nimmt die Hauptfarben des Kopfs an. Die automatischen Schüsse und Attacke A nehmen immer den ersten Typ der Fusion an, also den des Hauptpokémon. Das gilt auch, wenn dein alter Typ noch der zweite Typ der Fusion ist. Nach jeder Fusion bekommen der automatische Angriff und Attacke A neue Attacken aus dem Hauptpokémon, und ab Level 10 öffnet sich gleich danach die Wahl für Attacke B. Hat ein Teil der Fusion eine Mega-Form, kann sich die Fusion auch mega-entwickeln.
+Am Sprite erkennst du die Fusion: Der Körper kommt vom Hauptpokémon, der Kopf vom anderen. Der Kopf behält seine eigenen Farben, der Körper nimmt die Hauptfarben des Kopfs an. Die automatischen Schüsse und Attacke A nehmen immer den ersten Typ der Fusion an, also den des Kopfs. Das gilt auch, wenn dein alter Typ noch der zweite Typ der Fusion ist. Nach jeder Fusion bekommen der automatische Angriff und Attacke A neue Attacken aus dem Kopf-Pokémon. Ab Level 10 öffnet sich gleich danach die Wahl für Attacke B, und dort ist immer eine Attacke vom Typ des Körpers dabei. Hat ein Teil der Fusion eine Mega-Form, kann sich die Fusion auch mega-entwickeln.
 
 ![Fusion](images/fusion.png)
 

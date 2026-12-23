@@ -9639,8 +9639,8 @@ static u32 FillAttackPool(u16 *pool, u32 relax)
     return AddMonAttacks(pool, count, GetLineStart(), sRun.species, relax);
 }
 
-// After a fusion or its end: the automatic attack and attack A come from the attacks of the main part,
-// of the type its attacks have now. Attack B can be chosen again.
+// After a fusion or its end: the automatic attack and attack A come from the attacks of the head, of the
+// first type of the fusion. Attack B can be chosen again, with one of the type of the body.
 static void ReassignAttacks(void)
 {
     struct StarterMoves moves;
@@ -9651,7 +9651,7 @@ static void ReassignAttacks(void)
     if (sRunExtra.fusion != MON_NONE)
     {
         type = sPlayerTypes[0];
-        if (sRunExtra.fusionMain)
+        if (!sRunExtra.fusionMain) // The head first
         {
             main = sRunExtra.fusion;
             other = sRun.species;
@@ -9676,7 +9676,7 @@ static void OpenAttackMenu(void)
         count = FillAttackPool(pool, i);
     if (sRun.attackB != ATTACK_NONE)
         sDungeon->choices[offered++] = sRun.attackB;
-    // One attack of the Pokémon's own type, if there is any. For a fusion, it is that of the partner
+    // One attack of the Pokémon's own type, if there is any. For a fusion, it is that of the body
     if (sRunExtra.fusion != MON_NONE)
         type = sPlayerTypes[1];
     if (sRunExtra.tera)

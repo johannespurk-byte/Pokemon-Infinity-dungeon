@@ -66,8 +66,8 @@ static u8 FuseStat(u32 own, u32 other)
     return other > own ? (own + other * 2) / 3 : own;
 }
 
-// The body keeps its shape, its first type and its stats, and gets the better stats and a type of the
-// partner. The partner gives the head, see MakeInfinityFusionIcon.
+// The body keeps its shape and its stats, and gets the better stats of the partner. The partner gives the
+// head (see MakeInfinityFusionIcon) and the first type, the body the second type.
 void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *a, const struct InfinityMon *b)
 {
     u32 length;
@@ -79,10 +79,8 @@ void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *a, c
     fusion->baseSpeed = FuseStat(a->baseSpeed, b->baseSpeed);
     fusion->baseSpAttack = FuseStat(a->baseSpAttack, b->baseSpAttack);
     fusion->baseSpDefense = FuseStat(a->baseSpDefense, b->baseSpDefense);
-    if (b->types[0] != a->types[0])
-        fusion->types[1] = b->types[0];
-    else if (b->types[1] != a->types[0])
-        fusion->types[1] = b->types[1];
+    fusion->types[0] = b->types[0];
+    fusion->types[1] = a->types[0] != b->types[0] ? a->types[0] : a->types[1];
     fusion->flags |= b->flags & MON_FLAG_HOVERS;
     // The first half of one name and the second half of the other
     length = (StringLength(a->name) + 1) / 2;
