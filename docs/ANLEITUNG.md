@@ -65,7 +65,11 @@ Grundwerte, Attacken und Entwicklungslevel stammen aus Gangster Outbreak mit der
 
 Den Stern bekommt alles, was du spielst, rettest oder fängst, und alles, wozu es sich entwickelt. Auch besiegte Totem-, Mega- und legendäre Pokémon sowie Bosse zählen dazu. Schillernde musst du fangen.
 
-Drücke A, um mit dem Pokémon den Endlosmodus zu beginnen. Solange er gesperrt ist, startet der Normalmodus. Schwächere und gefangene Shinys sind kostenlos, stärkere kosten bei jedem Start Sternenstaub, zum Beispiel Mewtu 640. Einige wenige wie Ditto kennen keine passende Attacke und lassen sich nicht spielen.
+Drücke A, um mit dem Pokémon den Endlosmodus zu beginnen. Solange er gesperrt ist, startet der Normalmodus. Schwächere und gefangene Shinys sind kostenlos. Einige wenige wie Ditto kennen keine passende Attacke und lassen sich nicht spielen.
+
+**Freischalten:** Stärkere Pokémon musst du einmal mit Sternenstaub kaufen, zum Beispiel Mewtu für 640. Unten steht dann „Kaufen: 640 Staub“. Drücke A und zur Sicherheit noch einmal A. Der Staub wird abgezogen, und du bleibst im Pokédex, es startet also noch kein Lauf. Danach steht dort „Freigeschaltet, kommt auch bei der Starterwahl.“ Ab jetzt startest du mit A kostenlos.
+
+Freigeschaltete Pokémon erscheinen außerdem **per Zufall bei der Starterwahl**, im Normalmodus, im Endlosmodus und in jeder Challenge. Für jeden Typ nimmt mit einer Chance von 1 zu 4 ein freigeschaltetes Pokémon dieses Typs den Platz des normalen Starters ein. In einer Challenge muss es zu den Regeln passen, also zu Typ und Region. Gefangene Shinys stehen wie bisher immer unten in der Liste.
 
 ## Shinys
 

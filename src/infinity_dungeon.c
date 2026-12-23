@@ -148,6 +148,7 @@
 #define VICTORY_STARDUST  500
 #define STARDUST_DIVISOR  75 // Stardust of an enemy: (10 + depth) * (5 + upgrade) / this, with the factor of its kind
 #define DAILY_MIN_STARTERS 3
+#define UNLOCKED_CHANCE   4 // One in this many: a Pokémon bought in the Pokédex takes the place of a starter
 #define MEGA_LEVEL        30
 #define TERA_LEVEL        20
 #define MEGA_LEVEL_DAILY  20 // Daily challenges are short
@@ -862,6 +863,7 @@ struct SaveData
     u16 dailyCount;                     // Days with a victory
     struct RunExtra2 runExtra2;         // 0 in older saves
     struct RunExtra2 dailyExtra2;
+    u8 unlocked[DEX_BYTES];             // Bought in the Pokédex, so they can come as starters. 0 in older saves
 };
 STATIC_ASSERT(sizeof(struct SaveData) <= SECTOR_DATA_SIZE, SaveDataFitsIntoSector);
 
@@ -1146,10 +1148,11 @@ static const u8 sText_Unknown[] = _("???");
 static const u8 sText_DexUnknown[] = _("Noch nicht entdeckt");
 static const u8 sText_DexSeen[] = _("Besiegt. Hol es in dein Team, um es zu spielen.");
 static const u8 sText_DexOwned[] = _("Du kannst es als Starter nehmen.");
+static const u8 sText_DexUnlocked[] = _("Freigeschaltet, kommt auch bei der Starterwahl.");
 static const u8 sText_DexShiny[] = _("Als Starter wählbar. Shiny-Stufe ");
 static const u8 sText_DexNoAttacks[] = _("Es kennt keine Attacke für den Dungeon.");
 static const u8 sText_DexPlay[] = _("Spielen");
-static const u8 sText_DexPrice[] = _("Für ");
+static const u8 sText_DexPrice[] = _("Kaufen: ");
 static const u8 sText_DexPriceEnd[] = _(" Staub");
 static const u8 sText_DexConfirm[] = _("Sicher? Noch mal A");
 static const u8 sText_DexRegion[] = _("L/R: Region");
@@ -2972,6 +2975,44 @@ static void AddStarters(u32 kit, u32 group, u32 wanted, u16 *pool)
     }
 }
 
+static bool32 IsUnlocked(u16 species)
+{
+    return (sSave.unlocked[species / 8] >> (species % 8)) & 1;
+}
+
+// Sometimes a Pokémon that was bought in the Pokédex becomes the starter of the type, if the rules allow it.
+// Caught shinies are left out, they are always there.
+static void AddUnlockedStarter(u32 kit, u16 *pool)
+{
+    struct StarterMoves moves;
+    u32 i;
+    u32 count = 0;
+
+    if (sStarterCount >= MAX_STARTERS)
+        return;
+    for (i = 1; i < MON_COUNT; i++)
+    {
+        if (i % 8 == 0 && sSave.unlocked[i / 8] == 0)
+            i += 7; // Quickly skips most of them
+        else if (IsUnlocked(i) && HasType(i, sKits[kit].type) && IsAllowedStarter(i)
+              && !IsInDex(DEX_SHINY, i) && !IsStarterTaken(i))
+            pool[count++] = i;
+    }
+    if (count == 0 || RandomForStarters() % UNLOCKED_CHANCE != 0)
+        return;
+    while (count != 0)
+    {
+        i = RandomForStarters() % count;
+        if (FindStarterMoves(pool[i], sKits[kit].type, sEvolutionSeed, &moves))
+        {
+            sStarterKits[sStarterCount] = kit;
+            sStarters[sStarterCount++] = pool[i];
+            return;
+        }
+        pool[i] = pool[--count];
+    }
+}
+
 // One Pokémon of each type, or several of the only type that the challenge allows.
 static void GenerateStarters(void)
 {
@@ -2988,6 +3029,8 @@ static void GenerateStarters(void)
     sStarterCount = 0;
     if (sRun.challengeType != 0)
     {
+        for (i = 0; i < 3; i++)
+            AddUnlockedStarter(sRun.challengeType - 1, pool);
         for (i = 0; i < ARRAY_COUNT(sStarterStatTotals); i++)
             AddStarters(sRun.challengeType - 1, i, sMonoTypeLimits[i], pool);
     }
@@ -2996,6 +3039,7 @@ static void GenerateStarters(void)
         for (i = 0; i < ARRAY_COUNT(sKits); i++)
         {
             j = sStarterCount + 1;
+            AddUnlockedStarter(i, pool);
             AddStarters(i, 0, j, pool);
             AddStarters(i, 1, j, pool);
         }
@@ -4268,7 +4312,7 @@ static u32 GetDexPrice(u16 species)
 {
     u32 total = GetBaseStatTotal(species);
 
-    if (IsInDex(DEX_SHINY, species))
+    if (IsInDex(DEX_SHINY, species) || IsUnlocked(species))
         return 0;
     return total > DEX_FREE_TOTAL ? (total - DEX_FREE_TOTAL) / 5 * 10 : 0;
 }
@@ -4325,7 +4369,8 @@ static void DrawDexInfo(void)
         if (IsInDex(DEX_OWNED, species))
         {
             canPlay = FindDexKit(species, &kit);
-            text = !canPlay ? sText_DexNoAttacks : IsInDex(DEX_SHINY, species) ? gStringVar1 : sText_DexOwned;
+            text = !canPlay ? sText_DexNoAttacks : IsInDex(DEX_SHINY, species) ? gStringVar1
+                 : IsUnlocked(species) ? sText_DexUnlocked : sText_DexOwned;
             branch = canPlay && HasSeveralFinalForms(species);
             if (branch) // Shorter, to leave room for the last evolution
             {
@@ -4405,6 +4450,8 @@ static u32 FindDexRegion(u32 pos, bool32 forward)
     return pos;
 }
 
+static void DrawDexHeader(void);
+
 static bool32 CanPlayDexChoice(void)
 {
     u8 kit;
@@ -4427,14 +4474,32 @@ static void StartDexRun(void)
         sDexConfirm = TRUE;
         DrawDexInfo();
     }
-    else
+    else if (GetDexPrice(species) != 0) // Bought for good. The player stays in the Pokédex.
     {
         sSave.stardust -= GetDexPrice(species);
+        sSave.unlocked[species / 8] |= 1 << (species % 8);
         WriteSave();
+        PlayInfinitySE(SE_SUCCESS);
+        PlayInfinityCry(species);
+        sDexConfirm = FALSE;
+        DrawDexHeader();
+        DrawDexInfo();
+    }
+    else
+    {
         PlayInfinityCry(species);
         StartRun(species, kit);
         LeaveScreenTo(CB2_InitFloor);
     }
+}
+
+static void DrawDexHeader(void)
+{
+    DrawHeader(sMenu_Dex);
+    StringCopyStardust(sText_Stardust);
+    Print(WIN_TOP, 80, 1, sTextWhite, gStringVar4);
+    PrintHeaderCount(CountDex(DEX_SEEN), DEX_COUNT);
+    CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
 }
 
 static void CB2_InitDex(void)
@@ -4448,11 +4513,7 @@ static void CB2_InitDex(void)
     CreateDexIcons();
     sCursorSpriteId = CreateSprite(&sCursorTemplate, 0, 0, 0);
     MoveDexCursor();
-    DrawHeader(sMenu_Dex);
-    StringCopyStardust(sText_Stardust);
-    Print(WIN_TOP, 80, 1, sTextWhite, gStringVar4);
-    PrintHeaderCount(CountDex(DEX_SEEN), DEX_COUNT);
-    CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
+    DrawDexHeader();
     DrawDexInfo();
     PutWindowTilemap(WIN_TOP);
     PutWindowTilemap(WIN_BOTTOM);
