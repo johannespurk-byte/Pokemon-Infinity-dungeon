@@ -102,7 +102,7 @@ extern const struct InfinityAttack gInfinityAttacks[ATTACK_COUNT];
 const struct InfinityMon *GetInfinityMon(u16 mon);
 void MakeInfinityMega(struct InfinityMon *mega, u16 mon);
 void FuseInfinityMons(struct InfinityMon *fusion, const struct InfinityMon *body, const struct InfinityMon *partner);
-void MakeInfinityFusionIcon(struct InfinityMon *fusion, const struct InfinityMon *head);
+void MakeInfinityFusionColors(const struct InfinityMon *shape, const struct InfinityMon *colorSource);
 u8 LoadInfinityFusionPalette(u16 tag, u32 shinyTier);
 u32 GetInfinityTypeModifier(u8 attackType, u16 defender);
 void LoadInfinityMonPalettes(void);

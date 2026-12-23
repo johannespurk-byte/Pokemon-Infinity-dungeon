@@ -146,6 +146,7 @@
 #define MAX_SPLICERS      9
 #define SPLICER_PRICE     150
 #define VICTORY_STARDUST  500
+#define STARDUST_DIVISOR  75 // Stardust of an enemy: (10 + depth) * (5 + upgrade) / this, with the factor of its kind
 #define DAILY_MIN_STARTERS 3
 #define MEGA_LEVEL        30
 #define TERA_LEVEL        20
@@ -5069,13 +5070,13 @@ static void FusePlayerMon(struct InfinityMon *fusion, u16 partner, bool32 partne
 
 static void UpdatePlayerMon(void)
 {
-    struct InfinityMon head;
+    struct InfinityMon colorSource;
 
     FusePlayerMon(&gInfinityPlayerMon, sRunExtra.fusion, sRunExtra.fusionMain);
     if (sRunExtra.fusion != MON_NONE)
     {
-        GetPlayerPart(&head, sRunExtra.fusionMain ? sRun.species : sRunExtra.fusion);
-        MakeInfinityFusionIcon(&gInfinityPlayerMon, &head);
+        GetPlayerPart(&colorSource, sRunExtra.fusionMain ? sRun.species : sRunExtra.fusion);
+        MakeInfinityFusionColors(&gInfinityPlayerMon, &colorSource);
     }
     sPlayerTypes[0] = gInfinityPlayerMon.types[0];
     sPlayerTypes[1] = gInfinityPlayerMon.types[1];
@@ -7554,7 +7555,7 @@ static void GainStardust(struct Enemy *enemy)
 
     amount *= (10 + GetDepth()) * (5 + sSave.upgrades[UPGRADE_STARDUST]);
     amount = amount * (4 + GetLuck()) / 4;
-    amount = (amount + Random() % 50) / 50; // The rest counts as a chance for one more
+    amount = (amount + Random() % STARDUST_DIVISOR) / STARDUST_DIVISOR; // The rest counts as a chance for one more
     sSave.stardust = min(sSave.stardust + amount, MAX_STARDUST);
 }
 
@@ -9639,8 +9640,8 @@ static u32 FillAttackPool(u16 *pool, u32 relax)
     return AddMonAttacks(pool, count, GetLineStart(), sRun.species, relax);
 }
 
-// After a fusion or its end: the automatic attack and attack A come from the attacks of the head, of the
-// first type of the fusion. Attack B can be chosen again, with one of the type of the body.
+// After a fusion or its end: the automatic attack and attack A come from the attacks of the main part, of
+// the first type of the fusion. Attack B can be chosen again, with one of the type of the partner.
 static void ReassignAttacks(void)
 {
     struct StarterMoves moves;
@@ -9651,7 +9652,7 @@ static void ReassignAttacks(void)
     if (sRunExtra.fusion != MON_NONE)
     {
         type = sPlayerTypes[0];
-        if (!sRunExtra.fusionMain) // The head first
+        if (sRunExtra.fusionMain)
         {
             main = sRunExtra.fusion;
             other = sRun.species;
@@ -9676,7 +9677,7 @@ static void OpenAttackMenu(void)
         count = FillAttackPool(pool, i);
     if (sRun.attackB != ATTACK_NONE)
         sDungeon->choices[offered++] = sRun.attackB;
-    // One attack of the Pokémon's own type, if there is any. For a fusion, it is that of the body
+    // One attack of the Pokémon's own type, if there is any. For a fusion, it is that of the partner
     if (sRunExtra.fusion != MON_NONE)
         type = sPlayerTypes[1];
     if (sRunExtra.tera)
