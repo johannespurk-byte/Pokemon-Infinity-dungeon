@@ -593,6 +593,7 @@ struct Enemy
     u8 hovers:1;
     u8 seesPlayer:1;
     u8 extraBar:1;  // A second bar of HP is left. Only big ones have it
+    u8 lootLeft:1;  // Fainting, and the berry and orbs did not drop yet
     u8 dying;       // Frames left of the faint animation
     u8 attackTimer;
     u8 shootTimer;
@@ -654,6 +655,8 @@ struct Ally
     u8 place; // Index in sAllyPlaces
     bool8 facingRight;
 };
+
+#define BANNER_LINE_SIZE 64 // Longest line of the banner, with EOS
 
 struct Dungeon
 {
@@ -761,6 +764,9 @@ struct Dungeon
     u8 spritesMade;      // Enemy sprites made in this frame
     u8 frameVblank;      // gMain.vblankCounter1 when the frame began, to see whether it takes too long
     u8 hudWait;          // Frames the bars at the top and bottom waited for time to be drawn
+    u8 lootMade;         // Orbs and berries dropped in this frame
+    u8 bannerStep;       // The banner is drawn over two frames, one line in each. See DrawBannerStep
+    u8 bannerLines[2][BANNER_LINE_SIZE];
 };
 
 struct Run
@@ -5520,6 +5526,8 @@ static void DrawBottomPart(void)
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
 
+static void DrawBannerStep(void);
+
 // Each frame begins when the picture ends, at line 160. A frame has 228 lines.
 #define HUD_LAST_LINE 140 // Later than this in a frame, the bars wait for the next one
 #define HUD_MAX_WAIT  10
@@ -5531,10 +5539,10 @@ static bool32 IsFrameLate(void)
     return (u8)gMain.vblankCounter1 != sDungeon->frameVblank || lines > HUD_LAST_LINE;
 }
 
-// At most one of the bars in each frame, and only if there is time left
+// At most one of the bars or one line of the banner in each frame, and only if there is time left
 static void RedrawHud(void)
 {
-    if (!sDungeon->redrawTop && !sDungeon->redrawBottom)
+    if (!sDungeon->redrawTop && !sDungeon->redrawBottom && !sDungeon->bannerStep)
         return;
     if (IsFrameLate() && sDungeon->hudWait < HUD_MAX_WAIT)
     {
@@ -5542,7 +5550,11 @@ static void RedrawHud(void)
         return;
     }
     sDungeon->hudWait = 0;
-    if (sDungeon->redrawTop)
+    if (sDungeon->bannerStep)
+    {
+        DrawBannerStep();
+    }
+    else if (sDungeon->redrawTop)
     {
         if (sDungeon->redrawTop & REDRAW_ALL)
             DrawTopWindow();
@@ -5552,8 +5564,9 @@ static void RedrawHud(void)
     }
     else if (sDungeon->redrawBottom & REDRAW_ALL)
     {
-        sDungeon->redrawBottom = 0;
-        DrawBottomWindow();
+        // Each part restores its own tiles, so the parts can be drawn in three frames
+        sDungeon->redrawBottom = REDRAW_LEFT | REDRAW_MIDDLE | REDRAW_RIGHT;
+        DrawBottomPart();
     }
     else if (sDungeon->redrawBottom)
     {
@@ -5580,22 +5593,53 @@ static void DrawGoalWindow(void)
 static void HideBanner(void)
 {
     sDungeon->bannerTimer = 0;
+    sDungeon->bannerStep = 0;
     sDungeon->shopPrompt = FALSE;
     ClearWindowTilemap(WIN_BANNER);
     CopyBgTilemapBufferToVram(0);
 }
 
 // A duration of 0 keeps the banner until HideBanner is called.
+static void CopyBannerLine(u8 *dest, const u8 *src)
+{
+    u32 i;
+
+    for (i = 0; i < BANNER_LINE_SIZE - 1 && src[i] != EOS; i++)
+        dest[i] = src[i];
+    dest[i] = EOS;
+}
+
+// Drawing text takes long, so the banner is drawn in the next frames, by DrawBannerStep.
+// The lines are copied, because they are often in gStringVar4.
 static void ShowBanner(const u8 *line1, const u8 *line2, u16 duration)
 {
-    CopyToWindowPixelBuffer(WIN_BANNER, sHudBannerGfx, sizeof(sHudBannerGfx), 0);
-    Print(WIN_BANNER, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, line1, 22 * 8), 3, sTextYellow, line1);
-    Print(WIN_BANNER, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, line2, 22 * 8), 16, sTextWhite, line2);
-    PutWindowTilemap(WIN_BANNER);
-    CopyWindowToVram(WIN_BANNER, COPYWIN_GFX);
-    CopyBgTilemapBufferToVram(0);
+    CopyBannerLine(sDungeon->bannerLines[0], line1);
+    CopyBannerLine(sDungeon->bannerLines[1], line2);
+    sDungeon->bannerStep = 1;
     sDungeon->bannerTimer = duration;
     sDungeon->shopPrompt = FALSE;
+}
+
+static void DrawBannerStep(void)
+{
+    const u8 *line;
+
+    if (sDungeon->bannerStep == 1)
+    {
+        line = sDungeon->bannerLines[0];
+        CopyToWindowPixelBuffer(WIN_BANNER, sHudBannerGfx, sizeof(sHudBannerGfx), 0);
+        Print(WIN_BANNER, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, line, 22 * 8), 3, sTextYellow, line);
+        sDungeon->bannerStep = 2;
+    }
+    else
+    {
+        line = sDungeon->bannerLines[1];
+        Print(WIN_BANNER, GetStringCenterAlignXOffset(FONT_SMALL_NARROW, line, 22 * 8), 16, sTextWhite, line);
+        PutWindowTilemap(WIN_BANNER);
+        CopyWindowToVram(WIN_BANNER, COPYWIN_GFX);
+        CopyBgTilemapBufferToVram(0);
+        sDungeon->bannerStep = 0;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -7533,6 +7577,21 @@ static void WeakenShiny(struct Enemy *enemy)
     ShowBanner(gInfinityMons[enemy->species].name, sText_ShinyWeak, 120);
 }
 
+// Each orb or berry is a new sprite, which takes long. When many enemies faint at once,
+// they drop them over the frames of the faint animation instead of all in the same frame.
+#define LOOT_PER_FRAME 4
+
+static void DropLoot(struct Enemy *enemy)
+{
+    if (sDungeon->lootMade >= LOOT_PER_FRAME && enemy->dying > 1)
+        return;
+    enemy->lootLeft = FALSE;
+    sDungeon->lootMade += enemy->big ? 6 : 2;
+    if (!HasCondition(CONDITION_NO_HEALING) && (enemy->big || Random() % (10 - GetLuck() * 2) == 0))
+        SpawnPickup(PICKUP_BERRY, PX(enemy->x) + (enemy->big ? 18 : 0), PX(enemy->y), 0);
+    DropExpOrbs(enemy);
+}
+
 static void DefeatEnemy(struct Enemy *enemy)
 {
     enemy->dying = 20;
@@ -7548,9 +7607,7 @@ static void DefeatEnemy(struct Enemy *enemy)
         sDungeon->goalCount++;
         DrawGoalWindow();
     }
-    if (!HasCondition(CONDITION_NO_HEALING) && (enemy->big || Random() % (10 - GetLuck() * 2) == 0))
-        SpawnPickup(PICKUP_BERRY, PX(enemy->x) + (enemy->big ? 18 : 0), PX(enemy->y), 0);
-    DropExpOrbs(enemy);
+    enemy->lootLeft = TRUE; // Drops while it faints, see DropLoot
     if (enemy->kind == KIND_SHINY)
         WeakenShiny(enemy);
     CheckFloorCleared();
@@ -8635,6 +8692,8 @@ static void UpdateEnemy(u32 index)
 
     if (enemy->dying)
     {
+        if (enemy->lootLeft)
+            DropLoot(enemy);
         if (--enemy->dying == 0)
         {
             enemy->active = FALSE;
@@ -9321,6 +9380,7 @@ static void UpdateSpritePositions(void)
     if (d->spriteRetryTimer != 0)
         d->spriteRetryTimer--;
     d->spritesMade = 0;
+    d->lootMade = 0;
     sprite = &gSprites[d->playerSpriteId];
     PlaceSprite(sprite, PX(d->playerX), PX(d->playerY) - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(MON_PLAYER) ? GetHoverHeight(0) : 0));
     SetActorDepth(sprite);

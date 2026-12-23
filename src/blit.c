@@ -74,13 +74,15 @@ void BlitBitmapRect4Bit(const struct Bitmap *src, struct Bitmap *dst, u16 srcX, 
     }
 }
 
+// Fills a row of up to 8 pixels in a tile at once, with a mask for the pixels that change
 void FillBitmapRect4Bit(struct Bitmap *surface, u16 x, u16 y, u16 width, u16 height, u8 fillValue)
 {
     s32 xEnd;
     s32 yEnd;
     s32 multiplierY;
-    s32 loopX, loopY;
-    u8 toOrr1, toOrr2;
+    s32 loopX, loopY, tileEnd;
+    u32 fill, mask;
+    u32 *row;
 
     xEnd = x + width;
     if (xEnd > surface->width)
@@ -91,20 +93,21 @@ void FillBitmapRect4Bit(struct Bitmap *surface, u16 x, u16 y, u16 width, u16 hei
         yEnd = surface->height;
 
     multiplierY = (surface->width + (surface->width & 7)) >> 3;
-    toOrr1 = fillValue << 4;
-    toOrr2 = fillValue & 0xF;
+    fill = (fillValue & 0xF) * 0x11111111;
 
-    for (loopY = y; loopY < yEnd; loopY++)
+    for (loopX = x; loopX < xEnd; loopX = tileEnd)
     {
-        for (loopX = x; loopX < xEnd; loopX++)
+        tileEnd = (loopX & ~7) + 8;
+        if (tileEnd > xEnd)
+            tileEnd = xEnd;
+        // Pixel n of a tile row is nibble n
+        mask = 0xFFFFFFFF << ((loopX & 7) * 4);
+        if ((tileEnd & 7) != 0)
+            mask &= 0xFFFFFFFF >> ((8 - (tileEnd & 7)) * 4);
+        for (loopY = y; loopY < yEnd; loopY++)
         {
-            u8 *pixels = GET_PIXEL_POINTER_4BPP(surface->pixels, loopX, loopY, multiplierY);
-
-            // This is just % 2 but with a shift.
-            if ((loopX << 31) != 0)
-                *pixels = (*pixels & 0xF) | toOrr1;
-            else
-                *pixels = (*pixels & 0xF0) | toOrr2;
+            row = (u32 *)GET_PIXEL_POINTER_4BPP(surface->pixels, loopX & ~7, loopY, multiplierY);
+            *row = (*row & ~mask) | (fill & mask);
         }
     }
 }
