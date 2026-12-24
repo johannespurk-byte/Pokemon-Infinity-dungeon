@@ -69,6 +69,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | Farben der Tera-Typen | `sTeraColors` |
 | Auswahl der Starter | `GenerateStarters`, `sStarterStatTotals` |
 | Endentwicklung wählen (SELECT) | `HasSeveralFinalForms`, `GetFinalForm`, `ChangeFinalForm`, `PrintFinalForm` |
+| Stoppuhr und Countdown | `STOPWATCH_FLOORS`, `STOPWATCH_STARDUST`, `COUNTDOWN_START` und folgende, `GetFloorTime`, `UpdateClock` |
 | Tages-Challenge: Ziele, Belohnung, Bedingungen | `sDailyGoals`, `sDailyStardust`, `sConditions` |
 | Welcher Tag welche Regeln hat | `SetUpDailyChallenge` |
 | Was eine Bedingung bewirkt | alle Stellen mit `HasCondition` |

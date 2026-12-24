@@ -24,6 +24,8 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 | Normalmodus | 50 Etagen, am Ende wartet der Endboss |
 | Endlosmodus | Es geht immer weiter. Nur hier gibt es Fusionen. Öffnet sich, wenn du den Normalmodus geschafft hast |
 | Challenge | Jeden Tag eine neue Aufgabe, oder Endlosmodus mit eigenen Regeln |
+| Stoppuhr | 20 Etagen, so schnell du kannst |
+| Countdown | Die Zeit läuft ab. Besiegte Gegner und geschaffte Etagen bringen neue |
 | Sternenshop | Dauerhafte Verbesserungen für Sternenstaub |
 | Pokédex | Alle Pokémon, die du besiegt oder im Team hattest |
 | Erfolge | Besondere Ziele, die Sternenstaub bringen |
@@ -238,11 +240,43 @@ Beides lässt sich verbinden, zum Beispiel Feuer und Hoenn. Nur Hisui mit Fee ge
 
 Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im Endlosmodus. Gefangene Shinys dürfen immer mitmachen. Jede dieser Challenges hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
 
+## Zeitmodi
+
+![Countdown](images/countdown.png)
+
+Im Hauptmenü unter „Challenge“ stehen zwei Modi mit einer Uhr. Beide sind von Anfang an offen. Oben rechts siehst du Etage und Zeit, zum Beispiel „E12 9:59“.
+
+| | Stoppuhr | Countdown |
+| --- | --- | --- |
+| Uhr | Läuft vorwärts, ab 0:00 | Läuft rückwärts, ab 3:00 |
+| Ziel | 20 Etagen so schnell wie möglich, Bosse auf Etage 10 und 20 | So weit wie möglich kommen, bevor die Zeit um ist |
+| Ende | Nach Etage 20, oder wenn du besiegt wirst | Bei 0:00, oder wenn du besiegt wirst |
+| Rekord | Beste Zeit je Schwierigkeit | Höchste Etage je Schwierigkeit |
+| Belohnung | 100 Sternenstaub für jede neue Bestzeit | Der Sternenstaub, den du unterwegs findest |
+
+Im Countdown bekommst du neue Zeit, höchstens bis 9:59:
+
+| Dafür | Zeit |
+| --- | --- |
+| Gegner besiegt | +1 Sekunde |
+| Großer Gegner besiegt | +5 Sekunden |
+| Boss besiegt | +20 Sekunden |
+| Etage geschafft, das Portal öffnet sich | +58 Sekunden auf Etage 1, mit jeder Etage 2 weniger, ab Etage 15 immer +30 |
+
+Unter 30 Sekunden wird die Uhr rot, die letzten 10 Sekunden hörst du ticken. Ein Beleber hilft nicht, wenn die Zeit um ist.
+
+- **Die Uhr läuft nur in den Höhlen.** In der Pause, bei der Attackenwahl, am Rastplatz und im Weltraum steht sie still.
+- **Es gibt keine Speicherpunkte.** Nach einer Niederlage oder beim Aufgeben fängst du von vorne an. Ein gespeicherter Versuch aus dem Normalmodus oder Endlosmodus bleibt dabei erhalten.
+- Seltene Portale gibt es hier nicht, sonst wären Rekorde nur Glück.
+- Im Countdown gelten die Regeln des Endlosmodus, mit Fusionen und ohne Levelgrenze.
+
 ## Rekorde
 
 ![Rekorde](images/rekorde.png)
 
 Die Tabelle zeigt deine höchste Etage für jeden Typ und jede Region. „Alle Typen“ und „Alle“ zusammen ist der Endlosmodus ohne Regeln. Deine höchste Etage im Normalmodus steht darunter. Mit dem Steuerkreuz blätterst du, mit A wechselst du die Schwierigkeit.
+
+Die Rekorde von Stoppuhr und Countdown stehen im Hauptmenü unten, wenn du den Punkt auswählst, und bei der Starterwahl.
 
 Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel ausschaltest.
 
@@ -524,6 +558,8 @@ Die Boni gelten bis zum Ende des Versuchs.
 ## Speichern
 
 **Im Normalmodus und in der Tages-Challenge ist jeder Rastplatz ein Speicherpunkt.** Im **Endlosmodus** und in Challenges mit eigenen Regeln speichert nur der Rastplatz nach **Etage 25, 50, 75** und so weiter. An den anderen bekommst du trotzdem volle KP, Truhe, Laden und Helfer, und das Banner nennt dir den nächsten Speicherpunkt. Überspringt ein seltenes Portal eine solche Etage, speichert der nächste Rastplatz danach.
+
+**Stoppuhr und Countdown** haben keine Speicherpunkte.
 
 Das Spiel speichert dort von selbst. Nach einer Niederlage, beim Aufgeben oder nach dem Ausschalten machst du im Hauptmenü mit „Fortsetzen“ an diesem Rastplatz weiter, mit Level, Attacken, Items und Schwierigkeit von damals.
 

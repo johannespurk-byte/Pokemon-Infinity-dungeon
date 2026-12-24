@@ -146,6 +146,16 @@
 #define MAX_SPLICERS      9
 #define SPLICER_PRICE     150
 #define VICTORY_STARDUST  500
+
+#define SECOND              60 // Frames
+#define STOPWATCH_FLOORS    20
+#define STOPWATCH_STARDUST  100 // Only for a new record
+#define COUNTDOWN_START     (180 * SECOND)
+#define COUNTDOWN_MAX       (600 * SECOND - 1) // 9:59
+#define COUNTDOWN_WARNING   30  // Seconds
+#define COUNTDOWN_ENEMY     1   // Seconds for a defeated enemy,
+#define COUNTDOWN_BIG       5   // a big one
+#define COUNTDOWN_BOSS      20  // and a boss
 #define STARDUST_DIVISOR  75 // Stardust of an enemy: (10 + depth) * (5 + upgrade) / this, with the factor of its kind
 #define DAILY_MIN_STARTERS 3
 #define UNLOCKED_CHANCE   4 // One in this many: a Pokémon bought in the Pokédex takes the place of a starter
@@ -339,6 +349,13 @@ enum {
     MAP_OFF,
 };
 
+// Runs against the clock, which only runs while the player moves through a cave. They are not saved
+enum {
+    TIME_MODE_NONE,
+    TIME_MODE_STOPWATCH, // As fast as possible to STOPWATCH_FLOORS
+    TIME_MODE_COUNTDOWN, // The run ends when the time is up. Defeated enemies and cleared floors give more
+};
+
 enum {
     MUSIC_OFF,
     MUSIC_QUIET,
@@ -352,6 +369,8 @@ enum {
     ITEM_NORMAL_MODE,
     ITEM_ENDLESS_MODE,
     ITEM_CHALLENGE,
+    ITEM_STOPWATCH,
+    ITEM_COUNTDOWN,
     ITEM_UPGRADES,
     ITEM_DEX,
     ITEM_ACHIEVEMENTS,
@@ -874,6 +893,9 @@ struct SaveData
     struct RunExtra2 runExtra2;         // 0 in older saves
     struct RunExtra2 dailyExtra2;
     u8 unlocked[DEX_BYTES];             // Bought in the Pokédex, so they can come as starters. 0 in older saves
+    u32 bestTimes[DIFFICULTY_COUNT];    // Of the stopwatch, in frames. 0 without one, also in older saves
+    u16 stopwatchBest[DIFFICULTY_COUNT]; // Floors
+    u16 countdownBest[DIFFICULTY_COUNT];
 };
 STATIC_ASSERT(sizeof(struct SaveData) <= SECTOR_DATA_SIZE, SaveDataFitsIntoSector);
 
@@ -881,6 +903,9 @@ static EWRAM_DATA struct Dungeon *sDungeon = NULL;
 static EWRAM_DATA struct Run sRun = {0};
 static EWRAM_DATA struct RunExtra sRunExtra = {0};
 static EWRAM_DATA struct RunExtra2 sRunExtra2 = {0};
+static EWRAM_DATA u8 sTimeMode = TIME_MODE_NONE;
+static EWRAM_DATA u32 sRunTime = 0;         // Frames, so far or left
+static EWRAM_DATA bool8 sNewRecord = FALSE; // Of the stopwatch
 static EWRAM_DATA u16 sEndedMegas[1 + MAX_ALLIES] = {0}; // Whose mega evolution just ended, to tell. MON_PLAYER for the player
 static EWRAM_DATA u16 sMoveACache[2] = {0}; // A key and an attack, see GetMoveA
 static EWRAM_DATA u16 sCursorPos = 0;
@@ -1117,6 +1142,7 @@ static const u16 sFloorSongs[] = {MUS_INFINITY_METEOR, MUS_INFINITY_NEBULA, MUS_
 static const u8 sTextWhite[] = {COL_CLEAR, COL_WHITE, COL_SHADOW};
 static const u8 sTextYellow[] = {COL_CLEAR, COL_YELLOW, COL_SHADOW};
 static const u8 sTextGreen[] = {COL_CLEAR, COL_GREEN, COL_SHADOW};
+static const u8 sTextRed[] = {COL_CLEAR, COL_RED, COL_SHADOW};
 static const u8 sTextGray[] = {COL_CLEAR, COL_GRAY, COL_SHADOW};
 
 static const u8 sText_Moon[] = _("Mondhöhle");
@@ -1138,12 +1164,26 @@ static const u8 sText_SavedLevel[] = _(", Lv");
 static const u8 sText_SavedFloor[] = _(", Etage ");
 static const u8 sMenu_Continue[] = _("Fortsetzen");
 static const u8 sMenu_NormalMode[] = _("Normalmodus");
-static const u8 sMenu_NormalModeHelp[] = _("100 Etagen bis zum Endboss");
+static const u8 sMenu_NormalModeHelp[] = _("50 Etagen bis zum Endboss");
 static const u8 sMenu_EndlessMode[] = _("Endlosmodus");
 static const u8 sMenu_EndlessModeHelp[] = _("Immer weiter, mit Fusionen");
 static const u8 sMenu_Challenge[] = _("Challenge");
 static const u8 sMenu_LockedHelp[] = _("Schaffe zuerst den Normalmodus!");
 static const u8 sMenu_ChallengeHelp[] = _("Jeden Tag neu, oder mit eigenen Regeln");
+static const u8 sMenu_Stopwatch[] = _("Stoppuhr");
+static const u8 sMenu_StopwatchHelp[] = _("Schaffe 20 Etagen auf Zeit"); // STOPWATCH_FLOORS
+static const u8 sMenu_Countdown[] = _("Countdown");
+static const u8 sMenu_CountdownHelp[] = _("Besiege Gegner, bevor die Zeit abläuft");
+static const u8 sText_BestShort[] = _(". Rekord: ");
+static const u8 sText_BestTime[] = _("Rekord: ");
+static const u8 sText_ClockFloor[] = _("E");
+static const u8 sText_ClockStopped[] = _("KP voll. Die Uhr steht hier still.");
+static const u8 sText_TimeBonus[] = _("Zeit +");
+static const u8 sText_TimeBonusMarker[] = _(" s. Folge dem Stern!");
+static const u8 sText_TimeUp[] = _("Zeit um auf Etage ");
+static const u8 sText_StopwatchVictory[] = _("Du hast alle 20 Etagen geschafft!"); // STOPWATCH_FLOORS
+static const u8 sText_YourTime[] = _("Deine Zeit: ");
+static const u8 sText_NewRecord[] = _("Neuer Rekord! ");
 static const u8 sMenu_Upgrades[] = _("Sternenshop");
 static const u8 sMenu_UpgradesHelp[] = _("Dauerhafte Verbesserungen für Sternenstaub");
 static const u8 sMenu_Dex[] = _("Pokédex");
@@ -1808,6 +1848,8 @@ static const struct MenuItem sMenuItems[MENU_ITEM_COUNT] =
     [ITEM_NORMAL_MODE] = {sMenu_NormalMode, sMenu_NormalModeHelp, MON_JIRACHI},
     [ITEM_ENDLESS_MODE] = {sMenu_EndlessMode, sMenu_EndlessModeHelp, MON_COSMOG},
     [ITEM_CHALLENGE] = {sMenu_Challenge, sMenu_ChallengeHelp, MON_METAGROSS},
+    [ITEM_STOPWATCH] = {sMenu_Stopwatch, sMenu_StopwatchHelp, MON_DIALGA},
+    [ITEM_COUNTDOWN] = {sMenu_Countdown, sMenu_CountdownHelp, MON_CELEBI},
     [ITEM_UPGRADES] =  {sMenu_Upgrades,  sMenu_UpgradesHelp,  MON_KECLEON},
     [ITEM_DEX] =       {sMenu_Dex,       sMenu_DexHelp,       MON_ROTOM},
     [ITEM_ACHIEVEMENTS] = {sMenu_Achievements, sMenu_AchievementsHelp, MON_VICTINI},
@@ -2416,6 +2458,24 @@ static bool32 IsDailyRun(void)
     return sRunExtra.dailyGoal != 0;
 }
 
+// Fewer floors than the normal mode, so everything is found earlier
+static bool32 IsShortRun(void)
+{
+    return IsDailyRun() || sTimeMode == TIME_MODE_STOPWATCH;
+}
+
+// Minutes and seconds
+static u8 *StringCopyTime(u8 *str, u32 time)
+{
+    time /= SECOND;
+    str = ConvertIntToDecimalStringN(str, time / 60, STR_CONV_MODE_LEFT_ALIGN, 4);
+    *str++ = CHAR_COLON;
+    *str++ = EXT_CTRL_CODE_BEGIN; // The colon would touch the next digit
+    *str++ = EXT_CTRL_CODE_CLEAR;
+    *str++ = 2;
+    return ConvertIntToDecimalStringN(str, time % 60, STR_CONV_MODE_LEADING_ZEROS, 2);
+}
+
 static u32 GetLevel(void)
 {
     return sRun.level + sRunExtra2.levelHigh * 256;
@@ -2435,7 +2495,7 @@ static u32 GetMaxLevel(void)
 // The normal mode is shorter, so its floors get harder faster. Daily challenges have their own length
 static u32 GetDepthScale(void)
 {
-    return sRun.normalMode && !IsDailyRun() ? NORMAL_MODE_SCALE : 1;
+    return sRun.normalMode && !IsShortRun() ? NORMAL_MODE_SCALE : 1;
 }
 
 // How far the run is, for the strength of the enemies and what they leave. After an easy start,
@@ -3291,6 +3351,10 @@ static u16 *GetBestFloor(void)
 {
     if (IsDailyRun())
         return &sSave.dailyBest;
+    if (sTimeMode == TIME_MODE_STOPWATCH)
+        return &sSave.stopwatchBest[GetDifficulty()];
+    if (sTimeMode == TIME_MODE_COUNTDOWN)
+        return &sSave.countdownBest[GetDifficulty()];
     if (sRun.normalMode)
         return &sSave.normalBest[GetDifficulty()];
     if (sRun.starter != MON_NONE && !IsAllowedStarter(sRun.starter)) // A shiny Pokémon that does not match the challenge
@@ -3309,6 +3373,8 @@ static void MigrateTeraShards(void)
 // A rare portal can skip that floor, then it is the next rest area.
 static bool32 IsCheckpoint(void)
 {
+    if (sTimeMode != TIME_MODE_NONE)
+        return FALSE;
     return sRun.normalMode // Daily challenges as well
         || sRun.floor == sLastCheckpoint // Just saved, or continued from here
         || sRun.floor / CHECKPOINT_FLOORS > sLastCheckpoint / CHECKPOINT_FLOORS;
@@ -3380,6 +3446,12 @@ static void PrintBestFloor(u8 windowId, u8 x, u8 y)
 {
     u8 *str;
 
+    if (sTimeMode == TIME_MODE_STOPWATCH && sSave.bestTimes[GetDifficulty()] != 0)
+    {
+        StringCopyTime(StringCopy(gStringVar4, sText_BestTime), sSave.bestTimes[GetDifficulty()]);
+        Print(windowId, x, y, sTextYellow, gStringVar4);
+        return;
+    }
     if (*GetBestFloor() == 0)
         return;
     str = StringCopy(gStringVar4, sText_Best);
@@ -3490,6 +3562,7 @@ static void StartRun(u16 starter, u8 kit)
     SetLevel(START_LEVEL + sSave.upgrades[UPGRADE_LEVEL]);
     sRun.canChooseAttack = GetLevel() >= SPECIAL_B_LEVEL;
     sRun.floor = 1; // HP are filled up when the first floor loads
+    sRunTime = sTimeMode == TIME_MODE_COUNTDOWN ? COUNTDOWN_START : 0;
     sNewAchievements = 0;
     AddToDex(DEX_OWNED, starter);
 }
@@ -3951,6 +4024,9 @@ static void CB2_Options(void)
                 {
                     memset(sSave.bestFloors, 0, sizeof(sSave.bestFloors));
                     memset(sSave.normalBest, 0, sizeof(sSave.normalBest));
+                    memset(sSave.bestTimes, 0, sizeof(sSave.bestTimes));
+                    memset(sSave.stopwatchBest, 0, sizeof(sSave.stopwatchBest));
+                    memset(sSave.countdownBest, 0, sizeof(sSave.countdownBest));
                 }
                 PlayInfinitySE(sDeleteStep == 2 ? SE_SUCCESS : SE_SELECT);
                 DrawOptions();
@@ -4661,7 +4737,7 @@ static void DrawMenuHelp(void)
     {
         str = StringCopy(gStringVar4, gInfinityMons[run->species].name);
         str = StringCopy(str, sText_SavedLevel);
-        str = ConvertIntToDecimalStringN(str, run->level, STR_CONV_MODE_LEFT_ALIGN, 3);
+        str = ConvertIntToDecimalStringN(str, run->level + sSave.runExtra2.levelHigh * 256, STR_CONV_MODE_LEFT_ALIGN, 4);
         str = StringCopy(str, sText_SavedFloor);
         str = ConvertIntToDecimalStringN(str, run->floor, STR_CONV_MODE_LEFT_ALIGN, 4);
         str = StringCopy(str, sText_Comma);
@@ -4671,7 +4747,12 @@ static void DrawMenuHelp(void)
     }
     else
     {
-        StringCopy(gStringVar4, IsMenuItemLocked(sMenuRow) ? sMenu_LockedHelp : sMenuItems[sMenuRow].help);
+        str = StringCopy(gStringVar4, IsMenuItemLocked(sMenuRow) ? sMenu_LockedHelp : sMenuItems[sMenuRow].help);
+        if (sMenuRow == ITEM_STOPWATCH && sSave.bestTimes[GetSetting(OPTION_DIFFICULTY)] != 0)
+            StringCopyTime(StringCopy(str, sText_BestShort), sSave.bestTimes[GetSetting(OPTION_DIFFICULTY)]);
+        else if (sMenuRow == ITEM_COUNTDOWN && sSave.countdownBest[GetSetting(OPTION_DIFFICULTY)] != 0)
+            ConvertIntToDecimalStringN(StringCopy(StringCopy(str, sText_BestShort), sText_ClockFloor),
+                                       sSave.countdownBest[GetSetting(OPTION_DIFFICULTY)], STR_CONV_MODE_LEFT_ALIGN, 4);
     }
     Print(WIN_BOTTOM, 6, 0, sTextWhite, gStringVar4);
     DrawButtonHelp(11, sText_Select, sTextWhite, sText_TitleScreen);
@@ -4745,6 +4826,7 @@ static void SelectMenuItem(void)
     sRun.challengeType = 0;
     sRun.challengeRegion = REGION_ANY;
     sRun.normalMode = sMenuRow == ITEM_NORMAL_MODE || sSave.victories == 0; // The Pokédex can start a run, too
+    sTimeMode = TIME_MODE_NONE;
     memset(&sRunExtra, 0, sizeof(sRunExtra));
     sKeepStarters = FALSE;
     switch (sMenuRow)
@@ -4752,6 +4834,16 @@ static void SelectMenuItem(void)
     case ITEM_CONTINUE:
         ContinueRun();
         LeaveScreenTo(CB2_InitFloor);
+        break;
+    case ITEM_STOPWATCH:
+        sTimeMode = TIME_MODE_STOPWATCH;
+        sRun.normalMode = TRUE;
+        LeaveScreenTo(CB2_InitStarterSelect);
+        break;
+    case ITEM_COUNTDOWN:
+        sTimeMode = TIME_MODE_COUNTDOWN;
+        sRun.normalMode = FALSE;
+        LeaveScreenTo(CB2_InitStarterSelect);
         break;
     case ITEM_NORMAL_MODE:
     case ITEM_ENDLESS_MODE:
@@ -5461,7 +5553,7 @@ static u32 CalcEnemySpeed(u16 species)
 // 0 if there is none
 static u32 GetLastFloor(void)
 {
-    return IsDailyRun() ? sRunExtra.dailyGoal : sRun.normalMode ? NORMAL_MODE_FLOORS : 0;
+    return IsDailyRun() ? sRunExtra.dailyGoal : sTimeMode == TIME_MODE_STOPWATCH ? STOPWATCH_FLOORS : sRun.normalMode ? NORMAL_MODE_FLOORS : 0;
 }
 
 static bool32 IsFinalFloor(void)
@@ -5656,6 +5748,7 @@ static void DrawCooldownBars(void)
 // again. Drawing all of a bar took as long as a whole frame.
 #define REDRAW_ALL    (1 << 0) // The same as TRUE
 #define REDRAW_HP     (1 << 1) // Top: level and HP
+#define REDRAW_PLACE  (1 << 2) // Top: floor and clock
 #define REDRAW_LEFT   (1 << 1) // Bottom: attack A
 #define REDRAW_MIDDLE (1 << 2) // Bottom: attack B
 #define REDRAW_RIGHT  (1 << 3) // Bottom: enemies left
@@ -5675,7 +5768,16 @@ static void RestoreHudTiles(u8 windowId, const u8 *gfx, u32 left, u32 right)
 
 static void StringCopyPlace(void)
 {
-    u8 *str = StringCopy(gStringVar4, sRun.area == AREA_REST ? sText_RestArea : sRun.area == AREA_SPACE ? sText_Space : sText_Floor);
+    u8 *str;
+
+    if (sTimeMode != TIME_MODE_NONE)
+    {
+        str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_ClockFloor), sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+        *str++ = CHAR_SPACE;
+        StringCopyTime(str, sRunTime);
+        return;
+    }
+    str = StringCopy(gStringVar4, sRun.area == AREA_REST ? sText_RestArea : sRun.area == AREA_SPACE ? sText_Space : sText_Floor);
 
     if (sRun.area == AREA_DUNGEON)
         ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
@@ -5701,13 +5803,30 @@ static void DrawLevelAndHp(void)
     Print(WIN_TOP, 138, 0, sTextWhite, gStringVar4);
 }
 
+static void PrintPlace(void)
+{
+    StringCopyPlace();
+    Print(WIN_TOP, 236 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), 0,
+          sTimeMode == TIME_MODE_NONE ? sTextWhite
+          : sTimeMode == TIME_MODE_COUNTDOWN && sRunTime < COUNTDOWN_WARNING * SECOND ? sTextRed : sTextYellow, gStringVar4);
+}
+
+// Only the clock changes that often
+static void DrawTopPlace(void)
+{
+    StringCopyPlace();
+    RestoreHudTiles(WIN_TOP, sHudTopGfx, (236 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0)) / 8, HUD_WIDTH);
+    PrintPlace();
+    DrawExpBar();
+    CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
+}
+
 static void DrawTopWindow(void)
 {
     CopyToWindowPixelBuffer(WIN_TOP, sHudTopGfx, sizeof(sHudTopGfx), 0);
     PrintShort(WIN_TOP, 3, 0, 52, sTextWhite, gInfinityPlayerMon.name);
     DrawLevelAndHp();
-    StringCopyPlace();
-    Print(WIN_TOP, 236 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), 0, sTextWhite, gStringVar4);
+    PrintPlace();
     DrawExpBar();
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
 }
@@ -5826,10 +5945,20 @@ static void RedrawHud(void)
     else if (sDungeon->redrawTop)
     {
         if (sDungeon->redrawTop & REDRAW_ALL)
+        {
             DrawTopWindow();
-        else
+            sDungeon->redrawTop = 0;
+        }
+        else if (sDungeon->redrawTop & REDRAW_HP)
+        {
             DrawTopHp();
-        sDungeon->redrawTop = 0;
+            sDungeon->redrawTop &= ~REDRAW_HP;
+        }
+        else
+        {
+            DrawTopPlace();
+            sDungeon->redrawTop = 0;
+        }
     }
     else if (sDungeon->redrawBottom & REDRAW_ALL)
     {
@@ -6522,7 +6651,7 @@ static void SpawnEnemies(void)
         boss = GetDepth() / BOSS_INTERVAL - 1; // The normal mode skips some, to get to the strong ones
         cell = RandomFloorCell(10);
         group = StartGroup();
-        SpawnEnemy(KIND_BOSS, group, sBosses[IsFinalFloor() && !IsDailyRun() ? ARRAY_COUNT(sBosses) - 1 : boss % ARRAY_COUNT(sBosses)].species,
+        SpawnEnemy(KIND_BOSS, group, sBosses[IsFinalFloor() && !IsShortRun() ? ARRAY_COUNT(sBosses) - 1 : boss % ARRAY_COUNT(sBosses)].species,
                    level + 3, cell);
         sDungeon->bossTimer = 120;
         count = min(5 + boss, 10);
@@ -6645,6 +6774,8 @@ static void TrySpawnRarePortal(void)
     u32 cell;
     s32 dx, dy;
 
+    if (sTimeMode != TIME_MODE_NONE) // Records would only be luck
+        return;
     if (sRun.floor < RARE_PORTAL_MIN_FLOOR || IsBossFloor() || !Chance(3 + GetLuck()))
         return;
     if (GetLastFloor() != 0 && sRun.floor + skip >= GetLastFloor())
@@ -7221,7 +7352,7 @@ static void CB2_InitFloor(void)
     {
         ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_NextCheckpoint),
                                    (sRun.floor / CHECKPOINT_FLOORS + 1) * CHECKPOINT_FLOORS, STR_CONV_MODE_LEFT_ALIGN, 5);
-        ShowBanner(sText_RestArea, IsCheckpoint() ? sText_RestAreaHelp : gStringVar4, 120);
+        ShowBanner(sText_RestArea, IsCheckpoint() ? sText_RestAreaHelp : sTimeMode != TIME_MODE_NONE ? sText_ClockStopped : gStringVar4, 120);
         PlaySongIfNew(MUS_INFINITY_REST);
     }
     else
@@ -7369,11 +7500,64 @@ static void RemoveProjectile(struct Projectile *shot)
     DestroySprite(&gSprites[shot->spriteId]);
 }
 
+static void AddTime(u32 seconds)
+{
+    if (sTimeMode != TIME_MODE_COUNTDOWN)
+        return;
+    sRunTime = min(sRunTime + seconds * SECOND, COUNTDOWN_MAX);
+    sDungeon->redrawTop |= REDRAW_PLACE;
+}
+
+// Seconds for a cleared floor. Less and less, so that it gets close at some time.
+static u32 GetFloorTime(void)
+{
+    return sRun.floor < 15 ? 60 - sRun.floor * 2 : 30;
+}
+
+static void UpdateClock(u32 frames)
+{
+    u32 oldSeconds = sRunTime / SECOND;
+
+    if (sTimeMode == TIME_MODE_STOPWATCH)
+    {
+        sRunTime += frames;
+    }
+    else if (sRunTime > frames)
+    {
+        sRunTime -= frames;
+    }
+    else
+    {
+        sRunTime = 0;
+        sRun.hp = 0;
+        sDungeon->redrawTop = REDRAW_ALL;
+        sDungeon->phase = PHASE_DYING;
+        sDungeon->timer = 90;
+        FadeOutBGM(4);
+        PlayInfinityCry(sRun.species);
+        return;
+    }
+    if (sRunTime / SECOND != oldSeconds)
+    {
+        sDungeon->redrawTop |= REDRAW_PLACE;
+        if (sTimeMode == TIME_MODE_COUNTDOWN && oldSeconds <= 10)
+            PlayInfinitySE(SE_SELECT);
+    }
+}
+
 static void OpenPortal(void)
 {
     sDungeon->portalOpen = TRUE;
     sDungeon->redrawBottom = TRUE;
     PlayInfinitySE(SE_WARP_IN);
+    if (sTimeMode == TIME_MODE_COUNTDOWN)
+    {
+        AddTime(GetFloorTime());
+        StringCopy(ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_TimeBonus), GetFloorTime(),
+                                              STR_CONV_MODE_LEFT_ALIGN, 2), sText_TimeBonusMarker);
+        ShowBanner(sText_PortalOpen, gStringVar4, 150);
+        return;
+    }
     ShowBanner(sText_PortalOpen, sText_FollowMarker, 150);
 }
 
@@ -7545,12 +7729,12 @@ static u32 RandomChestItem(void)
 
 static u32 GetMegaLevel(void)
 {
-    return IsDailyRun() ? MEGA_LEVEL_DAILY : MEGA_LEVEL;
+    return IsShortRun() ? MEGA_LEVEL_DAILY : MEGA_LEVEL;
 }
 
 static u32 GetTeraLevel(void)
 {
-    return IsDailyRun() ? TERA_LEVEL_DAILY : TERA_LEVEL;
+    return IsShortRun() ? TERA_LEVEL_DAILY : TERA_LEVEL;
 }
 
 // Owned mega stones of helpers. -1 if there is none for this Pokémon.
@@ -7978,9 +8162,9 @@ static void OpenChest(struct Pickup *chest)
         SpringTrap(chest);
         return;
     }
-    if (Chance((IsDailyRun() ? 30 : 15) + GetLuck() * 3) && FindTransformationItem())
+    if (Chance((IsShortRun() ? 30 : 15) + GetLuck() * 3) && FindTransformationItem())
         return;
-    if (Chance((IsDailyRun() ? 25 : 12) + GetLuck() * 3) && FindTeraShard())
+    if (Chance((IsShortRun() ? 25 : 12) + GetLuck() * 3) && FindTeraShard())
         return;
     if (!sRun.normalMode && Chance(4 + GetLuck() * 2))
     {
@@ -8021,6 +8205,7 @@ static void UpdateLegendSong(void);
 
 static void RecordDefeat(struct Enemy *enemy)
 {
+    AddTime(enemy->kind == KIND_BOSS ? COUNTDOWN_BOSS : enemy->big ? COUNTDOWN_BIG : COUNTDOWN_ENEMY);
     AddToDex(enemy->big ? DEX_OWNED : DEX_SEEN, enemy->species);
     if (enemy->kind == KIND_FUSION)
         AddToDex(DEX_OWNED, sDungeon->fusionPartner);
@@ -11068,8 +11253,19 @@ static void PrintVictoryLine(u32 y, const u8 *color, const u8 *text)
 
 static void RewardVictory(void)
 {
+    u32 *bestTime = &sSave.bestTimes[GetDifficulty()];
+
     sVictoryStardust = 0;
-    if (!IsDailyRun())
+    if (sTimeMode == TIME_MODE_STOPWATCH)
+    {
+        sNewRecord = *bestTime == 0 || sRunTime < *bestTime;
+        if (sNewRecord)
+        {
+            *bestTime = sRunTime;
+            sVictoryStardust = STOPWATCH_STARDUST;
+        }
+    }
+    else if (!IsDailyRun())
     {
         sSave.hasRun = FALSE; // There is nothing left to continue
         sSave.victories = min(sSave.victories + 1, 999);
@@ -11096,7 +11292,7 @@ static void RewardVictory(void)
     sSave.stardust = min(sSave.stardust + sVictoryStardust, MAX_STARDUST);
 }
 
-// The end of the normal mode or a daily challenge
+// The end of the normal mode, a daily challenge or a run with the stopwatch
 static void CB2_InitVictory(void)
 {
     u32 i;
@@ -11120,12 +11316,14 @@ static void CB2_InitVictory(void)
             MakeIconShiny(&gSprites[spriteId], MON_PLAYER, GetPlayerTier());
     }
 
-    DrawHeader(IsDailyRun() ? sText_Daily : sMenu_NormalMode);
+    DrawHeader(IsDailyRun() ? sText_Daily : sTimeMode == TIME_MODE_STOPWATCH ? sMenu_Stopwatch : sMenu_NormalMode);
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
     CopyToWindowPixelBuffer(WIN_CHALLENGE, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
     PrintVictoryLine(4, sTextYellow, sText_Victory);
-    PrintVictoryLine(18, sTextWhite, IsDailyRun() ? sText_DailyVictory1 : sText_VictoryLine1);
-    PrintVictoryLine(30, sTextWhite, !IsDailyRun() ? sText_VictoryLine2
+    StringCopyTime(StringCopy(gStringVar4, sText_YourTime), sRunTime);
+    PrintVictoryLine(18, sTextWhite, IsDailyRun() ? sText_DailyVictory1
+                                     : sTimeMode == TIME_MODE_STOPWATCH ? sText_StopwatchVictory : sText_VictoryLine1);
+    PrintVictoryLine(30, sTextWhite, sTimeMode == TIME_MODE_STOPWATCH ? gStringVar4 : !IsDailyRun() ? sText_VictoryLine2
                                      : RtcGetErrorStatus() & RTC_ERR_FLAG_MASK ? sText_DailyVictory2NoClock : sText_DailyVictory2);
     CopyWindowToVram(WIN_CHALLENGE, COPYWIN_GFX);
 
@@ -11135,10 +11333,17 @@ static void CB2_InitVictory(void)
     Print(WIN_BOTTOM, 6, 1, sTextWhite, gStringVar4);
     if (sVictoryStardust != 0)
     {
-        str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryReward), sVictoryStardust, STR_CONV_MODE_LEFT_ALIGN, 4);
+        str = gStringVar4;
+        if (sTimeMode == TIME_MODE_STOPWATCH)
+            str = StringCopy(str, sText_NewRecord);
+        str = ConvertIntToDecimalStringN(StringCopy(str, sText_VictoryReward), sVictoryStardust, STR_CONV_MODE_LEFT_ALIGN, 4);
         str = StringCopy(str, sText_DailyStardust);
-        if (!IsDailyRun() && sSave.victories == 1)
+        if (!IsShortRun() && sSave.victories == 1)
             StringCopy(str, sText_VictoryUnlocked);
+    }
+    else if (sTimeMode == TIME_MODE_STOPWATCH)
+    {
+        StringCopyTime(StringCopy(gStringVar4, sText_BestTime), sSave.bestTimes[GetDifficulty()]);
     }
     else
     {
@@ -11149,7 +11354,8 @@ static void CB2_InitVictory(void)
     Print(WIN_BOTTOM, 21, 26, sTextWhite, sText_MainMenu);
     ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryCount),
                                IsDailyRun() ? sSave.dailyCount : sSave.victories, STR_CONV_MODE_LEFT_ALIGN, 4);
-    Print(WIN_BOTTOM, 180, 26, sTextWhite, gStringVar4);
+    if (sTimeMode == TIME_MODE_NONE)
+        Print(WIN_BOTTOM, 180, 26, sTextWhite, gStringVar4);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
     PutWindowTilemap(WIN_TOP);
     PutWindowTilemap(WIN_BOTTOM);
@@ -11175,7 +11381,7 @@ static void CB2_Victory(void)
         if (JOY_NEW(A_BUTTON | START_BUTTON))
         {
             PlayInfinitySE(SE_SELECT);
-            sMenuRow = IsDailyRun() ? ITEM_CHALLENGE : ITEM_NORMAL_MODE;
+            sMenuRow = IsDailyRun() ? ITEM_CHALLENGE : sTimeMode == TIME_MODE_STOPWATCH ? ITEM_STOPWATCH : ITEM_NORMAL_MODE;
             LeaveScreenTo(CB2_InitInfinityMenu);
         }
     }
@@ -11192,8 +11398,12 @@ static void CB2_Dungeon(void)
 {
     u8 *str;
 
+    u8 frames = gMain.vblankCounter1 - sDungeon->frameVblank; // More than 1 after a frame that took too long
+
     sDungeon->frame++;
     sDungeon->frameVblank = gMain.vblankCounter1;
+    if (sTimeMode != TIME_MODE_NONE && sDungeon->phase == PHASE_PLAY && sRun.area == AREA_DUNGEON)
+        UpdateClock(frames);
     switch (sDungeon->phase)
     {
     case PHASE_FADE_IN:
@@ -11233,7 +11443,7 @@ static void CB2_Dungeon(void)
         if (--sDungeon->timer == 0)
         {
             RecordFloor();
-            str = StringCopy(gStringVar1, sText_Defeated);
+            str = StringCopy(gStringVar1, sTimeMode == TIME_MODE_COUNTDOWN && sRunTime == 0 ? sText_TimeUp : sText_Defeated);
             ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
             StringCopy(StringCopyStardust(sText_Stardust), sText_PressAToGoOn);
             ShowBanner(gStringVar1, gStringVar4, 0);
