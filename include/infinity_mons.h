@@ -78,6 +78,7 @@ struct InfinityMon
 };
 
 #define MON_PLAYER MON_COUNT // Stands for gInfinityPlayerMon where a number of a Pokémon is expected
+#define MON_FUSED_ENEMY (MON_COUNT + 1) // Stands for gInfinityFusedEnemy
 #define SHINY_TIERS 3
 
 struct InfinityMega
@@ -97,6 +98,7 @@ struct InfinityMega
 
 extern const struct InfinityMon gInfinityMons[MON_COUNT];
 extern struct InfinityMon gInfinityPlayerMon;
+extern struct InfinityMon gInfinityFusedEnemy;
 extern const struct InfinityAttack gInfinityAttacks[ATTACK_COUNT];
 
 const struct InfinityMon *GetInfinityMon(u16 mon);

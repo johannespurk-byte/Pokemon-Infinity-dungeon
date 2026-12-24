@@ -46,6 +46,10 @@ Alles steht in `src/infinity_dungeon.c`:
 | Horden, Totems, Megas und Legendäre, Häufigkeit und Stufe der Shinys | `SpawnSpecials`, `sEnemyKinds` |
 | Was Glück bewirkt | `GetLuck` und alle Stellen, die es benutzen |
 | Wie oft Gegner angreifen | `shootTimer` und `attackTimer` in den Funktionen der Gegner |
+| Wie die Gegner im Endlosmodus weiter wachsen | `ENDLESS_FLOOR`, `ENDLESS_LEVELS`, `ENDLESS_PERCENT`, `GetFloorLevel`, `GetEnemyEndlessPercent` |
+| Höchstes Level des Spielers | `PLAYER_MAX_LEVEL`, `GetMaxLevel` |
+| Fusionen als Gegner | `FUSED_ENEMY_FLOOR`, `SpawnFusion`, Chance in `SpawnSpecials` |
+| Speicherpunkte im Endlosmodus | `CHECKPOINT_FLOORS`, `IsCheckpoint` |
 | Preis und Höchstzahl der DNA-Keile | `SPLICER_PRICE`, `MAX_SPLICERS`, Chance in `OpenChest` |
 | Wie starke Arten auf welcher Etage vorkommen | `sEnemyStatTotals` |
 | Bosse, ihre drei Angriffe (der dritte ab der zweiten Leiste) und ihre Fähigkeit | `sBosses` |
@@ -111,6 +115,10 @@ Die deutschen Namen stehen in `dev_scripts/infinity_dungeon_names_de.txt`, je Ze
 Schillernde Pokémon haben keine eigenen Bilder: `LoadInfinityShinyPalette` rechnet die Farben ihrer Palette um, für jede Stufe anders. Mehr als 16 Sprite-Paletten gibt es nicht, deshalb benutzt ein schillernder Gegner die Palette der Totem-Aura. Beide kommen nie auf derselben Etage vor.
 
 Das Pokémon des Spielers steht in `gInfinityPlayerMon`, ob verschmolzen oder nicht. Funktionen, die eine Nummer erwarten, bekommen dafür `MON_PLAYER` und lesen die Werte mit `GetInfinityMon`. `FuseInfinityMons` mischt Werte, Typen und Namen, `LoadInfinityFusionPalette` die Farben. Der erste Typ kommt vom Hauptteil (Form), der zweite vom Partner (Farbe). `ReassignAttacks` sucht Schuss und Attacke A deshalb zuerst beim Hauptteil, `OpenAttackMenu` bietet für B eine Attacke vom Typ des Partners (`sPlayerTypes[1]`) an. Nach jeder Änderung an `sRun.species` oder `sRunExtra.fusion` muss `UpdatePlayerMon` laufen, im Dungeon am besten über `RenewPlayerSprite`.
+
+Eine Fusion unter den Gegnern (`KIND_FUSION`) steht genauso in `gInfinityFusedEnemy`. `species` ist ihr Hauptteil, `fusionPartner` in `struct Dungeon` der andere. `GetEnemyMon` gibt für sie `MON_FUSED_ENEMY` zurück. Das Level des Spielers passt nicht mehr in das eine Byte von `struct Run`. Der Rest steht in `levelHigh` in `struct RunExtra2`, deshalb immer `GetLevel` und `SetLevel` benutzen. `TECHNICAL_MAX_LEVEL` (5000) verhindert nur Überläufe. KP passen höchstens bis `MAX_HP` in 16 Bit, was ein Gegner darüber hinaus hätte, verringert über `toughness` seinen Schaden.
+
+Eine Fusion benutzt die Palette `TAG_SHINY_ENEMY`, deshalb gibt es je Etage nur eine, und nie zusammen mit einem schillernden oder Totem-Pokémon.
 
 Die Werte der Mega-Formen stehen in `sMegas`, die Datei erzeugt `infinity_dungeon_mons.py`. Gibt es mehrere, zählt die erste. `FusePlayerMon` mischt Mega-Form und Fusion, danach setzt `UpdatePlayerMon` den Tera-Typ. `sPlayerTypes` behält die Typen davor. `GetPlayerAttackType` gibt Attacke A den Tera-Typ oder nach einer Fusion `sPlayerTypes[0]`. `OpenPause` merkt sich den Tera-Typ in `pauseTeraType`, `ClosePause` verbraucht das alte Stück, wenn der Typ ein anderer ist. `MIN_DAMAGE` (2) ist der kleinste Schaden eines Treffers. `TryTransform` prüft, ob es so weit ist.
 

@@ -20,7 +20,7 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 
 | Punkt | Inhalt |
 | --- | --- |
-| Fortsetzen | Weiter am letzten Rastplatz. Erscheint, sobald einer gespeichert ist |
+| Fortsetzen | Weiter am letzten Speicherpunkt. Erscheint, sobald es einen gibt |
 | Normalmodus | 50 Etagen, am Ende wartet der Endboss |
 | Endlosmodus | Es geht immer weiter. Nur hier gibt es Fusionen. Öffnet sich, wenn du den Normalmodus geschafft hast |
 | Challenge | Jeden Tag eine neue Aufgabe, oder Endlosmodus mit eigenen Regeln |
@@ -186,7 +186,7 @@ Am Sprite erkennst du die Fusion: Sie hat die ganze Gestalt des Hauptpokémon, a
 | Werte | Wo das andere besser ist, steigt dein Wert deutlich. Schlechter wird nichts |
 | Attacken | Ab Level 10 wählst du sofort eine neue Attacke B, auch aus denen des anderen |
 
-Die Wahl kommt gleich bei der Ankunft am Rastplatz. Einen dort gekauften Keil kannst du deshalb erst am nächsten Rastplatz benutzen. Das andere Pokémon steht danach nicht mehr als Helfer bereit. Beide Teile entwickeln sich weiter. Jedes Pokémon lässt sich mit jedem verschmelzen. Eine Fusion gilt, bis du sie trennst, und wird am nächsten Rastplatz gespeichert. Eine neue Fusion ersetzt die alte. Der alte Partner verschwindet dabei nicht: Er stellt sich an den Platz des neuen in die Reihe am Rastplatz, und du kannst ihn gleich als Helfer mitnehmen. Du kannst bis zu 9 Keile tragen, die Pause zeigt sie als „DNA“.
+Die Wahl kommt gleich bei der Ankunft am Rastplatz. Einen dort gekauften Keil kannst du deshalb erst am nächsten Rastplatz benutzen. Das andere Pokémon steht danach nicht mehr als Helfer bereit. Beide Teile entwickeln sich weiter. Jedes Pokémon lässt sich mit jedem verschmelzen. Eine Fusion gilt, bis du sie trennst, und wird am nächsten Speicherpunkt gespeichert. Eine neue Fusion ersetzt die alte. Der alte Partner verschwindet dabei nicht: Er stellt sich an den Platz des neuen in die Reihe am Rastplatz, und du kannst ihn gleich als Helfer mitnehmen. Du kannst bis zu 9 Keile tragen, die Pause zeigt sie als „DNA“.
 
 **Fusion trennen:** Am Rastplatz drückst du in der Helferwahl **R**. Das geht auch, wenn sonst niemand dort wartet, und kostet keinen Keil. Du siehst, wen du behältst. Vorausgewählt ist das Hauptpokémon der Fusion. Hast du bei der Fusion also den Partner zum Hauptpokémon gemacht, behältst du ihn. Mit ◄ ► wählst du den anderen Teil, A trennt, B geht zurück. Das behaltene Pokémon bekommt seinen eigenen Typ, Attacke A und die Fähigkeit dieses Typs, und ab Level 10 darfst du Attacke B neu wählen. Der andere Teil stellt sich in die Reihe und kann gleich als Helfer mitkommen. Hatte nur er eine Mega-Form, endet eine laufende Mega-Entwicklung, und sein Megastein geht mit ihm. Behältst du den Partner, ist dein Pokémon nicht mehr schillernd.
 
@@ -204,9 +204,11 @@ Im Hauptmenü steht unter „Endlosmodus“ der Punkt **Challenge**. Dort wartet
 
 | Schwierigkeit | Ziel | Belohnung |
 | --- | --- | --- |
-| Leicht | Etage 10 | 150 Sternenstaub |
-| Normal | Etage 15 | 300 Sternenstaub |
-| Schwer | Etage 20 | 600 Sternenstaub |
+| Leicht | Etage 20 | 150 Sternenstaub |
+| Normal | Etage 30 | 300 Sternenstaub |
+| Schwer | Etage 40 | 600 Sternenstaub |
+
+Auf der letzten Etage wartet immer ein Boss.
 
 | Bedingung | Was sie bedeutet |
 | --- | --- |
@@ -287,7 +289,7 @@ Oben rechts siehst du, was du von der Etage schon entdeckt hast. SELECT blendet 
 
 | Etage | Was passiert |
 | --- | --- |
-| alle 5 | Danach kommt ein Rastplatz: Das Spiel speichert, du bekommst volle KP und eine Truhe und wählst deinen Helfer |
+| alle 5 | Danach kommt ein Rastplatz: Das Spiel speichert (im Endlosmodus nur alle 25 Etagen), du bekommst volle KP und eine Truhe und wählst deinen Helfer |
 | alle 10 | Bosskampf mit Helfern |
 | alle 10 | Nach dem Boss ist die Höhle geschafft. Du fliegst durch den Weltraum zur nächsten |
 | ab 5, selten | Ein **seltenes Portal** in Orange. Es ist sofort offen und bringt dich 10 oder 20 Etagen weiter, im Normalmodus 5 oder 10, in allen drei Modi. Es führt nie über das Ende des Normalmodus oder der Tages-Challenge hinaus. Auf der Minikarte ist es grün |
@@ -384,7 +386,9 @@ Höchstens 12 Gegner kommen gleichzeitig nah an dich heran. Die anderen warten e
 | 30 | ab 61 | ab 89 |
 | 40 | ab 89 | ab 121 |
 | 50 | ab 120 | ab 154, Ende |
-| 100 | ab 250 | – |
+| 90 | ab 250 | – |
+| 100 | ab 270 | – |
+| 200 | ab 470 | – |
 
 Der Normalmodus ist nur halb so lang, steigt nach den ersten fünf Etagen aber schneller an. Auf Etage 50 ist er so schwer wie früher Etage 100. Dafür bringen Gegner dort mehr Sternenstaub und viel mehr Erfahrung, damit dein Level mithält, und es tauchen früher starke Arten auf. Seltene Portale springen im Normalmodus 5 oder 10 Etagen weit.
 
@@ -397,10 +401,15 @@ Je höher die Etage, desto häufiger tauchen besondere Gegner auf:
 | Totem-Pokémon | 4 | Dreifache KP, kommt mit zwei Helfern |
 | Mega-Pokémon | 8 | 2,5-fache KP, mehr Schaden |
 | Legendäres Pokémon | 12 | Dreifache KP, schießt fünffach |
+| Fusion | 30, nur im Endlosmodus | Zwei Pokémon in einem, mit zwei Helfern. Dreifache KP, schießt dreifach |
 | Boss | 10, 20, 30 … | Dreifache KP, kommt mit Helfern |
 | Ab Etage 80 | 80, im Normalmodus 41 | In allen drei Modi auf jeder Etage ein bis drei weitere Mega-, legendäre, Paradox- oder Totem-Pokémon, die Hälfte davon mit einer Horde. Alle Gegner schießen einen Schuss mehr und ein Drittel schneller |
 
-Totem-, Mega- und legendäre Pokémon und Bosse sind zusätzlich 50 bis 60 % stärker, bei KP und Angriff. Sie haben **zwei Lebensleisten**: Die blaue Leiste über der normalen ist die zweite. Ist die erste leer, füllt sich die Lebensleiste noch einmal. Sie lassen eine Truhe und eine Beere fallen.
+Totem-, Mega- und legendäre Pokémon, Fusionen und Bosse sind zusätzlich 50 bis 60 % stärker, bei KP und Angriff. Sie haben **zwei Lebensleisten**: Die blaue Leiste über der normalen ist die zweite. Ist die erste leer, füllt sich die Lebensleiste noch einmal. Sie lassen eine Truhe und eine Beere fallen.
+
+**Fusionen als Gegner:** Ab Etage 30 tauchen im Endlosmodus und in Challenges mit eigenen Regeln verschmolzene Pokémon auf, anfangs auf etwa jeder fünften Etage, später auf bis zu 60 % der Etagen. Das erste Pokémon gibt Form und ersten Typ, das zweite Farbe und zweiten Typ. Die Fusion hat von beiden die besseren Werte. Besiegst du sie, bekommen **beide Teile** den Stern im Pokédex.
+
+**Der Endlosmodus ist wirklich endlos:** Es gibt dort **keine Levelgrenze**, weder für dich noch für die Gegner. Bis Etage 90 erreichen die Gegner Level 250. Danach bekommen sie mit jeder Etage 2 Level und dazu 1 % mehr KP und Angriff, ohne Ende. Auf Etage 190 haben sie also Level 450 und zusätzlich doppelte KP und doppelten Angriff. Im Normalmodus und in der Tages-Challenge bleibt dein höchstes Level 200.
 
 **Jeder Wert-Bonus aus einer Truhe stärkt die Gegner gespiegelt**, und zwar um die Hälfte deines Bonus:
 
@@ -514,11 +523,13 @@ Die Boni gelten bis zum Ende des Versuchs.
 
 ## Speichern
 
-**Jeder Rastplatz ist ein Speicherpunkt.** Das Spiel speichert dort von selbst. Nach einer Niederlage, beim Aufgeben oder nach dem Ausschalten machst du im Hauptmenü mit „Fortsetzen“ an diesem Rastplatz weiter, mit Level, Attacken, Items und Schwierigkeit von damals.
+**Im Normalmodus und in der Tages-Challenge ist jeder Rastplatz ein Speicherpunkt.** Im **Endlosmodus** und in Challenges mit eigenen Regeln speichert nur der Rastplatz nach **Etage 25, 50, 75** und so weiter. An den anderen bekommst du trotzdem volle KP, Truhe, Laden und Helfer, und das Banner nennt dir den nächsten Speicherpunkt. Überspringt ein seltenes Portal eine solche Etage, speichert der nächste Rastplatz danach.
 
-- Es gibt einen Speicherplatz. Der nächste Rastplatz überschreibt ihn, auch in einem neuen Spiel.
-- Was seit dem letzten Rastplatz passiert ist, geht verloren.
-- Verlierst du vor dem ersten Rastplatz, kommst du zurück zur Starterwahl.
+Das Spiel speichert dort von selbst. Nach einer Niederlage, beim Aufgeben oder nach dem Ausschalten machst du im Hauptmenü mit „Fortsetzen“ an diesem Rastplatz weiter, mit Level, Attacken, Items und Schwierigkeit von damals.
+
+- Es gibt einen Speicherplatz. Der nächste Speicherpunkt überschreibt ihn, auch in einem neuen Spiel.
+- Was seit dem letzten Speicherpunkt passiert ist, geht verloren, auch dort gekaufte Items. Sternenstaub, Pokédex, Shinys und Rekorde bleiben.
+- Verlierst du vor dem ersten Speicherpunkt, kommst du zurück zur Starterwahl.
 
 ## Sternenstaub
 

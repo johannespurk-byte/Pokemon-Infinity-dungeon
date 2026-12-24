@@ -21,10 +21,16 @@ static const u16 *const sMonPalettes[] = {sMonPalette0, sMonPalette1, sMonPalett
 
 // The Pokémon of the player, which can be a fusion of two
 EWRAM_DATA struct InfinityMon gInfinityPlayerMon = {0};
+// The fusion among the enemies. There is only one on each floor
+EWRAM_DATA struct InfinityMon gInfinityFusedEnemy = {0};
 
 const struct InfinityMon *GetInfinityMon(u16 mon)
 {
-    return mon == MON_PLAYER ? &gInfinityPlayerMon : &gInfinityMons[mon];
+    if (mon == MON_PLAYER)
+        return &gInfinityPlayerMon;
+    if (mon == MON_FUSED_ENEMY)
+        return &gInfinityFusedEnemy;
+    return &gInfinityMons[mon];
 }
 
 static const struct InfinityMega *FindMega(u16 mon)
