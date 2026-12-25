@@ -103,6 +103,20 @@ struct InfinityMonFront
     const u16 *palette;
 };
 
+#define WALK_BIG   (1 << 0) // 64x64 pixels instead of 32x32
+#define WALK_RIGHT (1 << 1) // Has frames for the way to the right. Else those for the left are mirrored
+
+// Two frames each for down, up, left, and maybe right
+struct InfinityMonWalk
+{
+    const u32 *pic; // Compressed
+    const u16 *palette;
+    u8 flags;
+};
+
+#define WALK_FRAME_SIZE(flags) ((flags) & WALK_BIG ? 64 * 64 / 2 : 32 * 32 / 2)
+#define WALK_SIZE(flags) (WALK_FRAME_SIZE(flags) * ((flags) & WALK_RIGHT ? 8 : 6))
+
 #define MON_FRONT_SIZE (64 * 64 / 2 * 2)
 
 extern const struct InfinityMon gInfinityMons[MON_COUNT];
@@ -122,6 +136,9 @@ u8 CreateInfinityMegaIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16
 u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette, u32 tier);
 void LoadInfinityMonFront(u16 tag, u16 mon, u32 tier, u8 *buffer);
 void MakeInfinityFront(u8 *buffer, u16 *colors, u16 body, bool32 mega, const struct InfinityMon *colorSource, u32 tier);
+const struct InfinityMonWalk *GetInfinityMonWalk(u16 body, bool32 mega);
+void MakeInfinityWalk(const struct InfinityMonWalk *walk, u8 *buffer, u16 *colors, const struct InfinityMon *colorSource, u32 tier);
+u8 LoadInfinityColors(u16 tag, const u16 *colors);
 void MakeInfinityTeraColors(u16 *colors, const u16 *original, u16 target);
 u8 LoadInfinityTeraPalette(u16 tag, u8 source, u16 target);
 void PlayInfinityMonCry(u16 mon);

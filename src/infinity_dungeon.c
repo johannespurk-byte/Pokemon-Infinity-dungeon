@@ -266,6 +266,14 @@ enum {
     META_ENTRANCE,
 };
 
+// In the order of the walking pictures
+enum {
+    WALK_DIR_DOWN,
+    WALK_DIR_UP,
+    WALK_DIR_LEFT,
+    WALK_DIR_RIGHT,
+};
+
 enum {
     PHASE_FADE_IN,
     PHASE_PLAY,
@@ -723,6 +731,11 @@ struct Dungeon
     u8 hurtTimer;
     u8 playerSpriteId;
     u8 playerAuraSpriteId;  // Only of a mega evolution
+    u8 *walkPics;           // The unpacked walking pictures of the player, or NULL if it is an icon
+    u8 walkFlags;           // WALK_*
+    u8 walkFrame;           // The one that is shown
+    u8 walkDir;             // One of WALK_DIR_*
+    bool8 isWalking;
     u8 crystalSpriteId;     // Above a terastallized one
     u8 portalSpriteId;
     u8 markerSpriteId;
@@ -2417,6 +2430,23 @@ static const struct SpriteTemplate sFrontTemplate =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy,
 };
+
+// UpdatePlayerWalk copies the frames
+#define WALK_TEMPLATE(oamData, image)                   \
+{                                                       \
+    .tileTag = TAG_NONE,                                \
+    .paletteTag = TAG_SHINY,                            \
+    .oam = &oamData,                                    \
+    .anims = gDummySpriteAnimTable,                     \
+    .images = &image,                                   \
+    .affineAnims = gDummySpriteAffineAnimTable,         \
+    .callback = SpriteCallbackDummy,                    \
+}
+
+static const struct SpriteFrameImage sWalkImage = {NULL, WALK_FRAME_SIZE(0)};
+static const struct SpriteFrameImage sWalkImageBig = {NULL, WALK_FRAME_SIZE(WALK_BIG)};
+static const struct SpriteTemplate sWalkTemplate = WALK_TEMPLATE(sOam_32x32, sWalkImage);
+static const struct SpriteTemplate sWalkTemplateBig = WALK_TEMPLATE(sOam_64x64, sWalkImageBig);
 
 static const struct SpriteTemplate sMapTemplate = SIMPLE_TEMPLATE(TAG_MAP, TAG_UI, sOam_64x64, SpriteCallbackDummy);
 static const struct SpriteTemplate sCageTemplate = SIMPLE_TEMPLATE(TAG_CAGE, TAG_UI, sOam_32x32, SpriteCallbackDummy);
@@ -6852,6 +6882,22 @@ static void SpawnFinds(void)
     sDungeon->announceGoal = TRUE;
 }
 
+// The palette tag of an aura that nobody on the floor has
+static u16 FindSpareAura(void)
+{
+    bool32 used[3] = {sRunExtra.mega, FALSE, FALSE};
+    u32 i;
+
+    for (i = 0; i < sDungeon->enemyCount; i++)
+    {
+        if (sDungeon->enemies[i].big)
+            used[sEnemyKinds[sDungeon->enemies[i].kind].auraPalTag - TAG_AURA] = TRUE;
+        if (sDungeon->enemies[i].kind == KIND_SHINY || sDungeon->enemies[i].kind == KIND_FUSION)
+            used[TAG_SHINY_ENEMY - TAG_AURA] = TRUE;
+    }
+    return !used[2] ? TAG_AURA + 2 : !used[0] ? TAG_AURA : TAG_AURA + 1;
+}
+
 // Now and then there is a second portal that skips floors. It is open from the start.
 static void TrySpawnRarePortal(void)
 {
@@ -6878,7 +6924,11 @@ static void TrySpawnRarePortal(void)
     LoadSpritePalette(&sRarePortalPalette);
     d->rarePortalSpriteId = CreateSprite(&sRarePortalTemplate, 0, 0, 250);
     if (d->rarePortalSpriteId != MAX_SPRITES)
+    {
         d->rarePortalSkip = skip;
+        if (IndexOfSpritePaletteTag(TAG_RARE_PORTAL) == 0xFF) // The player has the last palette
+            gSprites[d->rarePortalSpriteId].oam.paletteNum = LoadInfinityColors(FindSpareAura(), sRarePortalPal);
+    }
 }
 
 static void SetUpSpace(void)
@@ -7294,7 +7344,79 @@ static void UpdateCamera(void)
         UpdateWeather(x, y);
 }
 
-static void CreatePlayerSprite(void)
+// Which one of a fusion gives the shape
+static u16 GetPlayerBody(void)
+{
+    return sRunExtra.fusionMain ? sRunExtra.fusion : sRun.species;
+}
+
+static bool32 IsPlayerBodyMega(void)
+{
+    return sRunExtra.mega && GetPlayerBody() == GetMegaTarget();
+}
+
+// The other one, which gives the colors. NULL if it is no fusion.
+static const struct InfinityMon *GetPlayerColorSource(struct InfinityMon *part)
+{
+    if (sRunExtra.fusion == MON_NONE)
+        return NULL;
+    GetPlayerPart(part, sRunExtra.fusionMain ? sRun.species : sRunExtra.fusion);
+    return part;
+}
+
+static void FreePlayerWalk(void)
+{
+    if (sDungeon->walkPics != NULL)
+        Free(sDungeon->walkPics);
+    sDungeon->walkPics = NULL;
+}
+
+// Uses the walking pictures. FALSE if there are none, then the player is an icon like everybody else.
+static bool32 CreatePlayerWalk(void)
+{
+    struct Dungeon *d = sDungeon;
+    const struct InfinityMonWalk *walk = GetInfinityMonWalk(GetPlayerBody(), IsPlayerBodyMega());
+    struct InfinityMon part;
+    u16 colors[16];
+    u8 palette;
+
+    if (walk == NULL)
+        return FALSE;
+    d->walkPics = Alloc(WALK_SIZE(walk->flags));
+    if (d->walkPics == NULL)
+        return FALSE;
+    d->walkFlags = walk->flags;
+    d->walkFrame = 0xFF;
+    MakeInfinityWalk(walk, d->walkPics, colors, GetPlayerColorSource(&part), GetPlayerTier());
+    if (sRunExtra.tera)
+        MakeInfinityTeraColors(colors, colors, sTeraColors[sRunExtra.teraType - 1]);
+    palette = LoadInfinityColors(TAG_SHINY, colors);
+    if (palette != 0xFF)
+        d->playerSpriteId = CreateSprite(walk->flags & WALK_BIG ? &sWalkTemplateBig : &sWalkTemplate, 0, 0, 100);
+    if (palette == 0xFF || d->playerSpriteId == MAX_SPRITES)
+    {
+        FreePlayerWalk();
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static void UpdatePlayerWalk(struct Sprite *sprite)
+{
+    struct Dungeon *d = sDungeon;
+    bool32 mirrored = d->walkDir == WALK_DIR_RIGHT && !(d->walkFlags & WALK_RIGHT);
+    bool32 walking = d->isWalking && d->phase == PHASE_PLAY;
+    u32 frame = (mirrored ? WALK_DIR_LEFT : d->walkDir) * 2 + d->frame / (walking ? 8 : 20) % 2;
+
+    SetSpriteFacing(sprite, mirrored);
+    if (frame == d->walkFrame)
+        return;
+    d->walkFrame = frame;
+    RequestSpriteCopy(d->walkPics + frame * WALK_FRAME_SIZE(d->walkFlags), (u8 *)OBJ_VRAM0 + sprite->oam.tileNum * TILE_SIZE_4BPP,
+                      WALK_FRAME_SIZE(d->walkFlags));
+}
+
+static void CreatePlayerIcon(void)
 {
     struct Sprite *sprite;
 
@@ -7306,6 +7428,14 @@ static void CreatePlayerSprite(void)
         sprite->oam.paletteNum = LoadInfinityShinyPalette(TAG_SHINY, gInfinityPlayerMon.iconPalette, GetPlayerTier());
     if (sRunExtra.tera)
         sprite->oam.paletteNum = LoadInfinityTeraPalette(TAG_SHINY, sprite->oam.paletteNum, sTeraColors[sRunExtra.teraType - 1]);
+}
+
+static void CreatePlayerSprite(void)
+{
+    struct Sprite *sprite;
+
+    if (!CreatePlayerWalk())
+        CreatePlayerIcon();
     if (sRunExtra.mega && sDungeon->playerAuraSpriteId == MAX_SPRITES)
     {
         sDungeon->playerAuraSpriteId = CreateSprite(&sAuraTemplate, 0, 0, 240);
@@ -7323,7 +7453,11 @@ static void CreatePlayerSprite(void)
 static void RenewPlayerSprite(void)
 {
     UpdatePlayerMon();
-    FreeAndDestroyMonIconSprite(&gSprites[sDungeon->playerSpriteId]);
+    if (sDungeon->walkPics != NULL)
+        DestroySprite(&gSprites[sDungeon->playerSpriteId]);
+    else
+        FreeAndDestroyMonIconSprite(&gSprites[sDungeon->playerSpriteId]);
+    FreePlayerWalk();
     CreatePlayerSprite();
 }
 
@@ -7417,7 +7551,7 @@ static void DestroyPausePicture(void)
     else
     {
         FreeSpriteOamMatrix(&gSprites[d->pauseSpriteId]);
-        FreeAndDestroyMonIconSprite(&gSprites[d->pauseSpriteId]);
+        FreeAndDestroyMonIconSprite(&gSprites[d->pauseSpriteId]); // Works for a walking picture as well
     }
     d->pauseSpriteId = MAX_SPRITES;
 }
@@ -9206,8 +9340,13 @@ static void UpdatePlayer(void)
         dx = dx * 181 / 256;
         dy = dy * 181 / 256;
     }
-    if (dx != 0 || dy != 0)
+    d->isWalking = dx != 0 || dy != 0;
+    if (d->isWalking)
     {
+        if (dx != 0)
+            d->walkDir = dx > 0 ? WALK_DIR_RIGHT : WALK_DIR_LEFT;
+        else
+            d->walkDir = dy > 0 ? WALK_DIR_DOWN : WALK_DIR_UP;
         MoveActor(&d->playerX, &d->playerY, dx, dy);
         d->aimAngle = AngleTo(0, 0, dx, dy);
         turn = d->aimAngle - d->walkAngle;
@@ -10384,8 +10523,17 @@ static void UpdateSpritePositions(void)
     sprite = &gSprites[d->playerSpriteId];
     PlaceSprite(sprite, PX(d->playerX), PX(d->playerY) - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(MON_PLAYER) ? GetHoverHeight(0) : 0));
     SetActorDepth(sprite);
-    SetSpriteFacing(sprite, d->facingRight);
-    UpdateMonIconFrame(sprite);
+    if (d->walkPics != NULL)
+    {
+        UpdatePlayerWalk(sprite);
+        if (d->walkFlags & WALK_BIG) // The feet stay where they are
+            sprite->y -= 16;
+    }
+    else
+    {
+        SetSpriteFacing(sprite, d->facingRight);
+        UpdateMonIconFrame(sprite);
+    }
     if (d->hurtTimer % 8 >= 4 || d->phase == PHASE_RESULT)
         sprite->invisible = TRUE;
     if (d->playerAuraSpriteId != MAX_SPRITES)
@@ -11237,23 +11385,19 @@ static void DrawPauseHelp(void)
 // The large picture with the colors of the player
 static bool32 CreatePauseFront(void)
 {
-    u16 body = sRunExtra.fusionMain ? sRunExtra.fusion : sRun.species;
-    struct InfinityMon colorSource;
+    struct InfinityMon part;
     u16 colors[16];
     u8 *buffer = Alloc(MON_FRONT_SIZE);
 
     if (buffer == NULL)
         return FALSE;
-    if (sRunExtra.fusion != MON_NONE)
-        GetPlayerPart(&colorSource, sRunExtra.fusionMain ? sRun.species : sRunExtra.fusion);
-    MakeInfinityFront(buffer, colors, body, sRunExtra.mega && body == GetMegaTarget(),
-                      sRunExtra.fusion != MON_NONE ? &colorSource : NULL, GetPlayerTier());
+    MakeInfinityFront(buffer, colors, GetPlayerBody(), IsPlayerBodyMega(), GetPlayerColorSource(&part), GetPlayerTier());
     if (sRunExtra.tera)
         MakeInfinityTeraColors(colors, colors, sTeraColors[sRunExtra.teraType - 1]);
     return CreateDungeonFront(buffer, colors, 16 + 38, 24 + 46);
 }
 
-// In front of the window. If there is no room for the large picture, the icon in twice its size
+// In front of the window. If there is no room for the large picture, the one from the floor in twice its size
 static void CreatePausePicture(void)
 {
     struct Dungeon *d = sDungeon;
@@ -11262,12 +11406,19 @@ static void CreatePausePicture(void)
     d->pauseFront = CreatePauseFront();
     if (d->pauseFront)
         return;
-    d->pauseSpriteId = CreateInfinityMonIcon(MON_PLAYER, SpriteCallbackDummy, 16 + 38, 24 + 46, 0);
+    if (d->walkPics != NULL)
+        d->pauseSpriteId = CreateSprite(d->walkFlags & WALK_BIG ? &sWalkTemplateBig : &sWalkTemplate, 16 + 38, 24 + 46, 0);
+    else
+        d->pauseSpriteId = CreateInfinityMonIcon(MON_PLAYER, SpriteCallbackDummy, 16 + 38, 24 + 46, 0);
     if (d->pauseSpriteId == MAX_SPRITES)
         return;
     sprite = &gSprites[d->pauseSpriteId];
+    if (d->walkPics != NULL)
+        RequestSpriteCopy(d->walkPics, (u8 *)OBJ_VRAM0 + sprite->oam.tileNum * TILE_SIZE_4BPP, WALK_FRAME_SIZE(d->walkFlags));
     sprite->oam.priority = 0;
     sprite->oam.paletteNum = gSprites[d->playerSpriteId].oam.paletteNum;
+    if (d->walkPics != NULL && d->walkFlags & WALK_BIG) // Fills the frame as it is
+        return;
     sprite->oam.affineMode = ST_OAM_AFFINE_DOUBLE;
     sprite->affineAnims = sAffineAnims_Pause;
     CalcCenterToCornerVec(sprite, sprite->oam.shape, sprite->oam.size, ST_OAM_AFFINE_DOUBLE);

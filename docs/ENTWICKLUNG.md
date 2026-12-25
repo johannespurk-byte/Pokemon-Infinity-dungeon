@@ -8,7 +8,7 @@
 | `src/infinity_mons.c`, `include/infinity_mons.h` | Zugriff auf die Pokémon: Werte, Icons, Rufe, Typentabelle |
 | `src/data/infinity_mons/`, `include/constants/infinity_mons.h`, `sound/infinity_cries.inc` | Erzeugte Daten aller Pokémon und Attacken. Nicht von Hand ändern |
 | `dev_scripts/infinity_dungeon_mons.py` | Erzeugt diese Daten aus einem anderen Projekt |
-| `dev_scripts/infinity_dungeon_fronts.py` | Übernimmt die großen Bilder der Pokémon aus einem anderen Projekt |
+| `dev_scripts/infinity_dungeon_fronts.py` | Übernimmt die großen Bilder und die Laufbilder der Pokémon aus einem anderen Projekt |
 | `dev_scripts/infinity_dungeon_names_de.txt` | Deutsche Namen der Pokémon und Attacken, die das Skript einsetzt |
 | `src/infinity_intro.c` | Intro und Titelbild |
 | `include/infinity_dungeon.h` | Schalter `INFINITY_DUNGEON_MODE` und gemeinsame Funktionen |
@@ -114,11 +114,13 @@ Die Positionen der Werte stehen oben im Skript und passen zur pokeemerald-expans
 
 Die deutschen Namen stehen in `dev_scripts/infinity_dungeon_names_de.txt`, je Zeile `Englisch=Deutsch`. Ein Pokémon-Name darf höchstens 12 Zeichen haben, eine Attacke 16. Nach einer Änderung muss das Skript neu laufen.
 
-Die großen Bilder (64x64, zwei Animationsbilder) stehen in `sMonFronts` und liegen gepackt im ROM. `LoadInfinityMonFront` lädt immer nur eins, bei Shinys mit den Farben ihrer Stufe. Starterwahl und Pokédex zeigen damit das Pokémon unter dem Cursor (`ShowFront`), im Pokédex als Schatten, wenn es noch nicht entdeckt ist. Die Mega-Formen stehen in `sMegaFronts`. `MakeInfinityFront` rechnet auch die Farben von Fusionen aus. Die Pause (`CreatePauseFront`) leiht sich eine Palette, die gerade kein Sprite benutzt, und gibt sie in `DestroyPausePicture` zurück. Fehlt der Platz dafür, zeigt sie wie früher das vergrößerte Icon. Auf Boss-Etagen kommt vor dem Kampf die Ankündigung (`PHASE_BOSS_INTRO`): `DrawBossIntro` zeichnet den Text, `StartBossIntro` lässt das Bild auf doppelte Größe wachsen, und nach `BOSS_INTRO_FRAMES` Bildern oder einem Tastendruck geht es los. Pause und Ankündigung benutzen beide `CreateDungeonFront`. Die Bilder kommen aus den Quelldateien von Gangster Outbreak, das Projekt muss dafür nicht gebaut sein und wird nicht verändert. Nach `infinity_dungeon_mons.py` ausführen:
+Die großen Bilder (64x64, zwei Animationsbilder) stehen in `sMonFronts` und liegen gepackt im ROM. `LoadInfinityMonFront` lädt immer nur eins, bei Shinys mit den Farben ihrer Stufe. Starterwahl und Pokédex zeigen damit das Pokémon unter dem Cursor (`ShowFront`), im Pokédex als Schatten, wenn es noch nicht entdeckt ist. Die Mega-Formen stehen in `sMegaFronts`. `MakeInfinityFront` rechnet auch die Farben von Fusionen aus. Die Pause (`CreatePauseFront`) leiht sich eine Palette, die gerade kein Sprite benutzt, und gibt sie in `DestroyPausePicture` zurück. Fehlt der Platz dafür, zeigt sie das vergrößerte Bild aus dem Dungeon. Auf Boss-Etagen kommt vor dem Kampf die Ankündigung (`PHASE_BOSS_INTRO`): `DrawBossIntro` zeichnet den Text, `StartBossIntro` lässt das Bild auf doppelte Größe wachsen, und nach `BOSS_INTRO_FRAMES` Bildern oder einem Tastendruck geht es los. Pause und Ankündigung benutzen beide `CreateDungeonFront`. Die Bilder kommen aus den Quelldateien von Gangster Outbreak, das Projekt muss dafür nicht gebaut sein und wird nicht verändert. Nach `infinity_dungeon_mons.py` ausführen:
 
 ```bash
 python3 dev_scripts/infinity_dungeon_fronts.py "/pfad/zu/Pokemon Gangster Outbreak"
 ```
+
+Im Dungeon benutzt das Pokémon des Spielers die Laufbilder aus `sMonWalks` und `sMegaWalks`: je zwei für unten, oben und links, bei `WALK_RIGHT` auch für rechts, sonst wird links gespiegelt. `WALK_BIG` sind große Legendäre mit 64x64. `CreatePlayerWalk` entpackt sie in den Heap (`walkPics`), `UpdatePlayerWalk` kopiert das passende Bild ins VRAM. Pokusan und einige Mega-Formen haben keine, dann bleibt es beim Icon (`CreatePlayerIcon`). Jedes Laufbild hat eigene Farben und braucht die letzte freie Palette (`TAG_SHINY`), deshalb haben Gegner und Helfer weiter Icons. Das seltene Portal nimmt dann die Palette einer Aura, die niemand auf der Etage hat (`FindSpareAura`).
 
 Schillernde Pokémon haben keine eigenen Bilder: `LoadInfinityShinyPalette` rechnet die Farben ihrer Palette um, für jede Stufe anders. Mehr als 16 Sprite-Paletten gibt es nicht, deshalb benutzt ein schillernder Gegner die Palette der Totem-Aura. Beide kommen nie auf derselben Etage vor.
 
@@ -156,7 +158,7 @@ Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.
 
 ## Worauf man achten muss
 
-- **ROM:** etwa 72 % von 32 MB sind belegt. Davon entfallen rund 6 MB auf die neuen Rufe und 1,7 MB auf die großen Bilder.
+- **ROM:** etwa 76 % von 32 MB sind belegt. Davon entfallen rund 6 MB auf die neuen Rufe, 1,7 MB auf die großen Bilder und 1,2 MB auf die Laufbilder.
 - **Compiler:** Der Code wird mit `agbcc` (C89) übersetzt. Variablen müssen am Anfang eines Blocks stehen, und Warnungen brechen den Bau ab.
 - **Speicher:** EWRAM ist zu etwa 95 % und IWRAM zu etwa 94 % belegt. Größere Daten gehören in den Heap (`struct Dungeon`) oder ins ROM.
 - **Tempo:** Die Leisten werden getrennt vom Rest der Anzeige neu gezeichnet (`redrawBars`). Wird jedes Mal alles gezeichnet, ruckelt das Spiel. Text zu zeichnen dauert lange: Die ganze Leiste oben oder unten kostete ein ganzes Bild. Deshalb sind `redrawTop` und `redrawBottom` Bitmasken (`REDRAW_ALL`, `REDRAW_HP`, `REDRAW_LEFT`, `REDRAW_MIDDLE`, `REDRAW_RIGHT`). Bei einem Treffer, einem besiegten Gegner oder einer Abklingzeit wird nur der betroffene Teil neu gezeichnet (`RestoreHudTiles` und `RedrawHud`), höchstens einer pro Bild. Ist das Bild schon spät dran (`IsFrameLate`: nach Zeile `HUD_LAST_LINE` oder schon ein VBlank vorbei), warten die Leisten auf das nächste Bild, höchstens `HUD_MAX_WAIT` Bilder lang.

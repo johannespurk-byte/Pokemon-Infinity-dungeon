@@ -172,7 +172,7 @@ static u16 GetShinyColor(u16 color, u32 tier)
 }
 
 // Returns the number of the palette, or 0xFF if there is no room for another one.
-static u8 LoadColors(u16 tag, const u16 *colors)
+u8 LoadInfinityColors(u16 tag, const u16 *colors)
 {
     struct SpritePalette palette;
     u8 index = IndexOfSpritePaletteTag(tag);
@@ -195,7 +195,7 @@ u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette, u32 tier)
 
     for (i = 0; i < ARRAY_COUNT(colors); i++)
         colors[i] = GetShinyColor(sMonPalettes[iconPalette][i], tier);
-    return LoadColors(tag, colors);
+    return LoadInfinityColors(tag, colors);
 }
 
 #define NO_HUE 255 // Gray
@@ -330,20 +330,43 @@ void MakeInfinityFusionColors(const struct InfinityMon *shape, const struct Infi
     MixFusionColors(sFusionColors, (const u8 *)shape->icon, ICON_SIZE, sMonPalettes[shape->iconPalette], colorSource);
 }
 
+// The colors of a picture as part of a fusion, if colorSource is not NULL, and as shiny as tier.
+static void MakePictureColors(u16 *colors, const u8 *bytes, u32 size, const u16 *palette, const struct InfinityMon *colorSource, u32 tier)
+{
+    u16 mixed[16];
+    u32 i;
+
+    if (colorSource != NULL)
+        MixFusionColors(mixed, bytes, size, palette, colorSource);
+    for (i = 0; i < 16; i++)
+        colors[i] = GetShinyColor(colorSource != NULL ? mixed[i] : palette[i], tier);
+}
+
 // Unpacks the large picture into the buffer with MON_FRONT_SIZE bytes, and works out its 16 colors.
 // colorSource is the partner of a fusion that gives the colors, or NULL.
 void MakeInfinityFront(u8 *buffer, u16 *colors, u16 body, bool32 mega, const struct InfinityMon *colorSource, u32 tier)
 {
     const struct InfinityMega *values = mega ? FindMega(body) : NULL;
     const struct InfinityMonFront *front = values != NULL ? &sMegaFronts[values - sMegas] : &sMonFronts[body];
-    u16 mixed[16];
-    u32 i;
 
     LZ77UnCompWram(front->pic, buffer);
-    if (colorSource != NULL)
-        MixFusionColors(mixed, buffer, MON_FRONT_SIZE / 2, front->palette, colorSource);
-    for (i = 0; i < 16; i++)
-        colors[i] = GetShinyColor(colorSource != NULL ? mixed[i] : front->palette[i], tier);
+    MakePictureColors(colors, buffer, MON_FRONT_SIZE / 2, front->palette, colorSource, tier);
+}
+
+// NULL if there are no walking pictures.
+const struct InfinityMonWalk *GetInfinityMonWalk(u16 body, bool32 mega)
+{
+    const struct InfinityMega *values = mega ? FindMega(body) : NULL;
+    const struct InfinityMonWalk *walk = values != NULL ? &sMegaWalks[values - sMegas] : &sMonWalks[body];
+
+    return walk->pic != NULL ? walk : NULL;
+}
+
+// The same as MakeInfinityFront for the walking pictures. The buffer needs WALK_SIZE bytes.
+void MakeInfinityWalk(const struct InfinityMonWalk *walk, u8 *buffer, u16 *colors, const struct InfinityMon *colorSource, u32 tier)
+{
+    LZ77UnCompWram(walk->pic, buffer);
+    MakePictureColors(colors, buffer, WALK_FRAME_SIZE(walk->flags), walk->palette, colorSource, tier);
 }
 
 // Loads the large picture and its colors, or replaces those that are there with this tag. tier is 0 if the
@@ -366,7 +389,7 @@ void LoadInfinityMonFront(u16 tag, u16 mon, u32 tier, u8 *buffer)
     {
         RequestDma3Copy(buffer, (u8 *)OBJ_VRAM0 + tileStart * TILE_SIZE_4BPP, MON_FRONT_SIZE, 1);
     }
-    LoadColors(tag, colors);
+    LoadInfinityColors(tag, colors);
 }
 
 // The colors that MakeInfinityFusionColors chose, as shiny as the player.
@@ -377,7 +400,7 @@ u8 LoadInfinityFusionPalette(u16 tag, u32 shinyTier)
 
     for (i = 0; i < 16; i++)
         colors[i] = GetShinyColor(sFusionColors[i], shinyTier);
-    return LoadColors(tag, colors);
+    return LoadInfinityColors(tag, colors);
 }
 
 // Makes 16 colors look like a crystal of the target color. Both can be the same array.
@@ -410,7 +433,7 @@ u8 LoadInfinityTeraPalette(u16 tag, u8 source, u16 target)
     u16 colors[16];
 
     MakeInfinityTeraColors(colors, &gPlttBufferUnfaded[OBJ_PLTT_ID(source)], target);
-    return LoadColors(tag, colors);
+    return LoadInfinityColors(tag, colors);
 }
 
 void PlayInfinityMonCry(u16 mon)
