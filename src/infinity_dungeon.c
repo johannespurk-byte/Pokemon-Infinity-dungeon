@@ -278,14 +278,6 @@ enum {
     META_ENTRANCE,
 };
 
-// In the order of the walking pictures
-enum {
-    WALK_DIR_DOWN,
-    WALK_DIR_UP,
-    WALK_DIR_LEFT,
-    WALK_DIR_RIGHT,
-};
-
 enum {
     PHASE_FADE_IN,
     PHASE_PLAY,
@@ -671,6 +663,7 @@ struct Enemy
     u8 kind;
     u8 group;       // Members of a group notice the player together. 0 for none
     u8 angle;       // Where it walks. Worked out in every other frame only, which saves time
+    u8 walkDir;     // One of WALK_DIR_*
     u16 speed;
     u8 status;
     u8 statusSteps; // Left, of 4 frames each
@@ -725,7 +718,7 @@ struct Ally
     u8 spriteId;
     u8 timer;
     u8 place; // Index in sAllyPlaces
-    bool8 facingRight;
+    u8 walkDir;
 };
 
 #define BANNER_LINE_SIZE 64 // Longest line of the banner, with EOS
@@ -2544,15 +2537,34 @@ static const union AffineAnimCmd sAffineAnim_Large[] =
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_Small[] = {sAffineAnim_Small};
+// The same for those that walk to the right, see UpdateInfinityActor
+static const union AffineAnimCmd sAffineAnim_SmallMirrored[] =
+{
+    AFFINEANIMCMD_FRAME(-0x160, 0x160, 0, 0),
+    AFFINEANIMCMD_END,
+};
+
+static const union AffineAnimCmd sAffineAnim_MediumMirrored[] =
+{
+    AFFINEANIMCMD_FRAME(-0x190, 0x190, 0, 0),
+    AFFINEANIMCMD_END,
+};
+
+static const union AffineAnimCmd sAffineAnim_LargeMirrored[] =
+{
+    AFFINEANIMCMD_FRAME(-0x1C0, 0x1C0, 0, 0),
+    AFFINEANIMCMD_END,
+};
+
+static const union AffineAnimCmd *const sAffineAnims_Small[] = {sAffineAnim_Small, sAffineAnim_SmallMirrored};
 // The aura of the player. Smaller than that of enemies, so that it hides less
 static const union AffineAnimCmd sAffineAnim_PlayerAura[] = {
     AFFINEANIMCMD_FRAME(0xC0, 0xC0, 0, 0),
     AFFINEANIMCMD_END,
 };
 static const union AffineAnimCmd *const sAffineAnims_PlayerAura[] = {sAffineAnim_PlayerAura};
-static const union AffineAnimCmd *const sAffineAnims_Medium[] = {sAffineAnim_Medium};
-static const union AffineAnimCmd *const sAffineAnims_Large[] = {sAffineAnim_Large};
+static const union AffineAnimCmd *const sAffineAnims_Medium[] = {sAffineAnim_Medium, sAffineAnim_MediumMirrored};
+static const union AffineAnimCmd *const sAffineAnims_Large[] = {sAffineAnim_Large, sAffineAnim_LargeMirrored};
 
 struct EnemyKind
 {
@@ -6524,14 +6536,9 @@ static void CreateEnemySprite(struct Enemy *enemy)
         sDungeon->spriteRetryTimer = 20;
         return;
     }
-    if (enemy->kind == KIND_MEGA)
-        enemy->spriteId = CreateInfinityMegaIcon(enemy->species, SpriteCallbackDummy, 0, 0, 100);
-    else
-        enemy->spriteId = CreateInfinityMonIcon(enemy->species, SpriteCallbackDummy, 0, 0, 100);
+    enemy->spriteId = CreateInfinityActor(enemy->species, enemy->kind == KIND_MEGA);
     if (enemy->spriteId == MAX_SPRITES)
         sDungeon->spriteRetryTimer = 60;
-    else // Not all of them change their picture in the same frame, which would take too long
-        gSprites[enemy->spriteId].animDelayCounter = Random() % 6;
     if (enemy->spriteId != MAX_SPRITES && (enemy->kind == KIND_SHINY || enemy->kind == KIND_FUSION))
         gSprites[enemy->spriteId].oam.paletteNum = IndexOfSpritePaletteTag(TAG_SHINY_ENEMY);
     if (enemy->spriteId == MAX_SPRITES || !enemy->big)
@@ -6911,9 +6918,7 @@ static void SpawnFusion(u32 block, u32 level)
     while (partner == species);
     sDungeon->fusionPartner = partner;
     FuseInfinityMons(&gInfinityFusedEnemy, &gInfinityMons[species], &gInfinityMons[partner]);
-    MakeInfinityFusionColors(&gInfinityFusedEnemy, &gInfinityMons[partner]);
-    LoadInfinityFusionPalette(TAG_SHINY_ENEMY, 0);
-    UpdatePlayerMon(); // Its colors were in the same place
+    LoadInfinityActorColors(TAG_SHINY_ENEMY, species, &gInfinityMons[partner], 0);
     SpawnEnemy(KIND_FUSION, group, species, level + 2, cell);
     SpawnEnemy(KIND_NORMAL, group, RandomSpecies(block), level, RandomFloorCellNear(cell));
     SpawnEnemy(KIND_NORMAL, group, RandomSpecies(block), level, RandomFloorCellNear(cell));
@@ -6937,7 +6942,7 @@ static void SpawnSpecials(u32 block, u32 level)
             species = RandomSpecies(block);
         while (!FindDexKit(species, &kit)); // It has to be good as a starter
         sDungeon->shinyTier = Chance(10) ? 3 : Chance(33) ? 2 : 1;
-        LoadInfinityShinyPalette(TAG_SHINY_ENEMY, gInfinityMons[species].iconPalette, sDungeon->shinyTier);
+        LoadInfinityActorColors(TAG_SHINY_ENEMY, species, NULL, sDungeon->shinyTier);
         SpawnEnemy(KIND_SHINY, StartGroup(), species, level + sDungeon->shinyTier - 1, RandomFloorCell(8));
     }
     else if (!sRun.normalMode && floor >= FUSED_ENEMY_FLOOR && Chance(min(floor / 2 + 5, 60)))
@@ -7061,7 +7066,7 @@ static void SpawnNpc(u32 index, u8 kind, u16 species, u32 cell)
     npc->x = Q_8((cell % MAP_SIZE) * 16 + 8);
     npc->y = Q_8((cell / MAP_SIZE) * 16 + 8);
     npc->angle = Random();
-    npc->spriteId = CreateInfinityMonIcon(species, SpriteCallbackDummy, 0, 0, 100);
+    npc->spriteId = CreateInfinityActor(species, FALSE);
     if (kind == NPC_CAPTIVE)
         npc->extraSpriteId = CreateSprite(&sCageTemplate, 0, 0, 10);
     else
@@ -7185,8 +7190,7 @@ static void CreateAllySprites(void)
     u32 i;
 
     for (i = 0; i < sRun.allyCount; i++)
-        sDungeon->allies[i].spriteId = (IsAllyMega(sRun.allies[i]) ? CreateInfinityMegaIcon : CreateInfinityMonIcon)
-                                           (sRun.allies[i], SpriteCallbackDummy, 0, 0, 100);
+        sDungeon->allies[i].spriteId = CreateInfinityActor(sRun.allies[i], IsAllyMega(sRun.allies[i]));
 }
 
 static void DestroyAllySprites(void)
@@ -7690,7 +7694,7 @@ static void CreatePlayerIcon(void)
     sprite = &gSprites[sDungeon->playerSpriteId];
     if (sRunExtra.fusion != MON_NONE)
         sprite->oam.paletteNum = LoadInfinityFusionPalette(TAG_SHINY, GetPlayerTier());
-    else if (sRun.shiny)
+    else // The palettes of the icons are not loaded on a floor
         sprite->oam.paletteNum = LoadInfinityShinyPalette(TAG_SHINY, gInfinityPlayerMon.iconPalette, GetPlayerTier());
     if (sRunExtra.tera)
         sprite->oam.paletteNum = LoadInfinityTeraPalette(TAG_SHINY, sprite->oam.paletteNum, sTeraColors[sRunExtra.teraType - 1]);
@@ -7933,6 +7937,7 @@ static void CB2_InitFloor(void)
     u8 *str;
 
     SetUpScreen(theme, sDungeonWindows, sRun.area == AREA_SPACE);
+    LoadInfinityActorPalettes();
     if (sRun.area == AREA_REST)
     {
         if (IsCheckpoint())
@@ -9346,7 +9351,12 @@ static void MoveAllies(bool32 atOnce)
             ally->x += max(-ALLY_MAX_SPEED, min(dx, ALLY_MAX_SPEED));
             ally->y += max(-ALLY_MAX_SPEED, min(dy, ALLY_MAX_SPEED));
         }
-        ally->facingRight = abs(dx) > 0x60 && !atOnce ? dx > 0 : d->facingRight;
+        if (atOnce || (abs(dx) <= 0x60 && abs(dy) <= 0x60))
+            ally->walkDir = d->walkDir;
+        else if (abs(dx) > abs(dy))
+            ally->walkDir = dx > 0 ? WALK_DIR_RIGHT : WALK_DIR_LEFT;
+        else
+            ally->walkDir = dy > 0 ? WALK_DIR_DOWN : WALK_DIR_UP;
     }
 }
 
@@ -10722,6 +10732,33 @@ static void UpdateMarker(void)
     sprite->invisible = FALSE;
 }
 
+// Which of the two pictures to show. With the offset, not all of them change in the same frame, which would take too long.
+static u32 GetWalkStep(u32 offset, bool32 walking)
+{
+    return (sDungeon->frame + offset) / (walking ? 8 : 20) % 2;
+}
+
+// The direction of an angle. Stays the same close to a diagonal, so that nobody turns back and forth.
+static u32 TurnTo(u32 dir, u8 angle)
+{
+    static const u8 sAngles[] = {64, 192, 128, 0};
+    static const u8 sDirs[] = {WALK_DIR_RIGHT, WALK_DIR_DOWN, WALK_DIR_LEFT, WALK_DIR_UP};
+
+    if (abs((s8)(angle - sAngles[dir])) < 40)
+        return dir;
+    return sDirs[(u8)(angle + 32) / 64];
+}
+
+static u32 LookAt(u32 dir, s32 dx, s32 dy)
+{
+    bool32 sideways = dir == WALK_DIR_LEFT || dir == WALK_DIR_RIGHT;
+
+    sideways = sideways ? abs(dx) * 4 > abs(dy) * 3 : abs(dx) * 3 > abs(dy) * 4;
+    if (sideways)
+        return dx > 0 ? WALK_DIR_RIGHT : WALK_DIR_LEFT;
+    return dy > 0 ? WALK_DIR_DOWN : WALK_DIR_UP;
+}
+
 static void UpdateEnemySprites(u32 index)
 {
     struct Enemy *enemy = &sDungeon->enemies[index];
@@ -10744,9 +10781,11 @@ static void UpdateEnemySprites(u32 index)
     sprite = &gSprites[enemy->spriteId];
     PlaceSprite(sprite, x, y);
     SetActorDepth(sprite);
-    if (!enemy->big) // The flip bits select the matrix of scaled sprites
-        SetSpriteFacing(sprite, enemy->x < sDungeon->playerX);
-    UpdateMonIconFrame(sprite);
+    if (enemy->kind == KIND_BOSS) // Has ways of its own to move, but always looks at the player
+        enemy->walkDir = LookAt(enemy->walkDir, sDungeon->playerX - enemy->x, sDungeon->playerY - enemy->y);
+    else if (enemy->alerted)
+        enemy->walkDir = TurnTo(enemy->walkDir, enemy->angle);
+    UpdateInfinityActor(sprite, enemy->walkDir, GetWalkStep(index * 3, enemy->alerted));
     if (enemy->dying % 4 >= 2)
         sprite->invisible = TRUE;
 
@@ -10872,7 +10911,8 @@ static void UpdateSpritePositions(void)
         PlaceSprite(sprite, PX(npc->x), PX(npc->y) - 8);
         SetActorDepth(sprite);
         if (npc->kind != NPC_RESCUED || (d->phase == PHASE_HELPER && i == d->menuPos))
-            UpdateMonIconFrame(sprite);
+            UpdateInfinityActor(sprite, npc->kind == NPC_RARE && npc->noticed ? TurnTo(WALK_DIR_DOWN, npc->angle) : WALK_DIR_DOWN,
+                                GetWalkStep(i * 5, npc->kind == NPC_RARE && npc->noticed));
         if (npc->kind == NPC_SHINY && npc->noticed)
         {
             // The ball lies still for a moment and then shakes
@@ -10894,8 +10934,7 @@ static void UpdateSpritePositions(void)
         sprite = &gSprites[ally->spriteId];
         PlaceSprite(sprite, PX(ally->x), PX(ally->y) - 8 - (sRun.area == AREA_SPACE || DoesSpeciesHover(sRun.allies[i]) ? GetHoverHeight(i + 12) : 0));
         SetActorDepth(sprite);
-        SetSpriteFacing(sprite, ally->facingRight);
-        UpdateMonIconFrame(sprite);
+        UpdateInfinityActor(sprite, ally->walkDir, GetWalkStep(i * 3, d->isWalking));
     }
 
     sprite = &gSprites[d->portalSpriteId];
@@ -11349,7 +11388,7 @@ static void FuseWithChoice(void)
     {
         FreeAndDestroyMonIconSprite(&gSprites[npc->spriteId]);
         npc->species = old;
-        npc->spriteId = CreateInfinityMonIcon(old, SpriteCallbackDummy, 0, 0, 100);
+        npc->spriteId = CreateInfinityActor(old, FALSE);
     }
     else
     {

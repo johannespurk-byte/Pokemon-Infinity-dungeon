@@ -12,6 +12,7 @@
 #include "data/infinity_mons/attacks.h"
 #include "data/infinity_mons/icons.h"
 #include "data/infinity_mons/fronts.h"
+#include "data/infinity_mons/actors.h"
 #include "data/infinity_mons/learnsets.h"
 #include "data/infinity_mons/evolutions.h"
 #include "data/infinity_mons/mons.h"
@@ -127,17 +128,6 @@ u8 CreateInfinityMonIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 
     const struct InfinityMon *info = GetInfinityMon(mon);
 
     return CreateMonIconFromTiles((const u8 *)info->icon, POKE_ICON_BASE_PAL_TAG + info->iconPalette,
-                                  callback, x, y, subpriority);
-}
-
-// All Pokémon with MON_FLAG_MEGA have one.
-u8 CreateInfinityMegaIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority)
-{
-    const struct InfinityMega *mega = FindMega(mon);
-
-    if (mega == NULL)
-        return CreateInfinityMonIcon(mon, callback, x, y, subpriority);
-    return CreateMonIconFromTiles((const u8 *)mega->icon, POKE_ICON_BASE_PAL_TAG + mega->iconPalette,
                                   callback, x, y, subpriority);
 }
 
@@ -360,6 +350,73 @@ const struct InfinityMonWalk *GetInfinityMonWalk(u16 body, bool32 mega)
     const struct InfinityMonWalk *walk = values != NULL ? &sMegaWalks[values - sMegas] : &sMonWalks[body];
 
     return walk->pic != NULL ? walk : NULL;
+}
+
+static const u16 *const sActorPalettes[] = {sActorPalette0, sActorPalette1, sActorPalette2, sActorPalette3, sActorPalette4, sActorPalette5};
+
+// On a floor they take the place of the icon palettes, so there are no icons with those at the same time.
+void LoadInfinityActorPalettes(void)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sActorPalettes); i++)
+        LoadInfinityColors(POKE_ICON_BASE_PAL_TAG + i, sActorPalettes[i]);
+}
+
+static const struct InfinityActor *GetActor(u16 mon, bool32 mega)
+{
+    const struct InfinityMega *values = mega ? FindMega(mon) : NULL;
+
+    return values != NULL ? &sMegaActors[values - sMegas] : &sActors[mon];
+}
+
+#define sActorFlags data[6]
+#define sActorFrame data[7] // The one that is shown
+
+// It is an icon sprite in all but the frames, so FreeAndDestroyMonIconSprite removes it.
+u8 CreateInfinityActor(u16 mon, bool32 mega)
+{
+    const struct InfinityActor *actor = GetActor(mon, mega);
+    u8 spriteId = CreateMonIconFromTiles((const u8 *)actor->pic, POKE_ICON_BASE_PAL_TAG + actor->palette,
+                                         SpriteCallbackDummy, 0, 0, 100);
+
+    if (spriteId != MAX_SPRITES)
+    {
+        gSprites[spriteId].sActorFlags = actor->flags;
+        gSprites[spriteId].sActorFrame = 0;
+    }
+    return spriteId;
+}
+
+// Shows one of the two steps in a direction. Scaled sprites are mirrored by their second affine animation.
+void UpdateInfinityActor(struct Sprite *sprite, u32 dir, u32 step)
+{
+    bool32 mirrored = dir == WALK_DIR_RIGHT && !(sprite->sActorFlags & ACTOR_RIGHT);
+    s32 frame = dir * 2 + step;
+
+    if (sprite->sActorFlags & ACTOR_ICON)
+        frame = step;
+    else if (mirrored)
+        frame -= 2;
+    if (sprite->oam.affineMode == ST_OAM_AFFINE_OFF)
+        sprite->oam.matrixNum = mirrored ? ST_OAM_HFLIP : 0;
+    else
+        StartSpriteAffineAnimIfDifferent(sprite, mirrored);
+    if (frame == sprite->sActorFrame)
+        return;
+    sprite->sActorFrame = frame;
+    RequestSpriteCopy((const u8 *)sprite->images + frame * WALK_FRAME_SIZE(0), (u8 *)OBJ_VRAM0 + sprite->oam.tileNum * TILE_SIZE_4BPP,
+                      WALK_FRAME_SIZE(0));
+}
+
+// For a shiny one or a fusion, which needs a palette of its own. colorSource is NULL if it is no fusion.
+u8 LoadInfinityActorColors(u16 tag, u16 mon, const struct InfinityMon *colorSource, u32 tier)
+{
+    const struct InfinityActor *actor = GetActor(mon, FALSE);
+    u16 colors[16];
+
+    MakePictureColors(colors, (const u8 *)actor->pic, WALK_FRAME_SIZE(0), sActorPalettes[actor->palette], colorSource, tier);
+    return LoadInfinityColors(tag, colors);
 }
 
 // The same as MakeInfinityFront for the walking pictures. The buffer needs WALK_SIZE bytes.

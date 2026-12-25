@@ -32,6 +32,15 @@ enum
 #define MON_FLAG_MEGA    (1 << 2) // Has a mega evolution
 #define MON_FLAG_PARADOX (1 << 3)
 
+// In the order of the walking pictures
+enum
+{
+    WALK_DIR_DOWN,
+    WALK_DIR_UP,
+    WALK_DIR_LEFT,
+    WALK_DIR_RIGHT,
+};
+
 #define ATTACK_FLAG_HEALS   (1 << 0)
 #define ATTACK_FLAG_CONTACT (1 << 1)
 #define ATTACK_FLAG_BOTH    (1 << 2) // Hits both enemies in a double battle
@@ -114,6 +123,17 @@ struct InfinityMonWalk
     u8 flags;
 };
 
+#define ACTOR_RIGHT (1 << 0) // Has frames for the way to the right, like WALK_RIGHT
+#define ACTOR_ICON  (1 << 1) // Only the two frames of the icon, which looks to the left
+
+// Everybody on the floor but the player. They share 6 palettes, which replace those of the icons.
+struct InfinityActor
+{
+    const u32 *pic; // 32x32 pixels, not compressed, as the frames are copied from there
+    u8 palette;
+    u8 flags;
+};
+
 #define WALK_FRAME_SIZE(flags) ((flags) & WALK_BIG ? 64 * 64 / 2 : 32 * 32 / 2)
 #define WALK_SIZE(flags) (WALK_FRAME_SIZE(flags) * ((flags) & WALK_RIGHT ? 8 : 6))
 
@@ -132,12 +152,15 @@ u8 LoadInfinityFusionPalette(u16 tag, u32 shinyTier);
 u32 GetInfinityTypeModifier(u8 attackType, u16 defender);
 void LoadInfinityMonPalettes(void);
 u8 CreateInfinityMonIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority);
-u8 CreateInfinityMegaIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority);
 u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette, u32 tier);
 void LoadInfinityMonFront(u16 tag, u16 mon, u32 tier, u8 *buffer);
 void MakeInfinityFront(u8 *buffer, u16 *colors, u16 body, bool32 mega, const struct InfinityMon *colorSource, u32 tier);
 const struct InfinityMonWalk *GetInfinityMonWalk(u16 body, bool32 mega);
 void MakeInfinityWalk(const struct InfinityMonWalk *walk, u8 *buffer, u16 *colors, const struct InfinityMon *colorSource, u32 tier);
+void LoadInfinityActorPalettes(void);
+u8 CreateInfinityActor(u16 mon, bool32 mega);
+void UpdateInfinityActor(struct Sprite *sprite, u32 dir, u32 step);
+u8 LoadInfinityActorColors(u16 tag, u16 mon, const struct InfinityMon *colorSource, u32 tier);
 u8 LoadInfinityColors(u16 tag, const u16 *colors);
 void MakeInfinityTeraColors(u16 *colors, const u16 *original, u16 target);
 u8 LoadInfinityTeraPalette(u16 tag, u8 source, u16 target);

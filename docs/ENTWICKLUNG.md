@@ -9,6 +9,7 @@
 | `src/data/infinity_mons/`, `include/constants/infinity_mons.h`, `sound/infinity_cries.inc` | Erzeugte Daten aller Pokémon und Attacken. Nicht von Hand ändern |
 | `dev_scripts/infinity_dungeon_mons.py` | Erzeugt diese Daten aus einem anderen Projekt |
 | `dev_scripts/infinity_dungeon_fronts.py` | Übernimmt die großen Bilder und die Laufbilder der Pokémon aus einem anderen Projekt |
+| `dev_scripts/infinity_dungeon_actors.py` | Rechnet die Laufbilder für Gegner und Helfer auf sechs gemeinsame Paletten um |
 | `dev_scripts/infinity_dungeon_names_de.txt` | Deutsche Namen der Pokémon und Attacken, die das Skript einsetzt |
 | `src/infinity_intro.c` | Intro und Titelbild |
 | `include/infinity_dungeon.h` | Schalter `INFINITY_DUNGEON_MODE` und gemeinsame Funktionen |
@@ -120,9 +121,12 @@ Die großen Bilder (64x64, zwei Animationsbilder) stehen in `sMonFronts` und lie
 
 ```bash
 python3 dev_scripts/infinity_dungeon_fronts.py "/pfad/zu/Pokemon Gangster Outbreak"
+python3 dev_scripts/infinity_dungeon_actors.py
 ```
 
-Im Dungeon benutzt das Pokémon des Spielers die Laufbilder aus `sMonWalks` und `sMegaWalks`: je zwei für unten, oben und links, bei `WALK_RIGHT` auch für rechts, sonst wird links gespiegelt. `WALK_BIG` sind große Legendäre mit 64x64. `CreatePlayerWalk` entpackt sie in den Heap (`walkPics`), `UpdatePlayerWalk` kopiert das passende Bild ins VRAM. Pokusan und einige Mega-Formen haben keine, dann bleibt es beim Icon (`CreatePlayerIcon`). Jedes Laufbild hat eigene Farben und braucht die letzte freie Palette (`TAG_SHINY`), deshalb haben Gegner und Helfer weiter Icons. Das seltene Portal nimmt dann die Palette einer Aura, die niemand auf der Etage hat (`FindSpareAura`).
+Im Dungeon benutzt das Pokémon des Spielers die Laufbilder aus `sMonWalks` und `sMegaWalks`: je zwei für unten, oben und links, bei `WALK_RIGHT` auch für rechts, sonst wird links gespiegelt. `WALK_BIG` sind große Legendäre mit 64x64. `CreatePlayerWalk` entpackt sie in den Heap (`walkPics`), `UpdatePlayerWalk` kopiert das passende Bild ins VRAM. Pokusan und einige Mega-Formen haben keine, dann bleibt es beim Icon (`CreatePlayerIcon`). Jedes Laufbild hat eigene Farben und braucht die letzte freie Palette (`TAG_SHINY`), für Gegner und Helfer reicht es nicht. Das seltene Portal nimmt dann die Palette einer Aura, die niemand auf der Etage hat (`FindSpareAura`).
+
+Alle anderen im Dungeon (Gegner, Bosse, Helfer, Gefangene) benutzen `sActors` und `sMegaActors`. Diese Bilder teilen sich sechs Paletten, die `infinity_dungeon_actors.py` passend zu allen Laufbildern berechnet (braucht numpy). Große Legendäre sind dort auf 32x32 verkleinert, wer keine Laufbilder hat, bekommt sein Icon mit den neuen Farben (`ACTOR_ICON`). `LoadInfinityActorPalettes` ersetzt damit auf jeder Etage die Paletten der Icons, deshalb darf dort kein normales Icon mit diesen Paletten stehen. `CreateInfinityActor` und `UpdateInfinityActor` kümmern sich um die Sprites, `LoadInfinityActorColors` um Shinys und Fusionen. Bosse und andere vergrößerte Gegner werden über ihre zweite Affine-Animation gespiegelt.
 
 Schillernde Pokémon haben keine eigenen Bilder: `LoadInfinityShinyPalette` rechnet die Farben ihrer Palette um, für jede Stufe anders. Mehr als 16 Sprite-Paletten gibt es nicht, deshalb benutzt ein schillernder Gegner die Palette der Totem-Aura. Beide kommen nie auf derselben Etage vor.
 
@@ -160,7 +164,7 @@ Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.
 
 ## Worauf man achten muss
 
-- **ROM:** etwa 76 % von 32 MB sind belegt. Davon entfallen rund 6 MB auf die neuen Rufe, 1,7 MB auf die großen Bilder und 1,2 MB auf die Laufbilder.
+- **ROM:** etwa 87 % von 32 MB sind belegt. Davon entfallen rund 6 MB auf die neuen Rufe, 1,7 MB auf die großen Bilder, 1,2 MB auf die Laufbilder des Spielers und 3,5 MB auf die der anderen.
 - **Compiler:** Der Code wird mit `agbcc` (C89) übersetzt. Variablen müssen am Anfang eines Blocks stehen, und Warnungen brechen den Bau ab.
 - **Speicher:** EWRAM ist zu etwa 95 % und IWRAM zu etwa 94 % belegt. Größere Daten gehören in den Heap (`struct Dungeon`) oder ins ROM.
 - **Tempo:** Die Leisten werden getrennt vom Rest der Anzeige neu gezeichnet (`redrawBars`). Wird jedes Mal alles gezeichnet, ruckelt das Spiel. Text zu zeichnen dauert lange: Die ganze Leiste oben oder unten kostete ein ganzes Bild. Deshalb sind `redrawTop` und `redrawBottom` Bitmasken (`REDRAW_ALL`, `REDRAW_HP`, `REDRAW_LEFT`, `REDRAW_MIDDLE`, `REDRAW_RIGHT`). Bei einem Treffer, einem besiegten Gegner oder einer Abklingzeit wird nur der betroffene Teil neu gezeichnet (`RestoreHudTiles` und `RedrawHud`), höchstens einer pro Bild. Ist das Bild schon spät dran (`IsFrameLate`: nach Zeile `HUD_LAST_LINE` oder schon ein VBlank vorbei), warten die Leisten auf das nächste Bild, höchstens `HUD_MAX_WAIT` Bilder lang.
