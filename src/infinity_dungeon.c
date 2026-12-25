@@ -213,6 +213,7 @@
 #define TAG_SILHOUETTE    0x2035
 #define TAG_BALL          0x2036
 #define TAG_RARE_PORTAL   0x2037
+#define TAG_FRONT         0x2038
 #define TAG_SHINY_ENEMY   (TAG_AURA + 1) // Replaces that of totem Pokémon, as there is no other one left
 
 #define CHARBASE_TILES    1
@@ -928,7 +929,9 @@ static EWRAM_DATA bool8 sDexConfirm = FALSE;
 static EWRAM_DATA u8 sDexStarIds[MAX_STARTERS] = {0};
 static EWRAM_DATA u8 sCursorSpriteId = 0;
 static EWRAM_DATA u8 sStarterSpriteIds[MAX_STARTERS] = {0};
+static EWRAM_DATA u8 *sFrontBuffer = NULL;     // In the heap, for the large picture
 static EWRAM_DATA u16 sStarters[MAX_STARTERS] = {0};
+static EWRAM_DATA u8 sFrontSpriteId = 0;
 static EWRAM_DATA u8 sStarterKits[MAX_STARTERS] = {0};
 static EWRAM_DATA u8 sStarterCount = 0;
 static EWRAM_DATA bool8 sKeepStarters = FALSE;  // The challenge screen has shown them already
@@ -2366,6 +2369,29 @@ static const struct OamData sOam_64x64 =
 };
 
 static const struct SpriteTemplate sAuraTemplate = SIMPLE_TEMPLATE(TAG_AURA, TAG_AURA, sOam_64x64, SpriteCallbackDummy);
+// The second frame shows up for a moment now and then
+static const union AnimCmd sAnim_Front[] =
+{
+    ANIMCMD_FRAME(0, 12),
+    ANIMCMD_FRAME(64, 40),
+    ANIMCMD_FRAME(0, 60),
+    ANIMCMD_FRAME(0, 60),
+    ANIMCMD_JUMP(0),
+};
+
+static const union AnimCmd *const sAnims_Front[] = {sAnim_Front};
+
+static const struct SpriteTemplate sFrontTemplate =
+{
+    .tileTag = TAG_FRONT,
+    .paletteTag = TAG_FRONT,
+    .oam = &sOam_64x64,
+    .anims = sAnims_Front,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
 static const struct SpriteTemplate sMapTemplate = SIMPLE_TEMPLATE(TAG_MAP, TAG_UI, sOam_64x64, SpriteCallbackDummy);
 static const struct SpriteTemplate sCageTemplate = SIMPLE_TEMPLATE(TAG_CAGE, TAG_UI, sOam_32x32, SpriteCallbackDummy);
 
@@ -2878,6 +2904,10 @@ static u8 CreateDexIcon(u16 species, s16 x, s16 y)
 // ---------------------------------------------------------------------------
 
 #define STARTER_COLUMNS 6
+#define STARTER_LEFT    16
+#define STARTER_WIDTH   28 // Leaves room for the large picture on the right
+#define STARTER_FRONT_X 206
+#define STARTER_FRONT_Y 68
 
 static bool32 HasType(u16 species, u8 type)
 {
@@ -3307,8 +3337,27 @@ static void MoveStarterCursor(void)
 {
     struct Sprite *sprite = &gSprites[sCursorSpriteId];
 
-    sprite->x = 20 + (sCursorPos % STARTER_COLUMNS) * 40;
+    sprite->x = STARTER_LEFT + (sCursorPos % STARTER_COLUMNS) * STARTER_WIDTH;
     sprite->y = 34 + ((sCursorPos - sStarterTop) / STARTER_COLUMNS) * 32;
+}
+
+// The large picture of the Pokémon under the cursor. Caught shiny ones have the colors of their tier.
+static void ShowStarterFront(void)
+{
+    u16 species = GetStarterChoice(sCursorPos);
+
+    LoadInfinityMonFront(TAG_FRONT, species, GetCaughtTier(species), sFrontBuffer);
+    StartSpriteAnim(&gSprites[sFrontSpriteId], 0);
+}
+
+// Must come before the icons, as those of shiny Pokémon can take all palettes that are left.
+static void CreateStarterFront(void)
+{
+    u16 species = GetStarterChoice(sCursorPos);
+
+    sFrontBuffer = Alloc(MON_FRONT_SIZE); // SetUpScreen of the next screen frees it
+    LoadInfinityMonFront(TAG_FRONT, species, GetCaughtTier(species), sFrontBuffer);
+    sFrontSpriteId = CreateSprite(&sFrontTemplate, STARTER_FRONT_X, STARTER_FRONT_Y, 2);
 }
 
 static void CreateStarterIcons(void)
@@ -3324,12 +3373,12 @@ static void CreateStarterIcons(void)
         if (sStarterTop + i >= sStarterCount + sShinyCount)
             continue;
         species = GetStarterChoice(sStarterTop + i);
-        x = 20 + (i % STARTER_COLUMNS) * 40;
+        x = STARTER_LEFT + (i % STARTER_COLUMNS) * STARTER_WIDTH;
         y = 32 + (i / STARTER_COLUMNS) * 32;
         sStarterSpriteIds[i] = CreateDexIcon(species, x, y);
         if (IsInDex(DEX_SHINY, species))
         {
-            sDexStarIds[i] = CreateSprite(&sStatusTemplate, x + 14, y - 8, 0);
+            sDexStarIds[i] = CreateSprite(&sStatusTemplate, x + 11, y - 8, 0);
             gSprites[sDexStarIds[i]].oam.tileNum += ICON_SHINY + GetCaughtTier(species) - 1;
         }
     }
@@ -3503,6 +3552,7 @@ static void CB2_InitStarterSelect(void)
     ScrollStarters();
 
     FreeDungeonPalettes();
+    CreateStarterFront();
     CreateStarterIcons();
     sCursorSpriteId = CreateSprite(&sCursorTemplate, 0, 0, 0);
     MoveStarterCursor();
@@ -3602,6 +3652,7 @@ static void CB2_StarterSelect(void)
                 CreateStarterIcons();
             }
             MoveStarterCursor();
+            ShowStarterFront();
             DrawStarterInfo();
         }
         else if (JOY_NEW(SELECT_BUTTON))

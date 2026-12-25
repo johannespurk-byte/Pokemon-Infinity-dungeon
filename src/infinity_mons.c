@@ -1,4 +1,5 @@
 #include "global.h"
+#include "dma3.h"
 #include "infinity_mons.h"
 #include "m4a.h"
 #include "palette.h"
@@ -10,6 +11,7 @@
 
 #include "data/infinity_mons/attacks.h"
 #include "data/infinity_mons/icons.h"
+#include "data/infinity_mons/fronts.h"
 #include "data/infinity_mons/learnsets.h"
 #include "data/infinity_mons/evolutions.h"
 #include "data/infinity_mons/mons.h"
@@ -194,6 +196,33 @@ u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette, u32 tier)
     for (i = 0; i < ARRAY_COUNT(colors); i++)
         colors[i] = GetShinyColor(sMonPalettes[iconPalette][i], tier);
     return LoadColors(tag, colors);
+}
+
+// Loads the large picture and its colors, or replaces those that are there with this tag. tier is 0 if the
+// Pokémon is not shiny. The buffer has MON_FRONT_SIZE bytes and must stay until the next VBlank.
+void LoadInfinityMonFront(u16 tag, u16 mon, u32 tier, u8 *buffer)
+{
+    const struct InfinityMonFront *front = &sMonFronts[mon];
+    u16 tileStart = GetSpriteTileStartByTag(tag);
+    struct SpriteSheet sheet;
+    u16 colors[16];
+    u32 i;
+
+    LZ77UnCompWram(front->pic, buffer);
+    if (tileStart == 0xFFFF)
+    {
+        sheet.data = buffer;
+        sheet.size = MON_FRONT_SIZE;
+        sheet.tag = tag;
+        LoadSpriteSheet(&sheet);
+    }
+    else
+    {
+        RequestDma3Copy(buffer, (u8 *)OBJ_VRAM0 + tileStart * TILE_SIZE_4BPP, MON_FRONT_SIZE, 1);
+    }
+    for (i = 0; i < ARRAY_COUNT(colors); i++)
+        colors[i] = GetShinyColor(front->palette[i], tier);
+    LoadColors(tag, colors);
 }
 
 #define NO_HUE 255 // Gray

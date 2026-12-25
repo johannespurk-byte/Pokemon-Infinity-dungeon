@@ -8,6 +8,7 @@
 | `src/infinity_mons.c`, `include/infinity_mons.h` | Zugriff auf die Pokémon: Werte, Icons, Rufe, Typentabelle |
 | `src/data/infinity_mons/`, `include/constants/infinity_mons.h`, `sound/infinity_cries.inc` | Erzeugte Daten aller Pokémon und Attacken. Nicht von Hand ändern |
 | `dev_scripts/infinity_dungeon_mons.py` | Erzeugt diese Daten aus einem anderen Projekt |
+| `dev_scripts/infinity_dungeon_fronts.py` | Übernimmt die großen Bilder der Pokémon aus einem anderen Projekt |
 | `dev_scripts/infinity_dungeon_names_de.txt` | Deutsche Namen der Pokémon und Attacken, die das Skript einsetzt |
 | `src/infinity_intro.c` | Intro und Titelbild |
 | `include/infinity_dungeon.h` | Schalter `INFINITY_DUNGEON_MODE` und gemeinsame Funktionen |
@@ -113,6 +114,12 @@ Die Positionen der Werte stehen oben im Skript und passen zur pokeemerald-expans
 
 Die deutschen Namen stehen in `dev_scripts/infinity_dungeon_names_de.txt`, je Zeile `Englisch=Deutsch`. Ein Pokémon-Name darf höchstens 12 Zeichen haben, eine Attacke 16. Nach einer Änderung muss das Skript neu laufen.
 
+Die großen Bilder (64x64, zwei Animationsbilder) stehen in `sMonFronts` und liegen gepackt im ROM. `LoadInfinityMonFront` lädt immer nur eins, bei Shinys mit den Farben ihrer Stufe. Die Starterwahl zeigt damit das Pokémon unter dem Cursor (`ShowStarterFront`). Die Bilder kommen aus den Quelldateien von Gangster Outbreak, das Projekt muss dafür nicht gebaut sein und wird nicht verändert. Nach `infinity_dungeon_mons.py` ausführen:
+
+```bash
+python3 dev_scripts/infinity_dungeon_fronts.py "/pfad/zu/Pokemon Gangster Outbreak"
+```
+
 Schillernde Pokémon haben keine eigenen Bilder: `LoadInfinityShinyPalette` rechnet die Farben ihrer Palette um, für jede Stufe anders. Mehr als 16 Sprite-Paletten gibt es nicht, deshalb benutzt ein schillernder Gegner die Palette der Totem-Aura. Beide kommen nie auf derselben Etage vor.
 
 Das Pokémon des Spielers steht in `gInfinityPlayerMon`, ob verschmolzen oder nicht. Funktionen, die eine Nummer erwarten, bekommen dafür `MON_PLAYER` und lesen die Werte mit `GetInfinityMon`. `FuseInfinityMons` mischt Werte, Typen und Namen, `LoadInfinityFusionPalette` die Farben. Der erste Typ kommt vom Hauptteil (Form), der zweite vom Partner (Farbe). `ReassignAttacks` sucht Schuss und Attacke A deshalb zuerst beim Hauptteil, `OpenAttackMenu` bietet für B eine Attacke vom Typ des Partners (`sPlayerTypes[1]`) an. Nach jeder Änderung an `sRun.species` oder `sRunExtra.fusion` muss `UpdatePlayerMon` laufen, im Dungeon am besten über `RenewPlayerSprite`.
@@ -149,7 +156,7 @@ Ein neues Musikstück muss außerdem hier eingetragen werden: `sound/song_table.
 
 ## Worauf man achten muss
 
-- **ROM:** etwa 66 % von 32 MB sind belegt. Davon entfallen rund 6 MB auf die neuen Rufe.
+- **ROM:** etwa 72 % von 32 MB sind belegt. Davon entfallen rund 6 MB auf die neuen Rufe und 1,5 MB auf die großen Bilder.
 - **Compiler:** Der Code wird mit `agbcc` (C89) übersetzt. Variablen müssen am Anfang eines Blocks stehen, und Warnungen brechen den Bau ab.
 - **Speicher:** EWRAM ist zu etwa 95 % und IWRAM zu etwa 94 % belegt. Größere Daten gehören in den Heap (`struct Dungeon`) oder ins ROM.
 - **Tempo:** Die Leisten werden getrennt vom Rest der Anzeige neu gezeichnet (`redrawBars`). Wird jedes Mal alles gezeichnet, ruckelt das Spiel. Text zu zeichnen dauert lange: Die ganze Leiste oben oder unten kostete ein ganzes Bild. Deshalb sind `redrawTop` und `redrawBottom` Bitmasken (`REDRAW_ALL`, `REDRAW_HP`, `REDRAW_LEFT`, `REDRAW_MIDDLE`, `REDRAW_RIGHT`). Bei einem Treffer, einem besiegten Gegner oder einer Abklingzeit wird nur der betroffene Teil neu gezeichnet (`RestoreHudTiles` und `RedrawHud`), höchstens einer pro Bild. Ist das Bild schon spät dran (`IsFrameLate`: nach Zeile `HUD_LAST_LINE` oder schon ein VBlank vorbei), warten die Leisten auf das nächste Bild, höchstens `HUD_MAX_WAIT` Bilder lang.

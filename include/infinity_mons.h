@@ -96,6 +96,15 @@ struct InfinityMega
     const u32 *icon;
 };
 
+// The large picture, 64x64 pixels with two frames
+struct InfinityMonFront
+{
+    const u32 *pic; // Compressed
+    const u16 *palette;
+};
+
+#define MON_FRONT_SIZE (64 * 64 / 2 * 2)
+
 extern const struct InfinityMon gInfinityMons[MON_COUNT];
 extern struct InfinityMon gInfinityPlayerMon;
 extern struct InfinityMon gInfinityFusedEnemy;
@@ -111,6 +120,7 @@ void LoadInfinityMonPalettes(void);
 u8 CreateInfinityMonIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority);
 u8 CreateInfinityMegaIcon(u16 mon, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority);
 u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette, u32 tier);
+void LoadInfinityMonFront(u16 tag, u16 mon, u32 tier, u8 *buffer);
 u8 LoadInfinityTeraPalette(u16 tag, u8 source, u16 target);
 void PlayInfinityMonCry(u16 mon);
 
