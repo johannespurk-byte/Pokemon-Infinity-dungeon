@@ -2163,6 +2163,180 @@ static const u32 sMonFront_TaurosPaldeaAqua[] = INCGFX_U32("graphics/infinity_du
 static const u16 sMonFrontPal_TaurosPaldeaAqua[] = INCGFX_U16("graphics/infinity_dungeon/fronts/tauros_paldea_aqua.png", ".gbapal");
 static const u32 sMonFront_WooperPaldea[] = INCGFX_U32("graphics/infinity_dungeon/fronts/wooper_paldea.png", ".4bpp.lz");
 static const u16 sMonFrontPal_WooperPaldea[] = INCGFX_U16("graphics/infinity_dungeon/fronts/wooper_paldea.png", ".gbapal");
+static const u32 sMonFront_VenusaurMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/venusaur_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_VenusaurMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/venusaur_mega.png", ".gbapal");
+static const u32 sMonFront_CharizardMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/charizard_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_CharizardMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/charizard_mega.png", ".gbapal");
+static const u32 sMonFront_BlastoiseMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/blastoise_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_BlastoiseMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/blastoise_mega.png", ".gbapal");
+static const u32 sMonFront_BeedrillMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/beedrill_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_BeedrillMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/beedrill_mega.png", ".gbapal");
+static const u32 sMonFront_PidgeotMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/pidgeot_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_PidgeotMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/pidgeot_mega.png", ".gbapal");
+static const u32 sMonFront_RaichuMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/raichu_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_RaichuMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/raichu_mega.png", ".gbapal");
+static const u32 sMonFront_ClefableMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/clefable_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ClefableMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/clefable_mega.png", ".gbapal");
+static const u32 sMonFront_AlakazamMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/alakazam_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_AlakazamMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/alakazam_mega.png", ".gbapal");
+static const u32 sMonFront_VictreebelMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/victreebel_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_VictreebelMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/victreebel_mega.png", ".gbapal");
+static const u32 sMonFront_SlowbroMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/slowbro_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_SlowbroMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/slowbro_mega.png", ".gbapal");
+static const u32 sMonFront_GengarMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/gengar_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GengarMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/gengar_mega.png", ".gbapal");
+static const u32 sMonFront_KangaskhanMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/kangaskhan_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_KangaskhanMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/kangaskhan_mega.png", ".gbapal");
+static const u32 sMonFront_StarmieMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/starmie_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_StarmieMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/starmie_mega.png", ".gbapal");
+static const u32 sMonFront_PinsirMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/pinsir_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_PinsirMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/pinsir_mega.png", ".gbapal");
+static const u32 sMonFront_GyaradosMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/gyarados_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GyaradosMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/gyarados_mega.png", ".gbapal");
+static const u32 sMonFront_AerodactylMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/aerodactyl_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_AerodactylMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/aerodactyl_mega.png", ".gbapal");
+static const u32 sMonFront_DragoniteMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/dragonite_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_DragoniteMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/dragonite_mega.png", ".gbapal");
+static const u32 sMonFront_MewtwoMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/mewtwo_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_MewtwoMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/mewtwo_mega.png", ".gbapal");
+static const u32 sMonFront_MeganiumMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/meganium_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_MeganiumMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/meganium_mega.png", ".gbapal");
+static const u32 sMonFront_FeraligatrMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/feraligatr_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_FeraligatrMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/feraligatr_mega.png", ".gbapal");
+static const u32 sMonFront_AmpharosMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/ampharos_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_AmpharosMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/ampharos_mega.png", ".gbapal");
+static const u32 sMonFront_SteelixMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/steelix_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_SteelixMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/steelix_mega.png", ".gbapal");
+static const u32 sMonFront_ScizorMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/scizor_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ScizorMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/scizor_mega.png", ".gbapal");
+static const u32 sMonFront_HeracrossMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/heracross_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_HeracrossMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/heracross_mega.png", ".gbapal");
+static const u32 sMonFront_SkarmoryMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/skarmory_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_SkarmoryMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/skarmory_mega.png", ".gbapal");
+static const u32 sMonFront_HoundoomMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/houndoom_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_HoundoomMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/houndoom_mega.png", ".gbapal");
+static const u32 sMonFront_TyranitarMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/tyranitar_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_TyranitarMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/tyranitar_mega.png", ".gbapal");
+static const u32 sMonFront_SceptileMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/sceptile_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_SceptileMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/sceptile_mega.png", ".gbapal");
+static const u32 sMonFront_BlazikenMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/blaziken_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_BlazikenMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/blaziken_mega.png", ".gbapal");
+static const u32 sMonFront_SwampertMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/swampert_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_SwampertMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/swampert_mega.png", ".gbapal");
+static const u32 sMonFront_GardevoirMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/gardevoir_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GardevoirMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/gardevoir_mega.png", ".gbapal");
+static const u32 sMonFront_SableyeMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/sableye_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_SableyeMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/sableye_mega.png", ".gbapal");
+static const u32 sMonFront_MawileMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/mawile_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_MawileMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/mawile_mega.png", ".gbapal");
+static const u32 sMonFront_AggronMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/aggron_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_AggronMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/aggron_mega.png", ".gbapal");
+static const u32 sMonFront_MedichamMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/medicham_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_MedichamMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/medicham_mega.png", ".gbapal");
+static const u32 sMonFront_ManectricMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/manectric_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ManectricMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/manectric_mega.png", ".gbapal");
+static const u32 sMonFront_SharpedoMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/sharpedo_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_SharpedoMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/sharpedo_mega.png", ".gbapal");
+static const u32 sMonFront_CameruptMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/camerupt_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_CameruptMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/camerupt_mega.png", ".gbapal");
+static const u32 sMonFront_AltariaMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/altaria_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_AltariaMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/altaria_mega.png", ".gbapal");
+static const u32 sMonFront_BanetteMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/banette_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_BanetteMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/banette_mega.png", ".gbapal");
+static const u32 sMonFront_ChimechoMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/chimecho_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ChimechoMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/chimecho_mega.png", ".gbapal");
+static const u32 sMonFront_AbsolMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/absol_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_AbsolMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/absol_mega.png", ".gbapal");
+static const u32 sMonFront_GlalieMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/glalie_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GlalieMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/glalie_mega.png", ".gbapal");
+static const u32 sMonFront_SalamenceMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/salamence_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_SalamenceMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/salamence_mega.png", ".gbapal");
+static const u32 sMonFront_MetagrossMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/metagross_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_MetagrossMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/metagross_mega.png", ".gbapal");
+static const u32 sMonFront_LatiasMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/latias_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_LatiasMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/latias_mega.png", ".gbapal");
+static const u32 sMonFront_LatiosMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/latios_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_LatiosMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/latios_mega.png", ".gbapal");
+static const u32 sMonFront_RayquazaMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/rayquaza_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_RayquazaMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/rayquaza_mega.png", ".gbapal");
+static const u32 sMonFront_StaraptorMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/staraptor_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_StaraptorMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/staraptor_mega.png", ".gbapal");
+static const u32 sMonFront_LopunnyMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/lopunny_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_LopunnyMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/lopunny_mega.png", ".gbapal");
+static const u32 sMonFront_GarchompMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/garchomp_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GarchompMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/garchomp_mega.png", ".gbapal");
+static const u32 sMonFront_LucarioMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/lucario_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_LucarioMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/lucario_mega.png", ".gbapal");
+static const u32 sMonFront_AbomasnowMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/abomasnow_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_AbomasnowMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/abomasnow_mega.png", ".gbapal");
+static const u32 sMonFront_GalladeMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/gallade_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GalladeMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/gallade_mega.png", ".gbapal");
+static const u32 sMonFront_FroslassMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/froslass_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_FroslassMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/froslass_mega.png", ".gbapal");
+static const u32 sMonFront_HeatranMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/heatran_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_HeatranMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/heatran_mega.png", ".gbapal");
+static const u32 sMonFront_DarkraiMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/darkrai_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_DarkraiMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/darkrai_mega.png", ".gbapal");
+static const u32 sMonFront_EmboarMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/emboar_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_EmboarMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/emboar_mega.png", ".gbapal");
+static const u32 sMonFront_ExcadrillMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/excadrill_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ExcadrillMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/excadrill_mega.png", ".gbapal");
+static const u32 sMonFront_AudinoMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/audino_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_AudinoMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/audino_mega.png", ".gbapal");
+static const u32 sMonFront_ScolipedeMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/scolipede_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ScolipedeMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/scolipede_mega.png", ".gbapal");
+static const u32 sMonFront_ScraftyMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/scrafty_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ScraftyMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/scrafty_mega.png", ".gbapal");
+static const u32 sMonFront_EelektrossMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/eelektross_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_EelektrossMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/eelektross_mega.png", ".gbapal");
+static const u32 sMonFront_ChandelureMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/chandelure_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ChandelureMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/chandelure_mega.png", ".gbapal");
+static const u32 sMonFront_GolurkMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/golurk_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GolurkMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/golurk_mega.png", ".gbapal");
+static const u32 sMonFront_ChesnaughtMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/chesnaught_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ChesnaughtMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/chesnaught_mega.png", ".gbapal");
+static const u32 sMonFront_DelphoxMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/delphox_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_DelphoxMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/delphox_mega.png", ".gbapal");
+static const u32 sMonFront_GreninjaMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/greninja_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GreninjaMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/greninja_mega.png", ".gbapal");
+static const u32 sMonFront_PyroarMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/pyroar_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_PyroarMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/pyroar_mega.png", ".gbapal");
+static const u32 sMonFront_FloetteMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/floette_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_FloetteMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/floette_mega.png", ".gbapal");
+static const u32 sMonFront_MeowsticMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/meowstic_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_MeowsticMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/meowstic_mega.png", ".gbapal");
+static const u32 sMonFront_MalamarMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/malamar_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_MalamarMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/malamar_mega.png", ".gbapal");
+static const u32 sMonFront_BarbaracleMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/barbaracle_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_BarbaracleMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/barbaracle_mega.png", ".gbapal");
+static const u32 sMonFront_DragalgeMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/dragalge_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_DragalgeMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/dragalge_mega.png", ".gbapal");
+static const u32 sMonFront_HawluchaMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/hawlucha_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_HawluchaMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/hawlucha_mega.png", ".gbapal");
+static const u32 sMonFront_ZygardeMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/zygarde_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ZygardeMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/zygarde_mega.png", ".gbapal");
+static const u32 sMonFront_DiancieMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/diancie_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_DiancieMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/diancie_mega.png", ".gbapal");
+static const u32 sMonFront_CrabominableMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/crabominable_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_CrabominableMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/crabominable_mega.png", ".gbapal");
+static const u32 sMonFront_GolisopodMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/golisopod_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GolisopodMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/golisopod_mega.png", ".gbapal");
+static const u32 sMonFront_DrampaMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/drampa_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_DrampaMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/drampa_mega.png", ".gbapal");
+static const u32 sMonFront_MagearnaMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/magearna_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_MagearnaMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/magearna_mega.png", ".gbapal");
+static const u32 sMonFront_ZeraoraMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/zeraora_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ZeraoraMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/zeraora_mega.png", ".gbapal");
+static const u32 sMonFront_FalinksMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/falinks_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_FalinksMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/falinks_mega.png", ".gbapal");
+static const u32 sMonFront_ScovillainMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/scovillain_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_ScovillainMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/scovillain_mega.png", ".gbapal");
+static const u32 sMonFront_GlimmoraMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/glimmora_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_GlimmoraMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/glimmora_mega.png", ".gbapal");
+static const u32 sMonFront_TatsugiriMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/tatsugiri_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_TatsugiriMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/tatsugiri_mega.png", ".gbapal");
+static const u32 sMonFront_BaxcaliburMega[] = INCGFX_U32("graphics/infinity_dungeon/fronts/baxcalibur_mega.png", ".4bpp.lz");
+static const u16 sMonFrontPal_BaxcaliburMega[] = INCGFX_U16("graphics/infinity_dungeon/fronts/baxcalibur_mega.png", ".gbapal");
 
 static const struct InfinityMonFront sMonFronts[MON_COUNT] =
 {
@@ -3249,4 +3423,96 @@ static const struct InfinityMonFront sMonFronts[MON_COUNT] =
     [MON_TAUROS_PALDEA_BLAZE] = {sMonFront_TaurosPaldeaBlaze, sMonFrontPal_TaurosPaldeaBlaze},
     [MON_TAUROS_PALDEA_AQUA] = {sMonFront_TaurosPaldeaAqua, sMonFrontPal_TaurosPaldeaAqua},
     [MON_WOOPER_PALDEA] = {sMonFront_WooperPaldea, sMonFrontPal_WooperPaldea},
+};
+
+// In the order of sMegas
+static const struct InfinityMonFront sMegaFronts[ARRAY_COUNT(sMegas)] =
+{
+    {sMonFront_VenusaurMega, sMonFrontPal_VenusaurMega},
+    {sMonFront_CharizardMega, sMonFrontPal_CharizardMega},
+    {sMonFront_BlastoiseMega, sMonFrontPal_BlastoiseMega},
+    {sMonFront_BeedrillMega, sMonFrontPal_BeedrillMega},
+    {sMonFront_PidgeotMega, sMonFrontPal_PidgeotMega},
+    {sMonFront_RaichuMega, sMonFrontPal_RaichuMega},
+    {sMonFront_ClefableMega, sMonFrontPal_ClefableMega},
+    {sMonFront_AlakazamMega, sMonFrontPal_AlakazamMega},
+    {sMonFront_VictreebelMega, sMonFrontPal_VictreebelMega},
+    {sMonFront_SlowbroMega, sMonFrontPal_SlowbroMega},
+    {sMonFront_GengarMega, sMonFrontPal_GengarMega},
+    {sMonFront_KangaskhanMega, sMonFrontPal_KangaskhanMega},
+    {sMonFront_StarmieMega, sMonFrontPal_StarmieMega},
+    {sMonFront_PinsirMega, sMonFrontPal_PinsirMega},
+    {sMonFront_GyaradosMega, sMonFrontPal_GyaradosMega},
+    {sMonFront_AerodactylMega, sMonFrontPal_AerodactylMega},
+    {sMonFront_DragoniteMega, sMonFrontPal_DragoniteMega},
+    {sMonFront_MewtwoMega, sMonFrontPal_MewtwoMega},
+    {sMonFront_MeganiumMega, sMonFrontPal_MeganiumMega},
+    {sMonFront_FeraligatrMega, sMonFrontPal_FeraligatrMega},
+    {sMonFront_AmpharosMega, sMonFrontPal_AmpharosMega},
+    {sMonFront_SteelixMega, sMonFrontPal_SteelixMega},
+    {sMonFront_ScizorMega, sMonFrontPal_ScizorMega},
+    {sMonFront_HeracrossMega, sMonFrontPal_HeracrossMega},
+    {sMonFront_SkarmoryMega, sMonFrontPal_SkarmoryMega},
+    {sMonFront_HoundoomMega, sMonFrontPal_HoundoomMega},
+    {sMonFront_TyranitarMega, sMonFrontPal_TyranitarMega},
+    {sMonFront_SceptileMega, sMonFrontPal_SceptileMega},
+    {sMonFront_BlazikenMega, sMonFrontPal_BlazikenMega},
+    {sMonFront_SwampertMega, sMonFrontPal_SwampertMega},
+    {sMonFront_GardevoirMega, sMonFrontPal_GardevoirMega},
+    {sMonFront_SableyeMega, sMonFrontPal_SableyeMega},
+    {sMonFront_MawileMega, sMonFrontPal_MawileMega},
+    {sMonFront_AggronMega, sMonFrontPal_AggronMega},
+    {sMonFront_MedichamMega, sMonFrontPal_MedichamMega},
+    {sMonFront_ManectricMega, sMonFrontPal_ManectricMega},
+    {sMonFront_SharpedoMega, sMonFrontPal_SharpedoMega},
+    {sMonFront_CameruptMega, sMonFrontPal_CameruptMega},
+    {sMonFront_AltariaMega, sMonFrontPal_AltariaMega},
+    {sMonFront_BanetteMega, sMonFrontPal_BanetteMega},
+    {sMonFront_ChimechoMega, sMonFrontPal_ChimechoMega},
+    {sMonFront_AbsolMega, sMonFrontPal_AbsolMega},
+    {sMonFront_GlalieMega, sMonFrontPal_GlalieMega},
+    {sMonFront_SalamenceMega, sMonFrontPal_SalamenceMega},
+    {sMonFront_MetagrossMega, sMonFrontPal_MetagrossMega},
+    {sMonFront_LatiasMega, sMonFrontPal_LatiasMega},
+    {sMonFront_LatiosMega, sMonFrontPal_LatiosMega},
+    {sMonFront_RayquazaMega, sMonFrontPal_RayquazaMega},
+    {sMonFront_StaraptorMega, sMonFrontPal_StaraptorMega},
+    {sMonFront_LopunnyMega, sMonFrontPal_LopunnyMega},
+    {sMonFront_GarchompMega, sMonFrontPal_GarchompMega},
+    {sMonFront_LucarioMega, sMonFrontPal_LucarioMega},
+    {sMonFront_AbomasnowMega, sMonFrontPal_AbomasnowMega},
+    {sMonFront_GalladeMega, sMonFrontPal_GalladeMega},
+    {sMonFront_FroslassMega, sMonFrontPal_FroslassMega},
+    {sMonFront_HeatranMega, sMonFrontPal_HeatranMega},
+    {sMonFront_DarkraiMega, sMonFrontPal_DarkraiMega},
+    {sMonFront_EmboarMega, sMonFrontPal_EmboarMega},
+    {sMonFront_ExcadrillMega, sMonFrontPal_ExcadrillMega},
+    {sMonFront_AudinoMega, sMonFrontPal_AudinoMega},
+    {sMonFront_ScolipedeMega, sMonFrontPal_ScolipedeMega},
+    {sMonFront_ScraftyMega, sMonFrontPal_ScraftyMega},
+    {sMonFront_EelektrossMega, sMonFrontPal_EelektrossMega},
+    {sMonFront_ChandelureMega, sMonFrontPal_ChandelureMega},
+    {sMonFront_GolurkMega, sMonFrontPal_GolurkMega},
+    {sMonFront_ChesnaughtMega, sMonFrontPal_ChesnaughtMega},
+    {sMonFront_DelphoxMega, sMonFrontPal_DelphoxMega},
+    {sMonFront_GreninjaMega, sMonFrontPal_GreninjaMega},
+    {sMonFront_PyroarMega, sMonFrontPal_PyroarMega},
+    {sMonFront_FloetteMega, sMonFrontPal_FloetteMega},
+    {sMonFront_MeowsticMega, sMonFrontPal_MeowsticMega},
+    {sMonFront_MalamarMega, sMonFrontPal_MalamarMega},
+    {sMonFront_BarbaracleMega, sMonFrontPal_BarbaracleMega},
+    {sMonFront_DragalgeMega, sMonFrontPal_DragalgeMega},
+    {sMonFront_HawluchaMega, sMonFrontPal_HawluchaMega},
+    {sMonFront_ZygardeMega, sMonFrontPal_ZygardeMega},
+    {sMonFront_DiancieMega, sMonFrontPal_DiancieMega},
+    {sMonFront_CrabominableMega, sMonFrontPal_CrabominableMega},
+    {sMonFront_GolisopodMega, sMonFrontPal_GolisopodMega},
+    {sMonFront_DrampaMega, sMonFrontPal_DrampaMega},
+    {sMonFront_MagearnaMega, sMonFrontPal_MagearnaMega},
+    {sMonFront_ZeraoraMega, sMonFrontPal_ZeraoraMega},
+    {sMonFront_FalinksMega, sMonFrontPal_FalinksMega},
+    {sMonFront_ScovillainMega, sMonFrontPal_ScovillainMega},
+    {sMonFront_GlimmoraMega, sMonFrontPal_GlimmoraMega},
+    {sMonFront_TatsugiriMega, sMonFrontPal_TatsugiriMega},
+    {sMonFront_BaxcaliburMega, sMonFrontPal_BaxcaliburMega},
 };

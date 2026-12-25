@@ -198,33 +198,6 @@ u8 LoadInfinityShinyPalette(u16 tag, u8 iconPalette, u32 tier)
     return LoadColors(tag, colors);
 }
 
-// Loads the large picture and its colors, or replaces those that are there with this tag. tier is 0 if the
-// Pokémon is not shiny. The buffer has MON_FRONT_SIZE bytes and must stay until the next VBlank.
-void LoadInfinityMonFront(u16 tag, u16 mon, u32 tier, u8 *buffer)
-{
-    const struct InfinityMonFront *front = &sMonFronts[mon];
-    u16 tileStart = GetSpriteTileStartByTag(tag);
-    struct SpriteSheet sheet;
-    u16 colors[16];
-    u32 i;
-
-    LZ77UnCompWram(front->pic, buffer);
-    if (tileStart == 0xFFFF)
-    {
-        sheet.data = buffer;
-        sheet.size = MON_FRONT_SIZE;
-        sheet.tag = tag;
-        LoadSpriteSheet(&sheet);
-    }
-    else
-    {
-        RequestDma3Copy(buffer, (u8 *)OBJ_VRAM0 + tileStart * TILE_SIZE_4BPP, MON_FRONT_SIZE, 1);
-    }
-    for (i = 0; i < ARRAY_COUNT(colors); i++)
-        colors[i] = GetShinyColor(front->palette[i], tier);
-    LoadColors(tag, colors);
-}
-
 #define NO_HUE 255 // Gray
 #define OUTLINE_BRIGHTNESS 11 // Outlines are darker than this
 
@@ -267,6 +240,7 @@ static u16 TintColor(u16 color, u16 main, u16 target)
 // The colors of a fusion. Only one exists at a time.
 static EWRAM_DATA u16 sFusionColors[16] = {0};
 
+#define ICON_SIZE (2 * 32 * 32 / 2) // Both frames
 #define FUSION_GROUPS 3 // Groups of colors that the fusion takes from the partner
 
 struct ColorGroup
@@ -276,17 +250,16 @@ struct ColorGroup
     u16 members; // One bit for each color
 };
 
-// The colors of an icon, grouped by hue, the biggest groups first. Outlines and small details are left out.
-static u32 FindColorGroups(const u32 *icon, const u16 *colors, struct ColorGroup *groups)
+// The colors of a picture, grouped by hue, the biggest groups first. Outlines and small details are left out.
+static u32 FindColorGroups(const u8 *bytes, u32 size, const u16 *colors, struct ColorGroup *groups)
 {
-    const u8 *bytes = (const u8 *)icon;
     u16 counts[16] = {0};
     struct ColorGroup swap;
     u32 i, j, hue, weight;
     u32 total = 0;
     u32 count = 0;
 
-    for (i = 0; i < 2 * 32 * 32 / 2; i++)
+    for (i = 0; i < size; i++)
     {
         counts[bytes[i] & 15]++;
         counts[bytes[i] >> 4]++;
@@ -327,9 +300,8 @@ static u32 FindColorGroups(const u32 *icon, const u16 *colors, struct ColorGroup
 
 // The fusion keeps the whole shape of the main part. Its biggest groups of colors take on those of the
 // partner, the biggest one the biggest one.
-void MakeInfinityFusionColors(const struct InfinityMon *shape, const struct InfinityMon *colorSource)
+static void MixFusionColors(u16 *result, const u8 *shape, u32 size, const u16 *own, const struct InfinityMon *colorSource)
 {
-    const u16 *own = sMonPalettes[shape->iconPalette];
     const u16 *other = sMonPalettes[colorSource->iconPalette];
     struct ColorGroup groups[15];
     struct ColorGroup otherGroups[15];
@@ -337,9 +309,9 @@ void MakeInfinityFusionColors(const struct InfinityMon *shape, const struct Infi
     u16 target;
 
     for (i = 0; i < 16; i++)
-        sFusionColors[i] = own[i];
-    count = FindColorGroups(shape->icon, own, groups);
-    otherCount = FindColorGroups(colorSource->icon, other, otherGroups);
+        result[i] = own[i];
+    count = FindColorGroups(shape, size, own, groups);
+    otherCount = FindColorGroups((const u8 *)colorSource->icon, ICON_SIZE, other, otherGroups);
     if (otherCount == 0)
         return;
     for (i = 0; i < count; i++)
@@ -348,9 +320,53 @@ void MakeInfinityFusionColors(const struct InfinityMon *shape, const struct Infi
         for (j = 1; j < 16; j++)
         {
             if (groups[i].members & (1 << j))
-                sFusionColors[j] = TintColor(own[j], own[groups[i].main], target);
+                result[j] = TintColor(own[j], own[groups[i].main], target);
         }
     }
+}
+
+void MakeInfinityFusionColors(const struct InfinityMon *shape, const struct InfinityMon *colorSource)
+{
+    MixFusionColors(sFusionColors, (const u8 *)shape->icon, ICON_SIZE, sMonPalettes[shape->iconPalette], colorSource);
+}
+
+// Unpacks the large picture into the buffer with MON_FRONT_SIZE bytes, and works out its 16 colors.
+// colorSource is the partner of a fusion that gives the colors, or NULL.
+void MakeInfinityFront(u8 *buffer, u16 *colors, u16 body, bool32 mega, const struct InfinityMon *colorSource, u32 tier)
+{
+    const struct InfinityMega *values = mega ? FindMega(body) : NULL;
+    const struct InfinityMonFront *front = values != NULL ? &sMegaFronts[values - sMegas] : &sMonFronts[body];
+    u16 mixed[16];
+    u32 i;
+
+    LZ77UnCompWram(front->pic, buffer);
+    if (colorSource != NULL)
+        MixFusionColors(mixed, buffer, MON_FRONT_SIZE / 2, front->palette, colorSource);
+    for (i = 0; i < 16; i++)
+        colors[i] = GetShinyColor(colorSource != NULL ? mixed[i] : front->palette[i], tier);
+}
+
+// Loads the large picture and its colors, or replaces those that are there with this tag. tier is 0 if the
+// Pokémon is not shiny. The buffer has MON_FRONT_SIZE bytes and must stay until the next VBlank.
+void LoadInfinityMonFront(u16 tag, u16 mon, u32 tier, u8 *buffer)
+{
+    u16 tileStart = GetSpriteTileStartByTag(tag);
+    struct SpriteSheet sheet;
+    u16 colors[16];
+
+    MakeInfinityFront(buffer, colors, mon, FALSE, NULL, tier);
+    if (tileStart == 0xFFFF)
+    {
+        sheet.data = buffer;
+        sheet.size = MON_FRONT_SIZE;
+        sheet.tag = tag;
+        LoadSpriteSheet(&sheet);
+    }
+    else
+    {
+        RequestDma3Copy(buffer, (u8 *)OBJ_VRAM0 + tileStart * TILE_SIZE_4BPP, MON_FRONT_SIZE, 1);
+    }
+    LoadColors(tag, colors);
 }
 
 // The colors that MakeInfinityFusionColors chose, as shiny as the player.
@@ -364,14 +380,12 @@ u8 LoadInfinityFusionPalette(u16 tag, u32 shinyTier)
     return LoadColors(tag, colors);
 }
 
-// Takes the sprite palette with the number source, and makes it look like a crystal of the target color.
-u8 LoadInfinityTeraPalette(u16 tag, u8 source, u16 target)
+// Makes 16 colors look like a crystal of the target color. Both can be the same array.
+void MakeInfinityTeraColors(u16 *colors, const u16 *original, u16 target)
 {
-    const u16 *original = &gPlttBufferUnfaded[OBJ_PLTT_ID(source)];
-    u16 colors[16];
     u32 i, light, red, green, blue;
 
-    for (i = 0; i < ARRAY_COUNT(colors); i++)
+    for (i = 0; i < 16; i++)
     {
         light = GetBrightness(original[i]);
         if (light < 16)
@@ -388,6 +402,14 @@ u8 LoadInfinityTeraPalette(u16 tag, u8 source, u16 target)
         }
         colors[i] = RGB((red * 3 + RED(original[i])) / 4, (green * 3 + GREEN(original[i])) / 4, (blue * 3 + BLUE(original[i])) / 4);
     }
+}
+
+// Takes the sprite palette with the number source.
+u8 LoadInfinityTeraPalette(u16 tag, u8 source, u16 target)
+{
+    u16 colors[16];
+
+    MakeInfinityTeraColors(colors, &gPlttBufferUnfaded[OBJ_PLTT_ID(source)], target);
     return LoadColors(tag, colors);
 }
 

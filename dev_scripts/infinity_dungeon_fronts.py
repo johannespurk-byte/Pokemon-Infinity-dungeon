@@ -43,10 +43,12 @@ def main():
 
     text = open(f"{ROOT}/include/constants/infinity_mons.h", encoding="utf-8").read()
     names = [n for n, v in re.findall(r"#define MON_(\w+) (\d+)\n", text) if n not in ("NONE", "COUNT")]
+    icons = open(f"{ROOT}/src/data/infinity_mons/icons.h", encoding="utf-8").read()
+    megas = [n + "_MEGA" for n in re.findall(r"^    \{MON_(\w+), ", icons, re.M)]
     shutil.rmtree(f"{ROOT}/{FRONTS}", ignore_errors=True)
     os.makedirs(f"{ROOT}/{FRONTS}")
-    pictures = table = ""
-    for name in names:
+    pictures = table = mega_table = ""
+    for name in names + megas:
         folder = folders.get(read_pixels(f"{ROOT}/{ICONS}/{name.lower()}.png"))
         if folder is None:
             sys.exit(f"no icon like that of {name} in the other project")
@@ -61,13 +63,18 @@ def main():
         image.save(f"{ROOT}/{path}", bits=4)
         pictures += f'static const u32 sMonFront_{camel(name)}[] = INCGFX_U32("{path}", ".4bpp.lz");\n'
         pictures += f'static const u16 sMonFrontPal_{camel(name)}[] = INCGFX_U16("{path}", ".gbapal");\n'
-        table += f"    [MON_{name}] = {{sMonFront_{camel(name)}, sMonFrontPal_{camel(name)}}},\n"
+        entry = f"{{sMonFront_{camel(name)}, sMonFrontPal_{camel(name)}}},\n"
+        if name in megas:
+            mega_table += "    " + entry
+        else:
+            table += f"    [MON_{name}] = " + entry
     first = camel(names[0])
     with open(f"{ROOT}/src/data/infinity_mons/fronts.h", "w", encoding="utf-8", newline="\n") as f:
         f.write("// Written by dev_scripts/infinity_dungeon_fronts.py. Do not edit by hand.\n" + pictures
                 + "\nstatic const struct InfinityMonFront sMonFronts[MON_COUNT] =\n{\n"
-                + f"    [MON_NONE] = {{sMonFront_{first}, sMonFrontPal_{first}}},\n" + table + "};\n")
-    print(len(names), "pictures")
+                + f"    [MON_NONE] = {{sMonFront_{first}, sMonFrontPal_{first}}},\n" + table + "};\n"
+                + "\n// In the order of sMegas\nstatic const struct InfinityMonFront sMegaFronts[ARRAY_COUNT(sMegas)] =\n{\n" + mega_table + "};\n")
+    print(len(names), "pictures and", len(megas), "of mega evolutions")
 
 
 if __name__ == "__main__":

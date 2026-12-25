@@ -290,6 +290,7 @@ enum {
     WIN_CHALLENGE = WIN_BANNER, // Only the challenge screen has it
     WIN_MENU_ITEMS = WIN_BANNER, // Only the main menu has them, one per item
     WIN_OPTIONS = WIN_BANNER,    // Only the options and the records have it
+    WIN_SHINIES = WIN_BANNER,    // Only the starter select has it
 };
 
 // What can happen instead of finding something in a chest
@@ -780,6 +781,9 @@ struct Dungeon
     bool8 fusionSwap;   // In the preview of a fusion, and which part is kept when splitting one
     bool8 confirmSplit;
     u8 pauseSpriteId;   // The picture in the pause menu
+    bool8 pauseFront;   // It is the large one, and not the icon
+    u8 pausePalette;    // The number of the palette that it borrows
+    u16 pauseColors[16]; // What was in there
     u8 pauseTeraType;   // The tera type when the pause began
     u8 trapSlow;        // Less speed in percent, from traps, until the next floor
     u8 trapWeak;        // Less attack in percent, the same
@@ -2195,6 +2199,10 @@ static const struct WindowTemplate sStarterWindows[] =
         .bg = 0, .tilemapLeft = 0, .tilemapTop = 15, .width = 30, .height = 5,
         .paletteNum = PAL_TEXT, .baseBlock = 61,
     },
+    [WIN_SHINIES] = { // Below the large picture
+        .bg = 0, .tilemapLeft = 21, .tilemapTop = 13, .width = 9, .height = 2,
+        .paletteNum = PAL_TEXT, .baseBlock = 211,
+    },
     DUMMY_WIN_TEMPLATE,
 };
 
@@ -2379,7 +2387,13 @@ static const union AnimCmd sAnim_Front[] =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_Front[] = {sAnim_Front};
+static const union AnimCmd sAnim_FrontStill[] =
+{
+    ANIMCMD_FRAME(0, 60),
+    ANIMCMD_JUMP(0),
+};
+
+static const union AnimCmd *const sAnims_Front[] = {sAnim_Front, sAnim_FrontStill};
 
 static const struct SpriteTemplate sFrontTemplate =
 {
@@ -2899,15 +2913,31 @@ static u8 CreateDexIcon(u16 species, s16 x, s16 y)
     return spriteId;
 }
 
+#define ICONS_LEFT  16 // Of the starter select and the Pokédex
+#define ICONS_WIDTH 28 // Leaves room for the large picture on the right
+#define FRONT_X     206
+#define FRONT_Y     68
+
+// Replaces the large picture. Caught shiny Pokémon have the colors of their tier.
+static void ShowFront(u16 species)
+{
+    LoadInfinityMonFront(TAG_FRONT, species, GetCaughtTier(species), sFrontBuffer);
+    StartSpriteAnim(&gSprites[sFrontSpriteId], 0);
+}
+
+// Must come before the icons, as those of shiny Pokémon can take all palettes that are left.
+static void CreateFront(u16 species)
+{
+    sFrontBuffer = Alloc(MON_FRONT_SIZE); // SetUpScreen of the next screen frees it
+    LoadInfinityMonFront(TAG_FRONT, species, GetCaughtTier(species), sFrontBuffer);
+    sFrontSpriteId = CreateSprite(&sFrontTemplate, FRONT_X, FRONT_Y, 2);
+}
+
 // ---------------------------------------------------------------------------
 // Starter select
 // ---------------------------------------------------------------------------
 
 #define STARTER_COLUMNS 6
-#define STARTER_LEFT    16
-#define STARTER_WIDTH   28 // Leaves room for the large picture on the right
-#define STARTER_FRONT_X 206
-#define STARTER_FRONT_Y 68
 
 static bool32 HasType(u16 species, u8 type)
 {
@@ -3211,16 +3241,16 @@ static bool32 FindStarterKit(u32 pos, u8 *kit, struct StarterMoves *moves)
 // The number of caught shiny Pokémon, and whether there is more to see above or below
 static void PrintShinyCount(void)
 {
-    u8 *str;
-
     if (sShinyCount == 0)
         return;
-    str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_Shinies), sShinyCount, STR_CONV_MODE_LEFT_ALIGN, 4);
-    Print(WIN_BOTTOM, 168, 26, sTextYellow, gStringVar4);
+    FillWindowPixelBuffer(WIN_SHINIES, PIXEL_FILL(COL_CLEAR));
+    ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_Shinies), sShinyCount, STR_CONV_MODE_LEFT_ALIGN, 4);
+    Print(WIN_SHINIES, 22, 1, sTextYellow, gStringVar4);
     if (sStarterTop != 0)
-        Print(WIN_BOTTOM, 148, 26, sTextYellow, sText_ArrowUp);
+        Print(WIN_SHINIES, 2, 1, sTextYellow, sText_ArrowUp);
     if (sStarterTop + MAX_STARTERS < sStarterCount + sShinyCount)
-        Print(WIN_BOTTOM, 157, 26, sTextYellow, sText_ArrowDown);
+        Print(WIN_SHINIES, 11, 1, sTextYellow, sText_ArrowDown);
+    CopyWindowToVram(WIN_SHINIES, COPYWIN_GFX);
 }
 
 // The last evolution that the seed leads to
@@ -3337,27 +3367,8 @@ static void MoveStarterCursor(void)
 {
     struct Sprite *sprite = &gSprites[sCursorSpriteId];
 
-    sprite->x = STARTER_LEFT + (sCursorPos % STARTER_COLUMNS) * STARTER_WIDTH;
+    sprite->x = ICONS_LEFT + (sCursorPos % STARTER_COLUMNS) * ICONS_WIDTH;
     sprite->y = 34 + ((sCursorPos - sStarterTop) / STARTER_COLUMNS) * 32;
-}
-
-// The large picture of the Pokémon under the cursor. Caught shiny ones have the colors of their tier.
-static void ShowStarterFront(void)
-{
-    u16 species = GetStarterChoice(sCursorPos);
-
-    LoadInfinityMonFront(TAG_FRONT, species, GetCaughtTier(species), sFrontBuffer);
-    StartSpriteAnim(&gSprites[sFrontSpriteId], 0);
-}
-
-// Must come before the icons, as those of shiny Pokémon can take all palettes that are left.
-static void CreateStarterFront(void)
-{
-    u16 species = GetStarterChoice(sCursorPos);
-
-    sFrontBuffer = Alloc(MON_FRONT_SIZE); // SetUpScreen of the next screen frees it
-    LoadInfinityMonFront(TAG_FRONT, species, GetCaughtTier(species), sFrontBuffer);
-    sFrontSpriteId = CreateSprite(&sFrontTemplate, STARTER_FRONT_X, STARTER_FRONT_Y, 2);
 }
 
 static void CreateStarterIcons(void)
@@ -3373,7 +3384,7 @@ static void CreateStarterIcons(void)
         if (sStarterTop + i >= sStarterCount + sShinyCount)
             continue;
         species = GetStarterChoice(sStarterTop + i);
-        x = STARTER_LEFT + (i % STARTER_COLUMNS) * STARTER_WIDTH;
+        x = ICONS_LEFT + (i % STARTER_COLUMNS) * ICONS_WIDTH;
         y = 32 + (i / STARTER_COLUMNS) * 32;
         sStarterSpriteIds[i] = CreateDexIcon(species, x, y);
         if (IsInDex(DEX_SHINY, species))
@@ -3552,7 +3563,7 @@ static void CB2_InitStarterSelect(void)
     ScrollStarters();
 
     FreeDungeonPalettes();
-    CreateStarterFront();
+    CreateFront(GetStarterChoice(sCursorPos));
     CreateStarterIcons();
     sCursorSpriteId = CreateSprite(&sCursorTemplate, 0, 0, 0);
     MoveStarterCursor();
@@ -3572,6 +3583,8 @@ static void CB2_InitStarterSelect(void)
     PutWindowTilemap(WIN_TOP);
     PutWindowTilemap(WIN_BOTTOM);
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
+    if (sShinyCount != 0)
+        PutWindowTilemap(WIN_SHINIES);
     DrawStarterInfo();
     CopyBgTilemapBufferToVram(0);
 
@@ -3652,7 +3665,7 @@ static void CB2_StarterSelect(void)
                 CreateStarterIcons();
             }
             MoveStarterCursor();
-            ShowStarterFront();
+            ShowFront(GetStarterChoice(sCursorPos));
             DrawStarterInfo();
         }
         else if (JOY_NEW(SELECT_BUTTON))
@@ -4451,14 +4464,14 @@ static void CreateDexIcons(void)
         sDexStarIds[i] = MAX_SPRITES;
         if (species > DEX_COUNT)
             continue;
-        x = 20 + (i % STARTER_COLUMNS) * 40;
+        x = ICONS_LEFT + (i % STARTER_COLUMNS) * ICONS_WIDTH;
         y = 32 + (i / STARTER_COLUMNS) * 32;
         sStarterSpriteIds[i] = CreateDexIcon(species, x, y);
         if (!IsInDex(DEX_SEEN, species))
             gSprites[sStarterSpriteIds[i]].oam.paletteNum = IndexOfSpritePaletteTag(TAG_SILHOUETTE);
         if (IsInDex(DEX_OWNED, species))
         {
-            sDexStarIds[i] = CreateSprite(&sStatusTemplate, x + 14, y - 8, 0);
+            sDexStarIds[i] = CreateSprite(&sStatusTemplate, x + 11, y - 8, 0);
             gSprites[sDexStarIds[i]].oam.tileNum += IsInDex(DEX_SHINY, species) ? ICON_SHINY + GetCaughtTier(species) - 1 : ICON_TEAM;
         }
     }
@@ -4580,8 +4593,14 @@ static void MoveDexCursor(void)
 {
     struct Sprite *sprite = &gSprites[sCursorSpriteId];
 
-    sprite->x = 20 + ((sDexPos - sDexTop) % STARTER_COLUMNS) * 40;
+    sprite->x = ICONS_LEFT + ((sDexPos - sDexTop) % STARTER_COLUMNS) * ICONS_WIDTH;
     sprite->y = 34 + ((sDexPos - sDexTop) / STARTER_COLUMNS) * 32;
+}
+
+// Those that were not seen yet are only a shadow, like their icons.
+static void ColorDexFront(void)
+{
+    gSprites[sFrontSpriteId].oam.paletteNum = IndexOfSpritePaletteTag(IsInDex(DEX_SEEN, sDexPos + 1) ? TAG_FRONT : TAG_SILHOUETTE);
 }
 
 static void SetDexPos(u32 pos)
@@ -4600,6 +4619,8 @@ static void SetDexPos(u32 pos)
         CreateDexIcons();
     }
     MoveDexCursor();
+    ShowFront(sDexPos + 1);
+    ColorDexFront();
     DrawDexInfo();
 }
 
@@ -4681,6 +4702,8 @@ static void CB2_InitDex(void)
     sEvolutionSeed = Random();
     FreeDungeonPalettes();
     LoadSpritePalette(&sSilhouettePalette);
+    CreateFront(sDexPos + 1);
+    ColorDexFront();
     CreateDexIcons();
     sCursorSpriteId = CreateSprite(&sCursorTemplate, 0, 0, 0);
     MoveDexCursor();
@@ -11026,12 +11049,83 @@ static void DrawPauseHelp(void)
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
 
-// Twice as large as the Pokémon on the floor, and in front of the window
+// A palette that no sprite uses right now. Returns 16 if there is none.
+static u32 FindIdlePalette(void)
+{
+    u32 used = 0;
+    u32 i;
+
+    for (i = 0; i < MAX_SPRITES; i++)
+    {
+        if (gSprites[i].inUse)
+            used |= 1 << gSprites[i].oam.paletteNum;
+    }
+    for (i = 0; i < 16 && (used >> i) & 1; i++)
+        ;
+    return i;
+}
+
+// The large picture with the colors of the player. FALSE if there is no room for it, as the floor is still loaded.
+static bool32 CreatePauseFront(void)
+{
+    struct Dungeon *d = sDungeon;
+    u16 body = sRunExtra.fusionMain ? sRunExtra.fusion : sRun.species;
+    u32 palette = FindIdlePalette();
+    struct InfinityMon colorSource;
+    struct SpriteSheet sheet;
+    u16 colors[16];
+    u8 *buffer;
+    bool32 still = FALSE;
+
+    if (palette == 16)
+        return FALSE;
+    buffer = Alloc(MON_FRONT_SIZE);
+    if (buffer == NULL)
+        return FALSE;
+    if (sRunExtra.fusion != MON_NONE)
+        GetPlayerPart(&colorSource, sRunExtra.fusionMain ? sRun.species : sRunExtra.fusion);
+    MakeInfinityFront(buffer, colors, body, sRunExtra.mega && body == GetMegaTarget(),
+                      sRunExtra.fusion != MON_NONE ? &colorSource : NULL, GetPlayerTier());
+    if (sRunExtra.tera)
+        MakeInfinityTeraColors(colors, colors, sTeraColors[sRunExtra.teraType - 1]);
+
+    sheet.data = buffer;
+    sheet.size = MON_FRONT_SIZE;
+    sheet.tag = TAG_FRONT;
+    LoadSpriteSheet(&sheet);
+    if (GetSpriteTileStartByTag(TAG_FRONT) == 0xFFFF) // Then at least the first frame
+    {
+        still = TRUE;
+        sheet.size = MON_FRONT_SIZE / 2;
+        LoadSpriteSheet(&sheet);
+    }
+    Free(buffer);
+    if (GetSpriteTileStartByTag(TAG_FRONT) == 0xFFFF)
+        return FALSE;
+    d->pauseSpriteId = CreateSprite(&sFrontTemplate, 16 + 38, 24 + 46, 0);
+    if (d->pauseSpriteId == MAX_SPRITES)
+    {
+        FreeSpriteTilesByTag(TAG_FRONT);
+        return FALSE;
+    }
+    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(palette)], d->pauseColors, sizeof(d->pauseColors));
+    LoadPalette(colors, OBJ_PLTT_ID(palette), PLTT_SIZE_4BPP);
+    d->pausePalette = palette;
+    gSprites[d->pauseSpriteId].oam.priority = 0;
+    gSprites[d->pauseSpriteId].oam.paletteNum = palette;
+    StartSpriteAnim(&gSprites[d->pauseSpriteId], still);
+    return TRUE;
+}
+
+// In front of the window. If there is no room for the large picture, the icon in twice its size
 static void CreatePausePicture(void)
 {
     struct Dungeon *d = sDungeon;
     struct Sprite *sprite;
 
+    d->pauseFront = CreatePauseFront();
+    if (d->pauseFront)
+        return;
     d->pauseSpriteId = CreateInfinityMonIcon(MON_PLAYER, SpriteCallbackDummy, 16 + 38, 24 + 46, 0);
     if (d->pauseSpriteId == MAX_SPRITES)
         return;
@@ -11050,8 +11144,17 @@ static void DestroyPausePicture(void)
 
     if (d->pauseSpriteId == MAX_SPRITES)
         return;
-    FreeSpriteOamMatrix(&gSprites[d->pauseSpriteId]);
-    FreeAndDestroyMonIconSprite(&gSprites[d->pauseSpriteId]);
+    if (d->pauseFront)
+    {
+        DestroySprite(&gSprites[d->pauseSpriteId]);
+        FreeSpriteTilesByTag(TAG_FRONT);
+        LoadPalette(d->pauseColors, OBJ_PLTT_ID(d->pausePalette), PLTT_SIZE_4BPP);
+    }
+    else
+    {
+        FreeSpriteOamMatrix(&gSprites[d->pauseSpriteId]);
+        FreeAndDestroyMonIconSprite(&gSprites[d->pauseSpriteId]);
+    }
     d->pauseSpriteId = MAX_SPRITES;
 }
 
@@ -11132,7 +11235,7 @@ static void ToggleTera(void)
 
 static void UpdatePause(void)
 {
-    if (sDungeon->pauseSpriteId != MAX_SPRITES)
+    if (sDungeon->pauseSpriteId != MAX_SPRITES && !sDungeon->pauseFront)
         UpdateMonIconFrame(&gSprites[sDungeon->pauseSpriteId]);
     if (JOY_NEW(START_BUTTON))
     {
