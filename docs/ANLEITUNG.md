@@ -456,6 +456,10 @@ Totem-, Mega- und legendäre Pokémon, Fusionen und Bosse sind zusätzlich 50 bi
 
 Jeder Bonus bringt dir also mehr, als er den Gegnern gibt. Deine Begleiter bekommen deine Boni ebenfalls. KP und Tempo der Gegner gelten ab der nächsten Etage, Angriff und Verteidigung sofort. Die Mega-Entwicklung macht die Gegner zusätzlich 20 % stärker bei KP und Angriff.
 
+Vor dem Kampf stellt sich der Boss groß vor, mit Level, Typen und Fähigkeit. Solange bewegt sich niemand. Nach gut drei Sekunden oder mit A, B oder START geht es los.
+
+![Der Endboss stellt sich vor](images/bossankuendigung.png)
+
 ![Bosskampf](images/boss.png)
 
 Die 22 Bosse der Reihe nach: Lunastein, Sonnfel, Starmie, Bronzong, Metagross, Megalon, Jirachi, Magnezone, Maritellit, Deoxys, Anego, Pixi, Mewtu, Palkia, Dialga, Kaguron, Lunala, Solgaleo, Giratina, Rayquaza, Necrozma, Endynalos. Danach beginnt die Reihe von vorn. Im Normalmodus kommt auf den Etagen 10 bis 40 jeder zweite Boss der Reihe (Lunastein, Starmie, Metagross, Jirachi), und Endynalos ist der Boss auf Etage 50.

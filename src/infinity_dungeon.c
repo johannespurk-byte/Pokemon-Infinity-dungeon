@@ -277,6 +277,7 @@ enum {
     PHASE_CHOICE, // Picking an attack
     PHASE_HELPER, // Picking the helper in the rest area
     PHASE_SHOP,
+    PHASE_BOSS_INTRO, // Nobody moves while the picture of the boss is shown
 };
 
 enum {
@@ -780,7 +781,7 @@ struct Dungeon
     bool8 confirmFusion;
     bool8 fusionSwap;   // In the preview of a fusion, and which part is kept when splitting one
     bool8 confirmSplit;
-    u8 pauseSpriteId;   // The picture in the pause menu
+    u8 pauseSpriteId;   // The picture in the pause menu or of the boss
     bool8 pauseFront;   // It is the large one, and not the icon
     u8 pausePalette;    // The number of the palette that it borrows
     u16 pauseColors[16]; // What was in there
@@ -1423,6 +1424,8 @@ static const u8 sText_CaveAhead[] = _("Höhle voraus");
 static const u8 sText_PortalOpen[] = _("Das Portal ist offen!");
 static const u8 sText_FollowMarker[] = _("Folge dem Stern nach oben.");
 static const u8 sText_Boss[] = _("Bosskampf!");
+static const u8 sText_BossIntro[] = _("BOSS");
+static const u8 sText_FinalBossIntro[] = _("ENDBOSS");
 static const u8 sText_LevelUp[] = _("Levelaufstieg!");
 static const u8 sText_NewAttackA[] = _("Neue Attacke: A");
 static const u8 sText_NewAttack[] = _("Neue Attacke: B");
@@ -2392,6 +2395,15 @@ static const union AnimCmd sAnim_FrontStill[] =
     ANIMCMD_FRAME(0, 60),
     ANIMCMD_JUMP(0),
 };
+
+// Grows to twice its size
+static const union AffineAnimCmd sAffineAnim_BossFront[] =
+{
+    AFFINEANIMCMD_FRAME(0x20, 0x20, 0, 0),
+    AFFINEANIMCMD_FRAME(0x18, 0x18, 0, 20),
+    AFFINEANIMCMD_END,
+};
+static const union AffineAnimCmd *const sAffineAnims_BossFront[] = {sAffineAnim_BossFront};
 
 static const union AnimCmd *const sAnims_Front[] = {sAnim_Front, sAnim_FrontStill};
 
@@ -7331,6 +7343,176 @@ static void PlacePlayer(u32 cell)
     }
 }
 
+// A palette that no sprite uses right now. Returns 16 if there is none.
+static u32 FindIdlePalette(void)
+{
+    u32 used = 0;
+    u32 i;
+
+    for (i = 0; i < MAX_SPRITES; i++)
+    {
+        if (gSprites[i].inUse)
+            used |= 1 << gSprites[i].oam.paletteNum;
+    }
+    for (i = 0; i < 16 && (used >> i) & 1; i++)
+        ;
+    return i;
+}
+
+// Shows what MakeInfinityFront put into the buffer in front of the windows, and frees the buffer.
+// FALSE if there is no room for the picture, as the floor is still loaded.
+static bool32 CreateDungeonFront(u8 *buffer, const u16 *colors, s16 x, s16 y)
+{
+    struct Dungeon *d = sDungeon;
+    u32 palette = FindIdlePalette();
+    struct SpriteSheet sheet;
+    bool32 still = FALSE;
+
+    if (palette == 16)
+    {
+        Free(buffer);
+        return FALSE;
+    }
+    sheet.data = buffer;
+    sheet.size = MON_FRONT_SIZE;
+    sheet.tag = TAG_FRONT;
+    LoadSpriteSheet(&sheet);
+    if (GetSpriteTileStartByTag(TAG_FRONT) == 0xFFFF) // Then at least the first frame
+    {
+        still = TRUE;
+        sheet.size = MON_FRONT_SIZE / 2;
+        LoadSpriteSheet(&sheet);
+    }
+    Free(buffer);
+    if (GetSpriteTileStartByTag(TAG_FRONT) == 0xFFFF)
+        return FALSE;
+    d->pauseSpriteId = CreateSprite(&sFrontTemplate, x, y, 0);
+    if (d->pauseSpriteId == MAX_SPRITES)
+    {
+        FreeSpriteTilesByTag(TAG_FRONT);
+        return FALSE;
+    }
+    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(palette)], d->pauseColors, sizeof(d->pauseColors));
+    LoadPalette(colors, OBJ_PLTT_ID(palette), PLTT_SIZE_4BPP);
+    d->pausePalette = palette;
+    gSprites[d->pauseSpriteId].oam.priority = 0;
+    gSprites[d->pauseSpriteId].oam.paletteNum = palette;
+    StartSpriteAnim(&gSprites[d->pauseSpriteId], still);
+    return TRUE;
+}
+
+static void DestroyPausePicture(void)
+{
+    struct Dungeon *d = sDungeon;
+
+    if (d->pauseSpriteId == MAX_SPRITES)
+        return;
+    if (d->pauseFront)
+    {
+        FreeSpriteOamMatrix(&gSprites[d->pauseSpriteId]); // Only that of a boss has one
+        DestroySprite(&gSprites[d->pauseSpriteId]);
+        FreeSpriteTilesByTag(TAG_FRONT);
+        LoadPalette(d->pauseColors, OBJ_PLTT_ID(d->pausePalette), PLTT_SIZE_4BPP);
+    }
+    else
+    {
+        FreeSpriteOamMatrix(&gSprites[d->pauseSpriteId]);
+        FreeAndDestroyMonIconSprite(&gSprites[d->pauseSpriteId]);
+    }
+    d->pauseSpriteId = MAX_SPRITES;
+}
+
+#define BOSS_INTRO_FRAMES 200
+#define BOSS_INTRO_MIN    30 // Buttons that are still held from the last floor do not skip it
+
+static struct Enemy *FindBoss(void)
+{
+    u32 i;
+
+    for (i = 0; i < sDungeon->enemyCount; i++)
+    {
+        if (sDungeon->enemies[i].active && sDungeon->enemies[i].kind == KIND_BOSS)
+            return &sDungeon->enemies[i];
+    }
+    return NULL;
+}
+
+// The window of the pause, with room for the picture on the left. The bar at the bottom explains the ability.
+static void DrawBossIntro(const struct Enemy *boss)
+{
+    const struct InfinityMon *mon = &gInfinityMons[boss->species];
+    u32 ability = GetBossAbility(boss);
+    u8 *str;
+
+    CopyToWindowPixelBuffer(WIN_PAUSE, sHudPauseGfx, sizeof(sHudPauseGfx), 0);
+    ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_Floor), sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+    Print(WIN_PAUSE, 134, 8, sTextGray, gStringVar4);
+    AddTextPrinterParameterized3(WIN_PAUSE, FONT_NORMAL, 134, 20, sTextRed, TEXT_SKIP_DRAW,
+                                 IsFinalFloor() ? sText_FinalBossIntro : sText_BossIntro);
+    PrintShort(WIN_PAUSE, 134, 40, 68, sTextYellow, mon->name);
+    ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_Lv), boss->level, STR_CONV_MODE_LEFT_ALIGN, 4);
+    Print(WIN_PAUSE, 134, 52, sTextWhite, gStringVar4);
+    Print(WIN_PAUSE, 134, 68, sTextWhite, GetKitOfType(mon->types[0])->name);
+    if (mon->types[1] != mon->types[0])
+        Print(WIN_PAUSE, 134, 80, sTextWhite, GetKitOfType(mon->types[1])->name);
+    if (ability != ABILITY_COUNT)
+    {
+        PrintShort(WIN_PAUSE, 134, 98, 68, sTextGreen, sBossAbilities[ability].name);
+        CopyToWindowPixelBuffer(WIN_BOTTOM, sHudBottomGfx, sizeof(sHudBottomGfx), 0);
+        str = StringCopy(gStringVar4, sBossAbilities[ability].name);
+        str = StringCopy(str, sText_AbilityPrefix);
+        StringCopy(str, sBossAbilities[ability].description);
+        PrintShort(WIN_BOTTOM, 6, 0, 228, sTextWhite, gStringVar4);
+        CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
+    }
+    PutWindowTilemap(WIN_PAUSE);
+    CopyWindowToVram(WIN_PAUSE, COPYWIN_GFX);
+    CopyBgTilemapBufferToVram(0);
+}
+
+// After the screen has faded in. If there is no room for the picture, only the text is shown.
+static void StartBossIntro(void)
+{
+    struct Dungeon *d = sDungeon;
+    u16 species = FindBoss()->species;
+    u8 *buffer = Alloc(MON_FRONT_SIZE);
+    struct Sprite *sprite;
+    u16 colors[16];
+
+    if (buffer != NULL)
+    {
+        MakeInfinityFront(buffer, colors, species, FALSE, NULL, 0);
+        d->pauseFront = CreateDungeonFront(buffer, colors, 80, 80);
+        if (d->pauseFront)
+        {
+            sprite = &gSprites[d->pauseSpriteId];
+            sprite->oam.affineMode = ST_OAM_AFFINE_DOUBLE;
+            sprite->affineAnims = sAffineAnims_BossFront;
+            sprite->oam.matrixNum = 0;
+            InitSpriteAffineAnim(sprite);
+            if (!sprite->affineAnimBeginning) // All matrices are taken, so it keeps its size
+                sprite->oam.affineMode = ST_OAM_AFFINE_OFF;
+        }
+    }
+    PlayInfinityCry(species);
+    d->timer = BOSS_INTRO_FRAMES;
+    d->phase = PHASE_BOSS_INTRO;
+}
+
+static void UpdateBossIntro(void)
+{
+    struct Dungeon *d = sDungeon;
+
+    d->timer--;
+    if (d->timer != 0 && !(JOY_NEW(A_BUTTON | B_BUTTON | START_BUTTON) && d->timer < BOSS_INTRO_FRAMES - BOSS_INTRO_MIN))
+        return;
+    DestroyPausePicture();
+    ClearWindowTilemap(WIN_PAUSE);
+    CopyBgTilemapBufferToVram(0);
+    d->redrawBottom = REDRAW_ALL;
+    d->phase = PHASE_PLAY;
+}
+
 static void CB2_InitFloor(void)
 {
     u8 theme = GetCaveTheme();
@@ -7435,7 +7617,10 @@ static void CB2_InitFloor(void)
         str = ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
         if (GetLastFloor() != 0)
             ConvertIntToDecimalStringN(StringCopy(str, sText_Of), GetLastFloor(), STR_CONV_MODE_LEFT_ALIGN, 3);
-        ShowBanner(gStringVar4, IsBossFloor() ? sText_Boss : sThemeNames[theme], 120);
+        if (IsBossFloor())
+            DrawBossIntro(FindBoss());
+        else
+            ShowBanner(gStringVar4, sThemeNames[theme], 120);
         PlaySongIfNew(IsBossFloor() ? GetBossSong() : GetFloorSong(theme));
     }
     ShowScreen(CB2_Dungeon);
@@ -11049,37 +11234,14 @@ static void DrawPauseHelp(void)
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
 
-// A palette that no sprite uses right now. Returns 16 if there is none.
-static u32 FindIdlePalette(void)
-{
-    u32 used = 0;
-    u32 i;
-
-    for (i = 0; i < MAX_SPRITES; i++)
-    {
-        if (gSprites[i].inUse)
-            used |= 1 << gSprites[i].oam.paletteNum;
-    }
-    for (i = 0; i < 16 && (used >> i) & 1; i++)
-        ;
-    return i;
-}
-
-// The large picture with the colors of the player. FALSE if there is no room for it, as the floor is still loaded.
+// The large picture with the colors of the player
 static bool32 CreatePauseFront(void)
 {
-    struct Dungeon *d = sDungeon;
     u16 body = sRunExtra.fusionMain ? sRunExtra.fusion : sRun.species;
-    u32 palette = FindIdlePalette();
     struct InfinityMon colorSource;
-    struct SpriteSheet sheet;
     u16 colors[16];
-    u8 *buffer;
-    bool32 still = FALSE;
+    u8 *buffer = Alloc(MON_FRONT_SIZE);
 
-    if (palette == 16)
-        return FALSE;
-    buffer = Alloc(MON_FRONT_SIZE);
     if (buffer == NULL)
         return FALSE;
     if (sRunExtra.fusion != MON_NONE)
@@ -11088,33 +11250,7 @@ static bool32 CreatePauseFront(void)
                       sRunExtra.fusion != MON_NONE ? &colorSource : NULL, GetPlayerTier());
     if (sRunExtra.tera)
         MakeInfinityTeraColors(colors, colors, sTeraColors[sRunExtra.teraType - 1]);
-
-    sheet.data = buffer;
-    sheet.size = MON_FRONT_SIZE;
-    sheet.tag = TAG_FRONT;
-    LoadSpriteSheet(&sheet);
-    if (GetSpriteTileStartByTag(TAG_FRONT) == 0xFFFF) // Then at least the first frame
-    {
-        still = TRUE;
-        sheet.size = MON_FRONT_SIZE / 2;
-        LoadSpriteSheet(&sheet);
-    }
-    Free(buffer);
-    if (GetSpriteTileStartByTag(TAG_FRONT) == 0xFFFF)
-        return FALSE;
-    d->pauseSpriteId = CreateSprite(&sFrontTemplate, 16 + 38, 24 + 46, 0);
-    if (d->pauseSpriteId == MAX_SPRITES)
-    {
-        FreeSpriteTilesByTag(TAG_FRONT);
-        return FALSE;
-    }
-    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(palette)], d->pauseColors, sizeof(d->pauseColors));
-    LoadPalette(colors, OBJ_PLTT_ID(palette), PLTT_SIZE_4BPP);
-    d->pausePalette = palette;
-    gSprites[d->pauseSpriteId].oam.priority = 0;
-    gSprites[d->pauseSpriteId].oam.paletteNum = palette;
-    StartSpriteAnim(&gSprites[d->pauseSpriteId], still);
-    return TRUE;
+    return CreateDungeonFront(buffer, colors, 16 + 38, 24 + 46);
 }
 
 // In front of the window. If there is no room for the large picture, the icon in twice its size
@@ -11136,26 +11272,6 @@ static void CreatePausePicture(void)
     sprite->affineAnims = sAffineAnims_Pause;
     CalcCenterToCornerVec(sprite, sprite->oam.shape, sprite->oam.size, ST_OAM_AFFINE_DOUBLE);
     InitSpriteAffineAnim(sprite);
-}
-
-static void DestroyPausePicture(void)
-{
-    struct Dungeon *d = sDungeon;
-
-    if (d->pauseSpriteId == MAX_SPRITES)
-        return;
-    if (d->pauseFront)
-    {
-        DestroySprite(&gSprites[d->pauseSpriteId]);
-        FreeSpriteTilesByTag(TAG_FRONT);
-        LoadPalette(d->pauseColors, OBJ_PLTT_ID(d->pausePalette), PLTT_SIZE_4BPP);
-    }
-    else
-    {
-        FreeSpriteOamMatrix(&gSprites[d->pauseSpriteId]);
-        FreeAndDestroyMonIconSprite(&gSprites[d->pauseSpriteId]);
-    }
-    d->pauseSpriteId = MAX_SPRITES;
 }
 
 // The window takes the tiles of the banner, the goal and the menus.
@@ -11561,8 +11677,15 @@ static void CB2_Dungeon(void)
     switch (sDungeon->phase)
     {
     case PHASE_FADE_IN:
-        if (!gPaletteFade.active)
+        if (gPaletteFade.active)
+            break;
+        if (sRun.area == AREA_DUNGEON && IsBossFloor())
+            StartBossIntro();
+        else
             sDungeon->phase = PHASE_PLAY;
+        break;
+    case PHASE_BOSS_INTRO:
+        UpdateBossIntro();
         break;
     case PHASE_PLAY:
         UpdateGameplay();
