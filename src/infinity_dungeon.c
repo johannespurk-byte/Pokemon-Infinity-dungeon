@@ -76,6 +76,9 @@
  *  - Allies have a role that depends on their type: they hit harder, heal the player, slow
  *    enemies down or catch their shots. See sTypeRoles.
  *  - Bosses have two attacks of their own, see UpdateBoss.
+ *  - The boss rush (sBossRush) starts in a rest area. All bosses come once, in any order, with
+ *    a rest area after every RUSH_REST_INTERVAL of them.
+ *  - A clock runs in every mode while the player is in a cave, see UpdateClock and recordTimes.
  *  - The Pokédex in the main menu shows which Pokémon the player has defeated or had in the
  *    team. Those from the team can be the starter. Achievements give stardust.
  *  - Shiny Pokémon are caught after their defeat and can be the starter from then on. They
@@ -156,6 +159,15 @@
 #define COUNTDOWN_ENEMY     1   // Seconds for a defeated enemy,
 #define COUNTDOWN_BIG       5   // a big one
 #define COUNTDOWN_BOSS      20  // and a boss
+
+#define BOSS_COUNT          22 // See sBosses
+#define RUSH_REST_INTERVAL  2  // Bosses between two rest areas
+#define RUSH_START_LEVEL    20 // Reached in the first rest area
+#define RUSH_LEVELS         5  // The bosses get stronger by this many levels, and each one gives about as many
+#define RUSH_DEPTH          4  // One boss counts as this many floors
+#define RUSH_HELPERS        4  // Waiting in each rest area. At most MAX_RESCUED
+#define RUSH_STARDUST       500 // For all bosses
+
 #define STARDUST_DIVISOR  75 // Stardust of an enemy: (10 + depth) * (5 + upgrade) / this, with the factor of its kind
 #define DAILY_MIN_STARTERS 3
 #define UNLOCKED_CHANCE   4 // One in this many: a Pokémon bought in the Pokédex takes the place of a starter
@@ -367,6 +379,20 @@ enum {
     TIME_MODE_COUNTDOWN, // The run ends when the time is up. Defeated enemies and cleared floors give more
 };
 
+// The modes in the list of records
+enum {
+    RECORD_NORMAL,
+    RECORD_ENDLESS,
+    RECORD_DAILY,
+    RECORD_STOPWATCH,
+    RECORD_COUNTDOWN,
+    RECORD_RUSH,
+    RECORD_MODE_COUNT
+};
+
+#define RECORD_WON 0x80000000 // In recordTimes: the time of a victory, not only up to the best floor
+#define UNTIMED    0xFFFFFFFF // The time of a run from an older save
+
 enum {
     MUSIC_OFF,
     MUSIC_QUIET,
@@ -382,6 +408,7 @@ enum {
     ITEM_CHALLENGE,
     ITEM_STOPWATCH,
     ITEM_COUNTDOWN,
+    ITEM_BOSS_RUSH,
     ITEM_UPGRADES,
     ITEM_DEX,
     ITEM_ACHIEVEMENTS,
@@ -915,6 +942,10 @@ struct SaveData
     u32 bestTimes[DIFFICULTY_COUNT];    // Of the stopwatch, in frames. 0 without one, also in older saves
     u16 stopwatchBest[DIFFICULTY_COUNT]; // Floors
     u16 countdownBest[DIFFICULTY_COUNT];
+    u16 rushBest[DIFFICULTY_COUNT];     // Bosses reached in the boss rush. 0 in older saves
+    u32 recordTimes[RECORD_MODE_COUNT][DIFFICULTY_COUNT]; // Frames, with RECORD_WON. 0 if unknown
+    u32 runTime;                        // Of the saved runs, in frames. 0 in older saves
+    u32 dailyTime;
 };
 STATIC_ASSERT(sizeof(struct SaveData) <= SECTOR_DATA_SIZE, SaveDataFitsIntoSector);
 
@@ -923,8 +954,12 @@ static EWRAM_DATA struct Run sRun = {0};
 static EWRAM_DATA struct RunExtra sRunExtra = {0};
 static EWRAM_DATA struct RunExtra2 sRunExtra2 = {0};
 static EWRAM_DATA u8 sTimeMode = TIME_MODE_NONE;
-static EWRAM_DATA u32 sRunTime = 0;         // Frames, so far or left
-static EWRAM_DATA bool8 sNewRecord = FALSE; // Of the stopwatch
+static EWRAM_DATA u32 sRunTime = 0;         // Frames, so far or left, or UNTIMED
+static EWRAM_DATA u32 sCountdownPlayed = 0; // Frames so far, as sRunTime is what is left
+static EWRAM_DATA bool8 sNewRecord = FALSE; // Set after a victory
+// The boss rush: sRun.floor is the number of the boss, and 0 in the rest area at the start. It is not saved
+static EWRAM_DATA bool8 sBossRush = FALSE;
+static EWRAM_DATA u8 sRushOrder[BOSS_COUNT] = {0}; // Indexes in sBosses
 static EWRAM_DATA u16 sEndedMegas[1 + MAX_ALLIES] = {0}; // Whose mega evolution just ended, to tell. MON_PLAYER for the player
 static EWRAM_DATA u16 sMoveACache[2] = {0}; // A key and an attack, see GetMoveA
 static EWRAM_DATA u16 sCursorPos = 0;
@@ -958,6 +993,7 @@ static EWRAM_DATA u8 sOptionRow = 0;
 static EWRAM_DATA u8 sRecordRow = 0;    // The first one in view
 static EWRAM_DATA u8 sRecordRegion = 0; // The first one in view
 static EWRAM_DATA u8 sRecordDifficulty = 0;
+static EWRAM_DATA bool8 sRecordTypes = FALSE; // The table of the endless mode instead of the list of modes
 static EWRAM_DATA u8 sDeleteStep = 0;
 static EWRAM_DATA u8 sEvolutionSeed = 0;
 static EWRAM_DATA u16 sLastCheckpoint = 0; // The floor at which this run was saved, or 0
@@ -1195,9 +1231,19 @@ static const u8 sMenu_Stopwatch[] = _("Stoppuhr");
 static const u8 sMenu_StopwatchHelp[] = _("Schaffe 20 Etagen auf Zeit"); // STOPWATCH_FLOORS
 static const u8 sMenu_Countdown[] = _("Countdown");
 static const u8 sMenu_CountdownHelp[] = _("Besiege Gegner, bevor die Zeit abläuft");
+static const u8 sMenu_BossRush[] = _("Boss Rush");
+static const u8 sMenu_BossRushHelp[] = _("Alle 22 Bosse, nacheinander"); // BOSS_COUNT
+static const u8 sText_RushBoss[] = _("Boss ");
+static const u8 sText_RushBest[] = _("Rekord: Boss ");
+static const u8 sText_RushPrepare[] = _("Bereite dich auf die Bosse vor!");
+static const u8 sText_RushLeft[] = _("KP voll. Bosse übrig: ");
+static const u8 sText_RushDefeated[] = _("Besiegt bei Boss ");
+static const u8 sText_RushVictory1[] = _("Du hast alle 22 Bosse"); // BOSS_COUNT
+static const u8 sText_RushVictory2[] = _("hintereinander besiegt!");
 static const u8 sText_BestShort[] = _(". Rekord: ");
 static const u8 sText_BestTime[] = _("Rekord: ");
 static const u8 sText_ClockFloor[] = _("E");
+static const u8 sText_ClockBoss[] = _("B");
 static const u8 sText_ClockStopped[] = _("KP voll. Die Uhr steht hier still.");
 static const u8 sText_TimeBonus[] = _("Zeit +");
 static const u8 sText_TimeBonusMarker[] = _(" s. Folge dem Stern!");
@@ -1322,11 +1368,20 @@ static const u8 sUpgrade_LevelHelp[] = _("Starter beginnen ein Level höher je S
 static const u8 sUpgrade_Helper[] = _("Zweiter Helfer");
 static const u8 sUpgrade_HelperHelp[] = _("Am Rastplatz kommen zwei Helfer mit");
 static const u8 sMenu_Records[] = _("Rekorde");
-static const u8 sMenu_RecordsHelp[] = _("Deine höchsten Etagen");
+static const u8 sMenu_RecordsHelp[] = _("Deine besten Etagen und Zeiten in allen Modi");
+static const u8 sText_RecordMode[] = _("Modus");
+static const u8 sText_RecordFloor[] = _("Rekord");
+static const u8 sText_RecordTime[] = _("Zeit");
+static const u8 sText_RecordDaily[] = _("Tages-Challenge");
+static const u8 sText_RecordWon[] = _("geschafft");
+static const u8 sText_RecordTimesHelp[] = _("Zeit bis zum Ziel oder bis zur besten Etage");
+static const u8 sText_RecordPageTypes[] = _("L/R: Typen");
+static const u8 sText_RecordPageModes[] = _("L/R: Modi");
+static const u8 sText_VictoryTime[] = _(", Zeit ");
 static const u8 sText_AllTypes[] = _("Alle Typen");
 static const u8 sText_NoRecord[] = _("-");
 static const u8 sText_ChangeDifficulty[] = _("Schwierigkeit");
-static const u8 sText_RecordsHelp[] = _("Endlosmodus. Im Normalmodus: ");
+static const u8 sText_RecordsHelp[] = _("Endlosmodus: Etage je Typ und Region");
 static const u8 sText_ArrowUp[] = _("{UP_ARROW}");
 static const u8 sText_ArrowDown[] = _("{DOWN_ARROW}");
 static const u8 sMenu_Options[] = _("Optionen");
@@ -1873,11 +1928,22 @@ static const struct MenuItem sMenuItems[MENU_ITEM_COUNT] =
     [ITEM_CHALLENGE] = {sMenu_Challenge, sMenu_ChallengeHelp, MON_METAGROSS},
     [ITEM_STOPWATCH] = {sMenu_Stopwatch, sMenu_StopwatchHelp, MON_DIALGA},
     [ITEM_COUNTDOWN] = {sMenu_Countdown, sMenu_CountdownHelp, MON_CELEBI},
+    [ITEM_BOSS_RUSH] = {sMenu_BossRush, sMenu_BossRushHelp, MON_ETERNATUS},
     [ITEM_UPGRADES] =  {sMenu_Upgrades,  sMenu_UpgradesHelp,  MON_KECLEON},
     [ITEM_DEX] =       {sMenu_Dex,       sMenu_DexHelp,       MON_ROTOM},
     [ITEM_ACHIEVEMENTS] = {sMenu_Achievements, sMenu_AchievementsHelp, MON_VICTINI},
     [ITEM_RECORDS] =   {sMenu_Records,   sMenu_RecordsHelp,   MON_DEOXYS},
     [ITEM_OPTIONS] =   {sMenu_Options,   sMenu_OptionsHelp,   MON_PORYGON},
+};
+
+static const u8 *const sRecordNames[RECORD_MODE_COUNT] =
+{
+    [RECORD_NORMAL] = sMenu_NormalMode,
+    [RECORD_ENDLESS] = sMenu_EndlessMode,
+    [RECORD_DAILY] = sText_RecordDaily,
+    [RECORD_STOPWATCH] = sMenu_Stopwatch,
+    [RECORD_COUNTDOWN] = sMenu_Countdown,
+    [RECORD_RUSH] = sMenu_BossRush,
 };
 
 static const u8 *const sRegionNames[REGION_COUNT] =
@@ -2142,6 +2208,7 @@ static const struct Boss sBosses[] =
     {MON_NECROZMA, {BOSS_ATTACK_RING, BOSS_ATTACK_BLACK_HOLE, BOSS_ATTACK_SHOCKWAVE}, ABILITY_PRISM_ARMOR},
     {MON_ETERNATUS, {BOSS_ATTACK_FLIGHT, BOSS_ATTACK_CALL, BOSS_ATTACK_METEORS}, ABILITY_REGENERATOR},
 };
+STATIC_ASSERT(ARRAY_COUNT(sBosses) == BOSS_COUNT, BossCountIsRight);
 
 static const struct BgTemplate sBgTemplates[] =
 {
@@ -2543,7 +2610,7 @@ static bool32 IsDailyRun(void)
 // Fewer floors than the normal mode, so everything is found earlier
 static bool32 IsShortRun(void)
 {
-    return IsDailyRun() || sTimeMode == TIME_MODE_STOPWATCH;
+    return IsDailyRun() || sTimeMode == TIME_MODE_STOPWATCH || sBossRush;
 }
 
 // Minutes and seconds
@@ -2584,6 +2651,8 @@ static u32 GetDepthScale(void)
 // the normal mode catches up, so that its last floor is like floor 100 of the endless mode.
 static u32 GetDepth(void)
 {
+    if (sBossRush)
+        return sRun.floor * RUSH_DEPTH;
     if (GetDepthScale() == 1 || sRun.floor <= NORMAL_MODE_EASY)
         return sRun.floor;
     return NORMAL_MODE_EASY + (sRun.floor - NORMAL_MODE_EASY) * (NORMAL_MODE_FLOORS * NORMAL_MODE_SCALE - NORMAL_MODE_EASY)
@@ -3449,6 +3518,11 @@ static bool32 ScrollStarters(void)
     return sStarterTop != oldTop;
 }
 
+static bool32 IsChallenge(void)
+{
+    return sRun.challengeType != 0 || sRun.challengeRegion != REGION_ANY;
+}
+
 static u16 *GetBestFloor(void)
 {
     if (IsDailyRun())
@@ -3457,11 +3531,62 @@ static u16 *GetBestFloor(void)
         return &sSave.stopwatchBest[GetDifficulty()];
     if (sTimeMode == TIME_MODE_COUNTDOWN)
         return &sSave.countdownBest[GetDifficulty()];
+    if (sBossRush)
+        return &sSave.rushBest[GetDifficulty()];
     if (sRun.normalMode)
         return &sSave.normalBest[GetDifficulty()];
     if (sRun.starter != MON_NONE && !IsAllowedStarter(sRun.starter)) // A shiny Pokémon that does not match the challenge
         return &sSave.bestFloors[GetDifficulty()][0][REGION_ANY];
     return &sSave.bestFloors[GetDifficulty()][sRun.challengeType][sRun.challengeRegion];
+}
+
+// RECORD_MODE_COUNT for a challenge with own rules, which only has the best floor
+static u32 GetRecordMode(void)
+{
+    if (IsDailyRun())
+        return RECORD_DAILY;
+    if (sTimeMode == TIME_MODE_STOPWATCH)
+        return RECORD_STOPWATCH;
+    if (sTimeMode == TIME_MODE_COUNTDOWN)
+        return RECORD_COUNTDOWN;
+    if (sBossRush)
+        return RECORD_RUSH;
+    if (sRun.normalMode)
+        return RECORD_NORMAL;
+    return IsChallenge() ? RECORD_MODE_COUNT : RECORD_ENDLESS;
+}
+
+static u32 GetPlayedTime(void)
+{
+    return sTimeMode == TIME_MODE_COUNTDOWN ? sCountdownPlayed : sRunTime;
+}
+
+// A new best floor also sets the time, unless there is already one of a victory.
+static void UpdateBestFloor(void)
+{
+    u16 *best = GetBestFloor();
+    u32 mode = GetRecordMode();
+    u32 *time;
+
+    if (sRun.floor <= *best)
+        return;
+    *best = sRun.floor;
+    if (mode == RECORD_MODE_COUNT)
+        return;
+    time = &sSave.recordTimes[mode][GetDifficulty()];
+    if (!(*time & RECORD_WON))
+        *time = GetPlayedTime() == UNTIMED ? 0 : GetPlayedTime();
+}
+
+// After a victory. Returns whether it is a new record.
+static bool32 UpdateBestTime(void)
+{
+    u32 *time = &sSave.recordTimes[GetRecordMode()][GetDifficulty()];
+
+    if (sRunTime == UNTIMED || ((*time & RECORD_WON) && sRunTime >= (*time & ~RECORD_WON)))
+        return FALSE;
+    *time = sRunTime | RECORD_WON;
+    return TRUE;
 }
 
 // Older saves only know the one in teraType.
@@ -3475,7 +3600,7 @@ static void MigrateTeraShards(void)
 // A rare portal can skip that floor, then it is the next rest area.
 static bool32 IsCheckpoint(void)
 {
-    if (sTimeMode != TIME_MODE_NONE)
+    if (sTimeMode != TIME_MODE_NONE || sBossRush)
         return FALSE;
     return sRun.normalMode // Daily challenges as well
         || sRun.floor == sLastCheckpoint // Just saved, or continued from here
@@ -3491,16 +3616,18 @@ static void SaveRun(void)
         sSave.dailyRun = sRun;
         sSave.dailyExtra = sRunExtra;
         sSave.dailyExtra2 = sRunExtra2;
+        sSave.dailyTime = sRunTime;
     }
     else
     {
         sSave.run = sRun;
         sSave.runExtra = sRunExtra;
         sSave.runExtra2 = sRunExtra2;
+        sSave.runTime = sRunTime;
         sSave.runDifficulty = GetDifficulty();
         sSave.hasRun = TRUE;
     }
-    *GetBestFloor() = max(*GetBestFloor(), sRun.floor);
+    UpdateBestFloor();
     WriteSave();
 }
 
@@ -3509,6 +3636,7 @@ static void ContinueDailyRun(void)
     sRun = sSave.dailyRun;
     sRunExtra = sSave.dailyExtra;
     sRunExtra2 = sSave.dailyExtra2;
+    sRunTime = sSave.dailyTime != 0 ? sSave.dailyTime : UNTIMED;
     sLastCheckpoint = sRun.floor;
     MigrateTeraShards();
     sNewAchievements = 0;
@@ -3520,6 +3648,7 @@ static void ContinueRun(void)
     sRun = sSave.run;
     sRunExtra = sSave.runExtra;
     sRunExtra2 = sSave.runExtra2;
+    sRunTime = sSave.runTime != 0 ? sSave.runTime : UNTIMED;
     sLastCheckpoint = sRun.floor;
     MigrateTeraShards();
     sNewAchievements = 0;
@@ -3530,7 +3659,7 @@ static void ContinueRun(void)
 // Also keeps the stardust that was found since the last rest area.
 static void RecordFloor(void)
 {
-    *GetBestFloor() = max(*GetBestFloor(), sRun.floor);
+    UpdateBestFloor();
     WriteSave();
 }
 
@@ -3556,14 +3685,9 @@ static void PrintBestFloor(u8 windowId, u8 x, u8 y)
     }
     if (*GetBestFloor() == 0)
         return;
-    str = StringCopy(gStringVar4, sText_Best);
+    str = StringCopy(gStringVar4, sBossRush ? sText_RushBest : sText_Best);
     ConvertIntToDecimalStringN(str, *GetBestFloor(), STR_CONV_MODE_LEFT_ALIGN, 4);
     Print(windowId, x, y, sTextYellow, gStringVar4);
-}
-
-static bool32 IsChallenge(void)
-{
-    return sRun.challengeType != 0 || sRun.challengeRegion != REGION_ANY;
 }
 
 static void LeaveScreenTo(MainCallback nextScreen)
@@ -3634,6 +3758,23 @@ static void CB2_InitStarterSelect(void)
     ShowScreen(CB2_StarterSelect);
 }
 
+// All of them once, in any order
+static void ShuffleBosses(void)
+{
+    u32 i, pick;
+    u8 boss;
+
+    for (i = 0; i < BOSS_COUNT; i++)
+        sRushOrder[i] = i;
+    for (i = BOSS_COUNT - 1; i != 0; i--)
+    {
+        pick = Random() % (i + 1);
+        boss = sRushOrder[i];
+        sRushOrder[i] = sRushOrder[pick];
+        sRushOrder[pick] = boss;
+    }
+}
+
 static void StartRun(u16 starter, u8 kit)
 {
     u8 type = sRun.challengeType;
@@ -3667,7 +3808,14 @@ static void StartRun(u16 starter, u8 kit)
     SetLevel(START_LEVEL + sSave.upgrades[UPGRADE_LEVEL]);
     sRun.canChooseAttack = GetLevel() >= SPECIAL_B_LEVEL;
     sRun.floor = 1; // HP are filled up when the first floor loads
+    if (sBossRush)
+    {
+        ShuffleBosses();
+        sRun.floor = 0;
+        sRun.area = AREA_REST;
+    }
     sRunTime = sTimeMode == TIME_MODE_COUNTDOWN ? COUNTDOWN_START : 0;
+    sCountdownPlayed = 0;
     sNewAchievements = 0;
     AddToDex(DEX_OWNED, starter);
 }
@@ -3780,6 +3928,7 @@ static void SetUpDailyChallenge(u16 day)
     {
         sSave.dailyDay = day;
         sSave.dailyBest = 0;
+        memset(sSave.recordTimes[RECORD_DAILY], 0, sizeof(sSave.recordTimes[RECORD_DAILY]));
         memset(&sSave.dailyRun, 0, sizeof(sSave.dailyRun));
     }
     memset(&sRunExtra, 0, sizeof(sRunExtra));
@@ -4133,6 +4282,8 @@ static void CB2_Options(void)
                     memset(sSave.bestTimes, 0, sizeof(sSave.bestTimes));
                     memset(sSave.stopwatchBest, 0, sizeof(sSave.stopwatchBest));
                     memset(sSave.countdownBest, 0, sizeof(sSave.countdownBest));
+                    memset(sSave.rushBest, 0, sizeof(sSave.rushBest));
+                    memset(sSave.recordTimes, 0, sizeof(sSave.recordTimes));
                 }
                 PlayInfinitySE(sDeleteStep == 2 ? SE_SUCCESS : SE_SELECT);
                 DrawOptions();
@@ -4161,19 +4312,68 @@ static void CB2_Options(void)
 #define RECORD_ROWS    7
 #define RECORD_COLUMNS 4
 
-static void DrawRecords(void)
+static u32 GetModeBestFloor(u32 mode, u32 difficulty)
+{
+    switch (mode)
+    {
+    case RECORD_NORMAL:
+        return sSave.normalBest[difficulty];
+    case RECORD_ENDLESS:
+        return sSave.bestFloors[difficulty][0][REGION_ANY];
+    case RECORD_DAILY:
+        return sSave.dailyBest;
+    case RECORD_STOPWATCH:
+        return sSave.stopwatchBest[difficulty];
+    case RECORD_COUNTDOWN:
+        return sSave.countdownBest[difficulty];
+    default:
+        return sSave.rushBest[difficulty];
+    }
+}
+
+static void DrawRecordModes(void)
+{
+    u32 i, y, floor, time, difficulty;
+
+    Print(WIN_OPTIONS, 8, 1, sTextYellow, sText_RecordMode);
+    Print(WIN_OPTIONS, 96, 1, sTextYellow, sText_RecordFloor);
+    Print(WIN_OPTIONS, 200 - GetStringWidth(FONT_SMALL_NARROW, sText_RecordTime, 0), 1, sTextYellow, sText_RecordTime);
+    for (i = 0; i < RECORD_MODE_COUNT; i++)
+    {
+        y = 17 + i * 12;
+        difficulty = i == RECORD_DAILY ? sSave.dailyDay % DIFFICULTY_COUNT : sRecordDifficulty; // The day decides
+        floor = GetModeBestFloor(i, difficulty);
+        time = sSave.recordTimes[i][difficulty];
+        if (i == RECORD_STOPWATCH && sSave.bestTimes[difficulty] != 0) // Older than recordTimes
+            time = sSave.bestTimes[difficulty] | RECORD_WON;
+        Print(WIN_OPTIONS, 8, y, sTextWhite, sRecordNames[i]);
+        if (time & RECORD_WON)
+            StringCopy(gStringVar4, sText_RecordWon);
+        else if (floor != 0)
+            ConvertIntToDecimalStringN(StringCopy(gStringVar4, i == RECORD_RUSH ? sText_RushBoss : sText_Floor), floor,
+                                       STR_CONV_MODE_LEFT_ALIGN, 4);
+        else
+            StringCopy(gStringVar4, sText_NoRecord);
+        Print(WIN_OPTIONS, 96, y, floor != 0 ? sTextGreen : sTextGray, gStringVar4);
+        if (time != 0)
+            StringCopyTime(gStringVar4, time & ~RECORD_WON);
+        else
+            StringCopy(gStringVar4, sText_NoRecord);
+        Print(WIN_OPTIONS, 200 - GetStringWidth(FONT_SMALL_NARROW, gStringVar4, 0), y, time != 0 ? sTextGreen : sTextGray, gStringVar4);
+    }
+}
+
+// The endless mode with each type and region of the starter
+static void DrawRecordTypes(void)
 {
     u32 i, column, type, y, floor;
-    u8 *str;
 
-    CopyToWindowPixelBuffer(WIN_OPTIONS, sHudOptionsGfx, sizeof(sHudOptionsGfx), 0);
     for (column = 0; column < RECORD_COLUMNS; column++)
         Print(WIN_OPTIONS, 72 + column * 32, 1, sTextYellow, sRegionNames[sRecordRegion + column]);
     if (sRecordRegion != 0)
         Print(WIN_OPTIONS, 62, 1, sTextYellow, sText_ArrowLeft);
     if (sRecordRegion != REGION_COUNT - RECORD_COLUMNS)
         Print(WIN_OPTIONS, 198, 1, sTextYellow, sText_ArrowRight);
-    FillWindowPixelRect(WIN_OPTIONS, PIXEL_FILL(COL_GLOW), 8, 14, 192, 1);
     for (i = 0; i < RECORD_ROWS; i++)
     {
         type = sRecordRow + i;
@@ -4193,6 +4393,16 @@ static void DrawRecords(void)
         Print(WIN_OPTIONS, 196, 16, sTextYellow, sText_ArrowUp);
     if (sRecordRow != TYPE_CHOICES - RECORD_ROWS)
         Print(WIN_OPTIONS, 196, 80, sTextYellow, sText_ArrowDown);
+}
+
+static void DrawRecords(void)
+{
+    CopyToWindowPixelBuffer(WIN_OPTIONS, sHudOptionsGfx, sizeof(sHudOptionsGfx), 0);
+    if (sRecordTypes)
+        DrawRecordTypes();
+    else
+        DrawRecordModes();
+    FillWindowPixelRect(WIN_OPTIONS, PIXEL_FILL(COL_GLOW), 8, 14, 192, 1);
     CopyWindowToVram(WIN_OPTIONS, COPYWIN_GFX);
 
     DrawHeader(sMenu_Records);
@@ -4201,16 +4411,12 @@ static void DrawRecords(void)
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
 
     CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, 30 * 4 * TILE_SIZE_4BPP, 0);
-    str = StringCopy(gStringVar4, sText_RecordsHelp);
-    if (sSave.normalBest[sRecordDifficulty] != 0)
-        ConvertIntToDecimalStringN(StringCopy(str, sText_Floor), sSave.normalBest[sRecordDifficulty], STR_CONV_MODE_LEFT_ALIGN, 3);
-    else
-        StringCopy(str, sText_NoRecord);
-    Print(WIN_BOTTOM, 6, 3, sTextWhite, gStringVar4);
+    Print(WIN_BOTTOM, 6, 3, sTextWhite, sRecordTypes ? sText_RecordsHelp : sText_RecordTimesHelp);
     DrawButtonIcon(WIN_BOTTOM, 0, 6, 18);
     Print(WIN_BOTTOM, 21, 18, sTextWhite, sText_ChangeDifficulty);
-    DrawButtonIcon(WIN_BOTTOM, 1, 120, 18);
-    Print(WIN_BOTTOM, 135, 18, sTextWhite, sText_Back);
+    DrawButtonIcon(WIN_BOTTOM, 1, 100, 18);
+    Print(WIN_BOTTOM, 115, 18, sTextWhite, sText_Back);
+    Print(WIN_BOTTOM, 170, 18, sTextYellow, sRecordTypes ? sText_RecordPageModes : sText_RecordPageTypes);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
 
@@ -4218,6 +4424,7 @@ static void CB2_InitRecords(void)
 {
     SetUpScreen(THEME_CRYSTAL, sOptionWindows, TRUE);
     sNextScreen = NULL;
+    sRecordTypes = FALSE;
     sRecordRow = 0;
     sRecordRegion = 0;
     sRecordDifficulty = GetSetting(OPTION_DIFFICULTY);
@@ -4234,6 +4441,7 @@ static void CB2_Records(void)
     u32 oldRow = sRecordRow;
     u32 oldRegion = sRecordRegion;
     u32 oldDifficulty = sRecordDifficulty;
+    u32 oldTypes = sRecordTypes;
 
     SetGpuReg(REG_OFFSET_BG2HOFS, gMain.vblankCounter1 >> 3);
     SetGpuReg(REG_OFFSET_BG2VOFS, 66);
@@ -4245,7 +4453,13 @@ static void CB2_Records(void)
             return;
         }
 
-        if (JOY_REPEAT(DPAD_UP) && sRecordRow != 0)
+        if (JOY_NEW(L_BUTTON | R_BUTTON))
+            sRecordTypes = !sRecordTypes;
+        else if (JOY_NEW(A_BUTTON))
+            sRecordDifficulty = (sRecordDifficulty + 1) % DIFFICULTY_COUNT;
+        else if (!sRecordTypes)
+            ;
+        else if (JOY_REPEAT(DPAD_UP) && sRecordRow != 0)
             sRecordRow--;
         else if (JOY_REPEAT(DPAD_DOWN) && sRecordRow < TYPE_CHOICES - RECORD_ROWS)
             sRecordRow++;
@@ -4253,10 +4467,9 @@ static void CB2_Records(void)
             sRecordRegion--;
         else if (JOY_REPEAT(DPAD_RIGHT) && sRecordRegion < REGION_COUNT - RECORD_COLUMNS)
             sRecordRegion++;
-        else if (JOY_NEW(A_BUTTON))
-            sRecordDifficulty = (sRecordDifficulty + 1) % DIFFICULTY_COUNT;
 
-        if (sRecordRow != oldRow || sRecordRegion != oldRegion || sRecordDifficulty != oldDifficulty)
+        if (sRecordRow != oldRow || sRecordRegion != oldRegion || sRecordDifficulty != oldDifficulty
+         || sRecordTypes != oldTypes)
         {
             PlayInfinitySE(SE_SELECT);
             DrawRecords();
@@ -4869,6 +5082,11 @@ static void DrawMenuHelp(void)
         else if (sMenuRow == ITEM_COUNTDOWN && sSave.countdownBest[GetSetting(OPTION_DIFFICULTY)] != 0)
             ConvertIntToDecimalStringN(StringCopy(StringCopy(str, sText_BestShort), sText_ClockFloor),
                                        sSave.countdownBest[GetSetting(OPTION_DIFFICULTY)], STR_CONV_MODE_LEFT_ALIGN, 4);
+        else if (sMenuRow == ITEM_BOSS_RUSH && (sSave.recordTimes[RECORD_RUSH][GetSetting(OPTION_DIFFICULTY)] & RECORD_WON))
+            StringCopyTime(StringCopy(str, sText_BestShort), sSave.recordTimes[RECORD_RUSH][GetSetting(OPTION_DIFFICULTY)] & ~RECORD_WON);
+        else if (sMenuRow == ITEM_BOSS_RUSH && sSave.rushBest[GetSetting(OPTION_DIFFICULTY)] != 0)
+            ConvertIntToDecimalStringN(StringCopy(StringCopy(str, sText_BestShort), sText_RushBoss),
+                                       sSave.rushBest[GetSetting(OPTION_DIFFICULTY)], STR_CONV_MODE_LEFT_ALIGN, 2);
     }
     Print(WIN_BOTTOM, 6, 0, sTextWhite, gStringVar4);
     DrawButtonHelp(11, sText_Select, sTextWhite, sText_TitleScreen);
@@ -4943,6 +5161,7 @@ static void SelectMenuItem(void)
     sRun.challengeRegion = REGION_ANY;
     sRun.normalMode = sMenuRow == ITEM_NORMAL_MODE || sSave.victories == 0; // The Pokédex can start a run, too
     sTimeMode = TIME_MODE_NONE;
+    sBossRush = FALSE;
     memset(&sRunExtra, 0, sizeof(sRunExtra));
     sKeepStarters = FALSE;
     switch (sMenuRow)
@@ -4958,6 +5177,11 @@ static void SelectMenuItem(void)
         break;
     case ITEM_COUNTDOWN:
         sTimeMode = TIME_MODE_COUNTDOWN;
+        sRun.normalMode = FALSE;
+        LeaveScreenTo(CB2_InitStarterSelect);
+        break;
+    case ITEM_BOSS_RUSH: // With the fusions of the endless mode
+        sBossRush = TRUE;
         sRun.normalMode = FALSE;
         LeaveScreenTo(CB2_InitStarterSelect);
         break;
@@ -5299,12 +5523,14 @@ static void GenerateCanyon(void)
     }
 }
 
+static bool32 IsBossFloor(void);
+
 static void GenerateFloor(u8 theme)
 {
     u32 layout = sThemeLayouts[theme][(sRun.floor + sRun.evolutionSeed) % 4];
 
-    if (sRun.floor % BOSS_INTERVAL == 0) // Room to get out of the way
-        layout = sRun.floor / BOSS_INTERVAL % 2 ? LAYOUT_HALL : LAYOUT_RING;
+    if (IsBossFloor()) // Room to get out of the way
+        layout = (sBossRush ? sRun.floor : sRun.floor / BOSS_INTERVAL) % 2 ? LAYOUT_HALL : LAYOUT_RING;
     switch (layout)
     {
     case LAYOUT_CAVE:
@@ -5669,7 +5895,8 @@ static u32 CalcEnemySpeed(u16 species)
 // 0 if there is none
 static u32 GetLastFloor(void)
 {
-    return IsDailyRun() ? sRunExtra.dailyGoal : sTimeMode == TIME_MODE_STOPWATCH ? STOPWATCH_FLOORS : sRun.normalMode ? NORMAL_MODE_FLOORS : 0;
+    return IsDailyRun() ? sRunExtra.dailyGoal : sBossRush ? BOSS_COUNT
+         : sTimeMode == TIME_MODE_STOPWATCH ? STOPWATCH_FLOORS : sRun.normalMode ? NORMAL_MODE_FLOORS : 0;
 }
 
 static bool32 IsFinalFloor(void)
@@ -5689,12 +5916,12 @@ static u16 GetFloorSong(u32 theme)
 // The two boss songs take turns.
 static u16 GetBossSong(void)
 {
-    return (sRun.floor / BOSS_INTERVAL) % 2 != 0 ? MUS_INFINITY_BOSS : MUS_INFINITY_BOSS2;
+    return (sBossRush ? sRun.floor : sRun.floor / BOSS_INTERVAL) % 2 != 0 ? MUS_INFINITY_BOSS : MUS_INFINITY_BOSS2;
 }
 
 static bool32 IsBossFloor(void)
 {
-    return sRun.area == AREA_DUNGEON && sRun.floor % BOSS_INTERVAL == 0;
+    return sRun.area == AREA_DUNGEON && (sBossRush || sRun.floor % BOSS_INTERVAL == 0);
 }
 
 // The enemies attack less often on the first floors.
@@ -5715,6 +5942,8 @@ static u8 GetCaveTheme(void)
     u32 cave = (sRun.area != AREA_DUNGEON ? sRun.floor : sRun.floor - 1) / FLOORS_PER_CAVE; // Real floors, not the depth
     u32 seed = sRun.evolutionSeed;
 
+    if (sBossRush) // Another cave for each boss
+        cave = sRun.floor;
     // The order of the caves differs from run to run
     return (seed + cave * sCaveSteps[seed / THEME_COUNT % ARRAY_COUNT(sCaveSteps)]) % THEME_COUNT;
 }
@@ -5886,14 +6115,15 @@ static void StringCopyPlace(void)
 {
     u8 *str;
 
-    if (sTimeMode != TIME_MODE_NONE)
+    if (sRunTime != UNTIMED && sRun.floor != 0) // Else before the first boss of the rush
     {
-        str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_ClockFloor), sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+        str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sBossRush ? sText_ClockBoss : sText_ClockFloor), sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
         *str++ = CHAR_SPACE;
         StringCopyTime(str, sRunTime);
         return;
     }
-    str = StringCopy(gStringVar4, sRun.area == AREA_REST ? sText_RestArea : sRun.area == AREA_SPACE ? sText_Space : sText_Floor);
+    str = StringCopy(gStringVar4, sRun.area == AREA_REST ? sText_RestArea : sRun.area == AREA_SPACE ? sText_Space
+                                  : sBossRush ? sText_RushBoss : sText_Floor);
 
     if (sRun.area == AREA_DUNGEON)
         ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
@@ -6742,8 +6972,12 @@ static void SpawnSpecials(u32 block, u32 level)
 static u32 GetFloorLevel(void)
 {
     u32 block = GetFloorBlock();
+    u32 level;
+
+    if (sBossRush)
+        return RUSH_START_LEVEL + (sRun.floor - 1) * RUSH_LEVELS;
     // The level rises on every floor. It goes on from the one before where a new block starts
-    u32 level = min(5 + block * 8 + block * block / 3 + (GetDepth() - 1) % FLOORS_PER_BLOCK * (1 + block / 3),
+    level = min(5 + block * 8 + block * block / 3 + (GetDepth() - 1) % FLOORS_PER_BLOCK * (1 + block / 3),
                     MAX_ENEMY_LEVEL);
 
     if (!sRun.normalMode && sRun.floor > ENDLESS_FLOOR) // Slower than before, but without an end
@@ -6762,7 +6996,12 @@ static void SpawnEnemies(void)
     u32 count = min(9 + GetDepth() / 4, 14);
     u32 level = GetFloorLevel();
 
-    if (IsBossFloor())
+    if (sBossRush) // Nobody but the boss, except for those that it calls
+    {
+        SpawnEnemy(KIND_BOSS, StartGroup(), sBosses[sRushOrder[sRun.floor - 1]].species, level, RandomFloorCell(10));
+        sDungeon->bossTimer = 120;
+    }
+    else if (IsBossFloor())
     {
         boss = GetDepth() / BOSS_INTERVAL - 1; // The normal mode skips some, to get to the strong ones
         cell = RandomFloorCell(10);
@@ -6853,6 +7092,8 @@ static void SpawnFinds(void)
     if (IsBossFloor())
     {
         SpawnPickupInRandomCell(PICKUP_CHEST, 6);
+        if (sBossRush) // There are no other floors to find some
+            SpawnPickupInRandomCell(PICKUP_CHEST, 6);
         return;
     }
 
@@ -7011,11 +7252,31 @@ static void ChooseOffers(void)
         sDungeon->offers[SHOP_OFFERS - 1] = ITEM_SPLICER;
 }
 
-static void SetUpRestArea(void)
+// There is nobody to rescue in the boss rush, so some Pokémon wait in the rest area.
+static void OfferRushHelpers(void)
 {
     u32 i;
-    u32 count = HasCondition(CONDITION_ALONE) ? 0 : sRun.allyCount + sRun.rescuedCount;
+    u16 species;
+
+    sRun.rescuedCount = 0;
+    while (sRun.rescuedCount < RUSH_HELPERS)
+    {
+        species = RandomSpecies(GetFloorBlock() + 2);
+        for (i = 0; i < sRun.rescuedCount && sRun.rescued[i] != species; i++)
+            ;
+        if (i == sRun.rescuedCount) // All different
+            sRun.rescued[sRun.rescuedCount++] = species;
+    }
+}
+
+static void SetUpRestArea(void)
+{
+    u32 i, count;
     struct Npc *npc;
+
+    if (sBossRush)
+        OfferRushHelpers();
+    count = HasCondition(CONDITION_ALONE) ? 0 : sRun.allyCount + sRun.rescuedCount;
 
     if (count != 0 || sRunExtra.fusion != MON_NONE) // A fusion can be split here
     {
@@ -7033,6 +7294,11 @@ static void SetUpRestArea(void)
     }
     sRun.rescuedCount = 0;
     SpawnPickup(PICKUP_CHEST, 20 * 16 + 8, 17 * 16 + 8, 0);
+    if (sBossRush && sRun.floor == 0) // More to prepare with
+    {
+        SpawnPickup(PICKUP_CHEST, 20 * 16 + 8, 13 * 16 + 8, 0);
+        SpawnPickup(PICKUP_CHEST, 11 * 16 + 8, 13 * 16 + 8, 0);
+    }
     SpawnNpc(SHOP_NPC, NPC_SHOP, MON_KECLEON, 17 * MAP_SIZE + 11);
     ChooseOffers();
     sRun.hp = sDungeon->maxHp;
@@ -7579,7 +7845,7 @@ static void DrawBossIntro(const struct Enemy *boss)
     u8 *str;
 
     CopyToWindowPixelBuffer(WIN_PAUSE, sHudPauseGfx, sizeof(sHudPauseGfx), 0);
-    ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_Floor), sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
+    ConvertIntToDecimalStringN(StringCopy(gStringVar4, sBossRush ? sText_RushBoss : sText_Floor), sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
     Print(WIN_PAUSE, 134, 8, sTextGray, gStringVar4);
     AddTextPrinterParameterized3(WIN_PAUSE, FONT_NORMAL, 134, 20, sTextRed, TEXT_SKIP_DRAW,
                                  IsFinalFloor() ? sText_FinalBossIntro : sText_BossIntro);
@@ -7645,6 +7911,19 @@ static void UpdateBossIntro(void)
     CopyBgTilemapBufferToVram(0);
     d->redrawBottom = REDRAW_ALL;
     d->phase = PHASE_PLAY;
+}
+
+static void GainExp(u32 amount);
+static u32 ExpToNextLevel(void);
+
+// Before the first boss. Upgrades of the first level count on top.
+static void RaiseToRushLevel(void)
+{
+    u32 i;
+
+    for (i = START_LEVEL; i < RUSH_START_LEVEL; i++)
+        GainExp(ExpToNextLevel());
+    sRun.hp = sDungeon->maxHp;
 }
 
 static void CB2_InitFloor(void)
@@ -7742,12 +8021,22 @@ static void CB2_InitFloor(void)
     {
         ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_NextCheckpoint),
                                    (sRun.floor / CHECKPOINT_FLOORS + 1) * CHECKPOINT_FLOORS, STR_CONV_MODE_LEFT_ALIGN, 5);
+        if (sBossRush)
+        {
+            ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_RushLeft), BOSS_COUNT - sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 2);
+            if (sRun.floor == 0)
+            {
+                RaiseToRushLevel();
+                DrawTopWindow(); // Uses gStringVar4 as well
+                StringCopy(gStringVar4, sText_RushPrepare);
+            }
+        }
         ShowBanner(sText_RestArea, IsCheckpoint() ? sText_RestAreaHelp : sTimeMode != TIME_MODE_NONE ? sText_ClockStopped : gStringVar4, 120);
         PlaySongIfNew(MUS_INFINITY_REST);
     }
     else
     {
-        str = StringCopy(gStringVar4, sText_Floor);
+        str = StringCopy(gStringVar4, sBossRush ? sText_RushBoss : sText_Floor);
         str = ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
         if (GetLastFloor() != 0)
             ConvertIntToDecimalStringN(StringCopy(str, sText_Of), GetLastFloor(), STR_CONV_MODE_LEFT_ALIGN, 3);
@@ -7911,7 +8200,10 @@ static void UpdateClock(u32 frames)
 {
     u32 oldSeconds = sRunTime / SECOND;
 
-    if (sTimeMode == TIME_MODE_STOPWATCH)
+    if (sRunTime == UNTIMED)
+        return;
+    sCountdownPlayed += frames;
+    if (sTimeMode != TIME_MODE_COUNTDOWN)
     {
         sRunTime += frames;
     }
@@ -8090,6 +8382,9 @@ static void DropExpOrbs(struct Enemy *enemy)
     u32 orbs = enemy->big ? 5 : enemy->kind == KIND_HORDE ? 1 : 2;
     // The normal mode has half the floors, so it gives twice the experience to keep up with the enemies
     u32 value = (GetDepth() + 5) * sEnemyKinds[enemy->kind].exp * GetDepthScale() * (10 + sSave.upgrades[UPGRADE_EXP]) * EXP_PERCENT / 10000 / orbs + 1;
+
+    if (sBossRush && enemy->kind == KIND_BOSS) // The only one that gives much
+        value = ExpToNextLevel() * RUSH_LEVELS * (10 + sSave.upgrades[UPGRADE_EXP]) / 10 / orbs + 1;
 
     for (; orbs != 0; orbs--)
     {
@@ -8623,6 +8918,8 @@ static void RecordDefeat(struct Enemy *enemy)
 
 static void RecordFloorReached(void)
 {
+    if (sBossRush) // These are not floors
+        return;
     if (sRun.floor >= 20 && GetDifficulty() == DIFFICULTY_HARD)
         UnlockAchievement(ACHIEVEMENT_HARD_20);
     if (sRun.floor >= 25)
@@ -8704,7 +9001,7 @@ static void DefeatEnemy(struct Enemy *enemy)
     if (enemy->kind == KIND_SHINY)
         WeakenShiny(enemy);
     CheckFloorCleared();
-    if (enemy->kind == KIND_BOSS && GetDepth() >= DEEP_FLOOR && GetDifficulty() == DIFFICULTY_HARD)
+    if (enemy->kind == KIND_BOSS && !sBossRush && GetDepth() >= DEEP_FLOOR && GetDifficulty() == DIFFICULTY_HARD)
         UnlockAchievement(ACHIEVEMENT_HARD_BOSS_80);
     if (enemy->kind == KIND_BOSS)
         GiveSplicer();
@@ -11651,11 +11948,15 @@ static void GoToNextArea(void)
     {
         sRun.area = AREA_REST;
     }
-    else if (sRun.area == AREA_DUNGEON && sRun.floor % FLOORS_PER_CAVE == 0)
+    else if (sBossRush && sRun.area == AREA_DUNGEON && sRun.floor % RUSH_REST_INTERVAL == 0)
+    {
+        sRun.area = AREA_REST;
+    }
+    else if (!sBossRush && sRun.area == AREA_DUNGEON && sRun.floor % FLOORS_PER_CAVE == 0)
     {
         sRun.area = AREA_SPACE;
     }
-    else if (sRun.area == AREA_DUNGEON && sRun.floor % FLOORS_PER_BLOCK == 0)
+    else if (!sBossRush && sRun.area == AREA_DUNGEON && sRun.floor % FLOORS_PER_BLOCK == 0)
     {
         sRun.area = AREA_REST;
     }
@@ -11677,6 +11978,7 @@ static void RewardVictory(void)
     u32 *bestTime = &sSave.bestTimes[GetDifficulty()];
 
     sVictoryStardust = 0;
+    sNewRecord = UpdateBestTime();
     if (sTimeMode == TIME_MODE_STOPWATCH)
     {
         sNewRecord = *bestTime == 0 || sRunTime < *bestTime;
@@ -11685,6 +11987,10 @@ static void RewardVictory(void)
             *bestTime = sRunTime;
             sVictoryStardust = STOPWATCH_STARDUST;
         }
+    }
+    else if (sBossRush)
+    {
+        sVictoryStardust = RUSH_STARDUST;
     }
     else if (!IsDailyRun())
     {
@@ -11713,7 +12019,7 @@ static void RewardVictory(void)
     sSave.stardust = min(sSave.stardust + sVictoryStardust, MAX_STARDUST);
 }
 
-// The end of the normal mode, a daily challenge or a run with the stopwatch
+// The end of the normal mode, a daily challenge, the boss rush or a run with the stopwatch
 static void CB2_InitVictory(void)
 {
     u32 i;
@@ -11737,25 +12043,28 @@ static void CB2_InitVictory(void)
             MakeIconShiny(&gSprites[spriteId], MON_PLAYER, GetPlayerTier());
     }
 
-    DrawHeader(IsDailyRun() ? sText_Daily : sTimeMode == TIME_MODE_STOPWATCH ? sMenu_Stopwatch : sMenu_NormalMode);
+    DrawHeader(IsDailyRun() ? sText_Daily : sBossRush ? sMenu_BossRush
+               : sTimeMode == TIME_MODE_STOPWATCH ? sMenu_Stopwatch : sMenu_NormalMode);
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
     CopyToWindowPixelBuffer(WIN_CHALLENGE, sHudMenuGfx, sizeof(sHudMenuGfx), 0);
     PrintVictoryLine(4, sTextYellow, sText_Victory);
     StringCopyTime(StringCopy(gStringVar4, sText_YourTime), sRunTime);
-    PrintVictoryLine(18, sTextWhite, IsDailyRun() ? sText_DailyVictory1
+    PrintVictoryLine(18, sTextWhite, IsDailyRun() ? sText_DailyVictory1 : sBossRush ? sText_RushVictory1
                                      : sTimeMode == TIME_MODE_STOPWATCH ? sText_StopwatchVictory : sText_VictoryLine1);
-    PrintVictoryLine(30, sTextWhite, sTimeMode == TIME_MODE_STOPWATCH ? gStringVar4 : !IsDailyRun() ? sText_VictoryLine2
+    PrintVictoryLine(30, sTextWhite, sTimeMode == TIME_MODE_STOPWATCH ? gStringVar4 : sBossRush ? sText_RushVictory2 : !IsDailyRun() ? sText_VictoryLine2
                                      : RtcGetErrorStatus() & RTC_ERR_FLAG_MASK ? sText_DailyVictory2NoClock : sText_DailyVictory2);
     CopyWindowToVram(WIN_CHALLENGE, COPYWIN_GFX);
 
     CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, sizeof(sHudInfoGfx), 0);
     str = ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryLevel), GetLevel(), STR_CONV_MODE_LEFT_ALIGN, 3);
-    ConvertIntToDecimalStringN(StringCopy(str, sText_VictoryDefeated), sRun.defeated, STR_CONV_MODE_LEFT_ALIGN, 5);
+    str = ConvertIntToDecimalStringN(StringCopy(str, sText_VictoryDefeated), sRun.defeated, STR_CONV_MODE_LEFT_ALIGN, 5);
+    if (sTimeMode == TIME_MODE_NONE && sRunTime != UNTIMED)
+        StringCopyTime(StringCopy(str, sText_VictoryTime), sRunTime);
     Print(WIN_BOTTOM, 6, 1, sTextWhite, gStringVar4);
     if (sVictoryStardust != 0)
     {
         str = gStringVar4;
-        if (sTimeMode == TIME_MODE_STOPWATCH)
+        if (sTimeMode == TIME_MODE_STOPWATCH || (sBossRush && sNewRecord))
             str = StringCopy(str, sText_NewRecord);
         str = ConvertIntToDecimalStringN(StringCopy(str, sText_VictoryReward), sVictoryStardust, STR_CONV_MODE_LEFT_ALIGN, 4);
         str = StringCopy(str, sText_DailyStardust);
@@ -11775,8 +12084,10 @@ static void CB2_InitVictory(void)
     Print(WIN_BOTTOM, 21, 26, sTextWhite, sText_MainMenu);
     ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_VictoryCount),
                                IsDailyRun() ? sSave.dailyCount : sSave.victories, STR_CONV_MODE_LEFT_ALIGN, 4);
+    if (sBossRush)
+        StringCopyTime(StringCopy(gStringVar4, sText_BestTime), sSave.recordTimes[RECORD_RUSH][GetDifficulty()] & ~RECORD_WON);
     if (sTimeMode == TIME_MODE_NONE)
-        Print(WIN_BOTTOM, 180, 26, sTextWhite, gStringVar4);
+        Print(WIN_BOTTOM, sBossRush ? 160 : 180, 26, sTextWhite, gStringVar4);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
     PutWindowTilemap(WIN_TOP);
     PutWindowTilemap(WIN_BOTTOM);
@@ -11802,7 +12113,8 @@ static void CB2_Victory(void)
         if (JOY_NEW(A_BUTTON | START_BUTTON))
         {
             PlayInfinitySE(SE_SELECT);
-            sMenuRow = IsDailyRun() ? ITEM_CHALLENGE : sTimeMode == TIME_MODE_STOPWATCH ? ITEM_STOPWATCH : ITEM_NORMAL_MODE;
+            sMenuRow = IsDailyRun() ? ITEM_CHALLENGE : sBossRush ? ITEM_BOSS_RUSH
+                       : sTimeMode == TIME_MODE_STOPWATCH ? ITEM_STOPWATCH : ITEM_NORMAL_MODE;
             LeaveScreenTo(CB2_InitInfinityMenu);
         }
     }
@@ -11823,7 +12135,7 @@ static void CB2_Dungeon(void)
 
     sDungeon->frame++;
     sDungeon->frameVblank = gMain.vblankCounter1;
-    if (sTimeMode != TIME_MODE_NONE && sDungeon->phase == PHASE_PLAY && sRun.area == AREA_DUNGEON)
+    if (sDungeon->phase == PHASE_PLAY && sRun.area == AREA_DUNGEON)
         UpdateClock(frames);
     switch (sDungeon->phase)
     {
@@ -11871,7 +12183,8 @@ static void CB2_Dungeon(void)
         if (--sDungeon->timer == 0)
         {
             RecordFloor();
-            str = StringCopy(gStringVar1, sTimeMode == TIME_MODE_COUNTDOWN && sRunTime == 0 ? sText_TimeUp : sText_Defeated);
+            str = StringCopy(gStringVar1, sTimeMode == TIME_MODE_COUNTDOWN && sRunTime == 0 ? sText_TimeUp
+                                           : sBossRush ? sText_RushDefeated : sText_Defeated);
             ConvertIntToDecimalStringN(str, sRun.floor, STR_CONV_MODE_LEFT_ALIGN, 4);
             StringCopy(StringCopyStardust(sText_Stardust), sText_PressAToGoOn);
             ShowBanner(gStringVar1, gStringVar4, 0);

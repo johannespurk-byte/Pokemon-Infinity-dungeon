@@ -10,7 +10,7 @@
 | START | Pause mit Bild und Werten deines Pokémon, in der Pause: weiter |
 | ◄ ► | In der Pause: Tera-Typ wechseln, in der Fusionsvorschau: Hauptpokémon tauschen |
 | SELECT | Minikarte ein- und ausblenden, in der Pause: Versuch beenden, bei der Helferwahl: Fusion, bei der Starterwahl und im Pokédex: Endentwicklung wechseln |
-| L und R | Im Pokédex zur vorigen oder nächsten Region, R bei der Helferwahl: Fusion trennen, R in der Pause: Tera aus- und wieder einschalten |
+| L und R | Im Pokédex zur vorigen oder nächsten Region, bei den Rekorden zur anderen Seite, R bei der Helferwahl: Fusion trennen, R in der Pause: Tera aus- und wieder einschalten |
 
 Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 
@@ -26,10 +26,11 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 | Challenge | Jeden Tag eine neue Aufgabe, oder Endlosmodus mit eigenen Regeln |
 | Stoppuhr | 20 Etagen, so schnell du kannst |
 | Countdown | Die Zeit läuft ab. Besiegte Gegner und geschaffte Etagen bringen neue |
+| Boss Rush | Alle 22 Bosse nacheinander, in zufälliger Reihenfolge |
 | Sternenshop | Dauerhafte Verbesserungen für Sternenstaub |
 | Pokédex | Alle Pokémon, die du besiegt oder im Team hattest |
 | Erfolge | Besondere Ziele, die Sternenstaub bringen |
-| Rekorde | Deine höchsten Etagen |
+| Rekorde | Deine besten Etagen und Zeiten in allen Modi |
 | Optionen | Schwierigkeit, Ton und Anzeige |
 
 ## Normalmodus und Endlosmodus
@@ -240,11 +241,33 @@ Beides lässt sich verbinden, zum Beispiel Feuer und Hoenn. Nur Hisui mit Fee ge
 
 Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im Endlosmodus. Gefangene Shinys dürfen immer mitmachen. Jede dieser Challenges hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
 
+## Boss Rush
+
+![Boss Rush](images/bossrush.png)
+
+Hier kämpfst du **nur gegen Bosse**. Alle 22 kommen genau einmal dran, und die **Reihenfolge ist in jedem Versuch zufällig**. Der Modus ist von Anfang an offen.
+
+1. **Start am Rastplatz:** Nach der Starterwahl kommst du direkt auf einen Rastplatz und steigst dort auf Level 20, mit Verbesserungen höher. Dein Pokémon entwickelt sich dabei, wenn es kann.
+2. **Vorbereiten:** Dort stehen vier zufällige Pokémon als Helfer zur Wahl, drei Truhen und Kecleons Laden. Danach wählst du Attacke B. Die Uhr steht so lange still.
+3. **Kämpfen:** Jeder Boss wartet allein in seiner eigenen Höhle, dazu liegen dort zwei Truhen. Manche Bosse rufen mit ihrem Angriff noch Helfer.
+4. **Ausruhen:** Nach jedem zweiten Boss kommt wieder ein Rastplatz mit vollen KP, einer Truhe, Laden und **vier neuen Pokémon** zur Wahl. Dein bisheriger Helfer steht auch in der Reihe.
+
+| | |
+| --- | --- |
+| Stärke der Bosse | Level 20 beim ersten, 5 Level mehr bei jedem weiteren, Level 125 beim letzten |
+| Erfahrung | Jeder Boss bringt dir etwa 5 Level, mit der Verbesserung für Erfahrung mehr |
+| Belohnung | 500 Sternenstaub, wenn du alle 22 schaffst, dazu Sternenstaub für jeden Boss |
+| Rekord | Beste Zeit für alle 22, oder der weiteste Boss, je Schwierigkeit |
+
+- **Es gibt keine Speicherpunkte.** Nach einer Niederlage fängst du von vorne an. Ein gespeicherter Versuch aus einem anderen Modus bleibt erhalten.
+- Fusionen gehen wie im Endlosmodus, denn jeder Boss lässt einen DNA-Keil fallen.
+- Mega und Tera bekommst du schon ab Level 20 und 12, wie in der Tages-Challenge.
+
 ## Zeitmodi
 
 ![Countdown](images/countdown.png)
 
-Im Hauptmenü unter „Challenge“ stehen zwei Modi mit einer Uhr. Beide sind von Anfang an offen. Oben rechts siehst du Etage und Zeit, zum Beispiel „E12 9:59“.
+Im Hauptmenü unter „Challenge“ stehen zwei Modi mit einer Uhr. Beide sind von Anfang an offen.
 
 | | Stoppuhr | Countdown |
 | --- | --- | --- |
@@ -270,13 +293,28 @@ Unter 30 Sekunden wird die Uhr rot, die letzten 10 Sekunden hörst du ticken. Ei
 - Seltene Portale gibt es hier nicht, sonst wären Rekorde nur Glück.
 - Im Countdown gelten die Regeln des Endlosmodus, mit Fusionen und ohne Levelgrenze.
 
+## Timer
+
+**In jedem Modus** siehst du oben rechts die Etage und deine Zeit, zum Beispiel „E12 9:59“ für Etage 12. Im Boss Rush steht dort der Boss, zum Beispiel „B7 5:12“. Die Uhr läuft nur in den Höhlen. In der Pause, bei der Attackenwahl, am Rastplatz und im Weltraum steht sie still.
+
+- Beim Speichern wird die Zeit mitgespeichert. Mit „Fortsetzen“ läuft sie ab dem Stand vom Speicherpunkt weiter.
+- Ein Versuch, den du mit einer älteren Version gespeichert hast, hat keine Zeit. Dort steht nur die Etage, und er zählt nicht für Rekordzeiten.
+
 ## Rekorde
 
 ![Rekorde](images/rekorde.png)
 
-Die Tabelle zeigt deine höchste Etage für jeden Typ und jede Region. „Alle Typen“ und „Alle“ zusammen ist der Endlosmodus ohne Regeln. Deine höchste Etage im Normalmodus steht darunter. Mit dem Steuerkreuz blätterst du, mit A wechselst du die Schwierigkeit.
+Die erste Seite listet **alle Modi mit ihren Zeiten** auf:
 
-Die Rekorde von Stoppuhr und Countdown stehen im Hauptmenü unten, wenn du den Punkt auswählst, und bei der Starterwahl.
+- **geschafft:** deine beste Zeit bis zum Ziel.
+- **Etage oder Boss:** wie weit du gekommen bist, und die Zeit bis dahin. Ohne Zeit steht ein Rekord da, der aus einer älteren Version stammt.
+- Bei der Tages-Challenge siehst du den Tag, an dem du zuletzt gespielt hast. Ihre Schwierigkeit legt der Tag fest.
+
+Mit A wechselst du die Schwierigkeit, mit **L oder R** kommst du zur zweiten Seite.
+
+Die Tabelle auf der zweiten Seite zeigt deine höchste Etage für jeden Typ und jede Region. „Alle Typen“ und „Alle“ zusammen ist der Endlosmodus ohne Regeln. Für eigene Regeln gibt es nur die Etage, keine Zeit. Mit dem Steuerkreuz blätterst du.
+
+Die Rekorde von Stoppuhr, Countdown und Boss Rush stehen auch im Hauptmenü unten, wenn du den Punkt auswählst, und bei der Starterwahl.
 
 Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel ausschaltest.
 
@@ -563,7 +601,7 @@ Die Boni gelten bis zum Ende des Versuchs.
 
 **Im Normalmodus und in der Tages-Challenge ist jeder Rastplatz ein Speicherpunkt.** Im **Endlosmodus** und in Challenges mit eigenen Regeln speichert nur der Rastplatz nach **Etage 25, 50, 75** und so weiter. An den anderen bekommst du trotzdem volle KP, Truhe, Laden und Helfer, und das Banner nennt dir den nächsten Speicherpunkt. Überspringt ein seltenes Portal eine solche Etage, speichert der nächste Rastplatz danach.
 
-**Stoppuhr und Countdown** haben keine Speicherpunkte.
+**Stoppuhr, Countdown und Boss Rush** haben keine Speicherpunkte.
 
 Das Spiel speichert dort von selbst. Nach einer Niederlage, beim Aufgeben oder nach dem Ausschalten machst du im Hauptmenü mit „Fortsetzen“ an diesem Rastplatz weiter, mit Level, Attacken, Items und Schwierigkeit von damals.
 
