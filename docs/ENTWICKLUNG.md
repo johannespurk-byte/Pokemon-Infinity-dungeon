@@ -63,7 +63,7 @@ Alles steht in `src/infinity_dungeon.c`:
 | Erfolge | `sAchievements`, ausgelöst mit `UnlockAchievement` |
 | Erfahrung pro Gegner (zurzeit 50 %) | `EXP_PERCENT` in `DropExpOrbs` |
 | Preis der Starter im Pokédex | `GetDexPrice`, gekaufte stehen in `sSave.unlocked` (`IsUnlocked`) |
-| Freigeschaltete als zufällige Starter | `AddUnlockedStarter`, `UNLOCKED_CHANCE` (1 zu 4 je Typ) |
+| Gefangene Shinys und Freigeschaltete als zufällige Starter | `AddSpecialStarter`, `SPECIAL_STARTER_CHANCE` (jeweils 1 zu 4 je Typ) |
 | Farben der Minikarte | `MAP_COLOR_FLOOR` und die Werte daneben |
 | Inhalt der Truhen | `sChestItems`, `OpenChest` |
 | Fallen in Truhen | `sTrapChances`, `SpringTrap` |

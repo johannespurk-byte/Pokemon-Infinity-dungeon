@@ -45,7 +45,7 @@ Dein Pokémon greift den nächsten sichtbaren Gegner von selbst an.
 
 **Der Endlosmodus ist am Anfang gesperrt.** Schaffe zuerst einmal alle 50 Etagen im Normalmodus, egal auf welcher Schwierigkeit. Danach bleibt er offen. Hast du noch einen älteren Versuch im Endlosmodus gespeichert, kannst du ihn mit „Fortsetzen“ weiterspielen.
 
-In beiden Modi beginnst du mit einem von 18 zufälligen Startern oder einem gefangenen Shiny.
+In beiden Modi beginnst du mit einem von 18 zufälligen Startern. Darunter können auch gefangene Shinys sein.
 
 ![Geschafft](images/sieg.png)
 
@@ -72,7 +72,7 @@ Drücke A, um mit dem Pokémon den Endlosmodus zu beginnen. Solange er gesperrt 
 
 **Freischalten:** Stärkere Pokémon musst du einmal mit Sternenstaub kaufen, zum Beispiel Mewtu für 640. Unten steht dann „Kaufen: 640 Staub“. Drücke A und zur Sicherheit noch einmal A. Der Staub wird abgezogen, und du bleibst im Pokédex, es startet also noch kein Lauf. Danach steht dort „Freigeschaltet, kommt auch bei der Starterwahl.“ Ab jetzt startest du mit A kostenlos.
 
-Freigeschaltete Pokémon erscheinen außerdem **per Zufall bei der Starterwahl**, im Normalmodus, im Endlosmodus und in jeder Challenge. Für jeden Typ nimmt mit einer Chance von 1 zu 4 ein freigeschaltetes Pokémon dieses Typs den Platz des normalen Starters ein. In einer Challenge muss es zu den Regeln passen, also zu Typ und Region. Gefangene Shinys stehen wie bisher immer unten in der Liste.
+Freigeschaltete Pokémon erscheinen außerdem **per Zufall bei der Starterwahl**, im Normalmodus, im Endlosmodus und in jeder Challenge. Für jeden Typ nimmt mit einer Chance von 1 zu 4 ein freigeschaltetes Pokémon dieses Typs den Platz des normalen Starters ein. In einer Challenge muss es zu den Regeln passen, also zu Typ und Region. Gefangene Shinys kommen genauso per Zufall dazu.
 
 ## Shinys
 
@@ -84,7 +84,7 @@ Schillernde Pokémon, kurz Shinys, sind **nicht von Anfang an da**. Du musst jed
 2. **Besiegen:** Es hat doppelte KP. Danach ist es geschwächt und bleibt stehen.
 3. **Fangen:** Berühre es. Der Fang wird sofort gespeichert, auch wenn du danach verlierst.
 
-Ab dann steht es **bei jeder Starterwahl** unter den 18 Startern. Lauf mit dem Steuerkreuz nach unten. Das gilt im Normalmodus, im Endlosmodus und in jeder Challenge, auch wenn das Shiny nicht zu deren Regeln passt. Dann zählt der Rekord für den Endlosmodus statt für die Challenge.
+Ab dann kann es **per Zufall bei der Starterwahl** auftauchen, in jedem Modus. Für jeden Typ nimmt mit einer Chance von 1 zu 4 ein gefangenes Shiny dieses Typs den Platz des normalen Starters ein. Du erkennst es an den Farben und am Funkeln. In einer Challenge muss es zu Typ und Region passen. Im Pokédex kannst du jedes gefangene Shiny weiterhin direkt auswählen und kostenlos spielen.
 
 ![Shinys als Starter](images/shinys.png)
 
@@ -201,7 +201,7 @@ Die Wahl kommt gleich bei der Ankunft am Rastplatz. Einen dort gekauften Keil ka
 
 Im Hauptmenü steht unter „Endlosmodus“ der Punkt **Challenge**. Dort wartet jeden Tag eine neue Aufgabe, von Anfang an und ohne Sperre. Das Spiel liest dafür das Datum aus der Uhr deines Emulators. Jeden Tag wechseln:
 
-- **Die Starter:** nur ein Typ, nur eine Region oder beides. Den ganzen Tag stehen dieselben zur Wahl, dazu deine gefangenen Shinys.
+- **Die Starter:** nur ein Typ, nur eine Region oder beides. Den ganzen Tag stehen dieselben zur Wahl. Fängst du ein neues Shiny oder schaltest ein Pokémon frei, kann sich die Auswahl ändern.
 - **Die Schwierigkeit:** Sie gilt nur für die Tages-Challenge, deine Einstellung in den Optionen bleibt.
 - **Die Bedingung:** eine von acht, siehe unten.
 
@@ -239,7 +239,7 @@ Drücke auf der Seite der Tages-Challenge **SELECT**. Das geht, sobald du den No
 
 Beides lässt sich verbinden, zum Beispiel Feuer und Hoenn. Nur Hisui mit Fee geht nicht, dort gibt es kein passendes Pokémon. Bei seltenen Verbindungen können auch stärkere Starter dabei sein.
 
-Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im Endlosmodus. Gefangene Shinys dürfen immer mitmachen. Jede dieser Challenges hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
+Die Regeln gelten **nur für den Starter**. Gegner, Begleiter und Entwicklungen bleiben wie im Endlosmodus. Auch gefangene Shinys tauchen nur auf, wenn sie zu den Regeln passen. Jede dieser Challenges hat ihren eigenen Rekord. Auch „Fortsetzen“ merkt sich die Regeln.
 
 ## Boss Rush
 
@@ -337,7 +337,7 @@ Rekorde, Optionen und Sternenstaub bleiben gespeichert, auch wenn du das Spiel a
 
 ## Ablauf
 
-1. Wähle einen von 18 Startern, einen für jeden Typ, oder ein gefangenes Shiny. Die 18 werden bei jedem Versuch neu ausgewürfelt. Du beginnst auf Level 5, mit Verbesserungen höher.
+1. Wähle einen von 18 Startern, einen für jeden Typ. Mit etwas Glück ist ein gefangenes Shiny dabei. Die 18 werden bei jedem Versuch neu ausgewürfelt. Du beginnst auf Level 5, mit Verbesserungen höher.
 2. Besiege auf jeder Etage **alle Gegner** und erfülle das **Ziel**. Erst dann öffnet sich das Portal.
 3. Folge dem Stern zum Portal. Solange es offen ist und kein Gegner mehr da ist, läufst du **50 % schneller**. Beim Durchgehen bekommst du ein Viertel deiner KP zurück.
 

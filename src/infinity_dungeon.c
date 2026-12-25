@@ -170,7 +170,7 @@
 
 #define STARDUST_DIVISOR  75 // Stardust of an enemy: (10 + depth) * (5 + upgrade) / this, with the factor of its kind
 #define DAILY_MIN_STARTERS 3
-#define UNLOCKED_CHANCE   4 // One in this many: a Pokémon bought in the Pokédex takes the place of a starter
+#define SPECIAL_STARTER_CHANCE 4 // One in this many: a caught shiny takes the place of a starter. The same for those bought in the Pokédex
 #define MEGA_LEVEL        30
 #define TERA_LEVEL        20
 #define MEGA_LEVEL_DAILY  20 // Daily challenges are short
@@ -303,7 +303,6 @@ enum {
     WIN_CHALLENGE = WIN_BANNER, // Only the challenge screen has it
     WIN_MENU_ITEMS = WIN_BANNER, // Only the main menu has them, one per item
     WIN_OPTIONS = WIN_BANNER,    // Only the options and the records have it
-    WIN_SHINIES = WIN_BANNER,    // Only the starter select has it
 };
 
 // What can happen instead of finding something in a chest
@@ -459,7 +458,7 @@ enum {
 enum {
     DEX_SEEN,
     DEX_OWNED, // Was in the team, or is a strong one that was defeated
-    DEX_SHINY, // Caught. These can always be chosen as starters
+    DEX_SHINY, // Caught. These can come as starters
     DEX_LIST_COUNT
 };
 
@@ -956,8 +955,6 @@ static EWRAM_DATA u8 sRushOrder[BOSS_COUNT] = {0}; // Indexes in sBosses
 static EWRAM_DATA u16 sEndedMegas[1 + MAX_ALLIES] = {0}; // Whose mega evolution just ended, to tell. MON_PLAYER for the player
 static EWRAM_DATA u16 sMoveACache[2] = {0}; // A key and an attack, see GetMoveA
 static EWRAM_DATA u16 sCursorPos = 0;
-static EWRAM_DATA u16 sStarterTop = 0;      // The first one in view
-static EWRAM_DATA u16 sShinyCount = 0;      // Caught ones that can be chosen after the starters
 static EWRAM_DATA u8 sChallengeRow = 0;
 static EWRAM_DATA u32 sStarterSeed = 0;
 static EWRAM_DATA bool8 sDailyPage = FALSE;     // The challenge screen shows the daily one
@@ -1496,7 +1493,6 @@ static const u8 sText_Defeated[] = _("Besiegt auf Etage ");
 static const u8 sText_FromLevelShort[] = _("Ab Lv10"); // SPECIAL_B_LEVEL
 static const u8 sText_ShinyTier[] = _("Stufe ");
 static const u8 sText_Luck[] = _(", Glück +");
-static const u8 sText_Shinies[] = _("Shinys: ");
 static const u8 sText_FromLevel[] = _("Ab Lv10 frei wählbar");
 static const u8 sText_ChooseAttack[] = _("Wähle deine Attacke für B!");
 static const u8 sText_ChooseBack[] = _("B: Zurück");
@@ -1557,7 +1553,7 @@ static const u8 sText_RareHelp[] = _("Lauf ihm nach und fang es!");
 static const u8 sText_Shiny2[] = _("Seltenes Shiny! Besiege und fang es!");
 static const u8 sText_Shiny3[] = _("Episches Shiny! Besiege und fang es!");
 static const u8 sText_ShinyWeak[] = _("Es ist geschwächt! Fang es ein!");
-static const u8 sText_ShinyCaught[] = _("Gefangen! Nimm es als Starter!");
+static const u8 sText_ShinyCaught[] = _("Gefangen! Nun möglicher Starter!");
 static const u8 sText_Caught[] = _("Gefangen! Hilft bis zum Rastplatz.");
 static const u8 sText_Revived[] = _("Der Beleber rettet dich!");
 
@@ -2274,10 +2270,6 @@ static const struct WindowTemplate sStarterWindows[] =
     [WIN_BOTTOM] = {
         .bg = 0, .tilemapLeft = 0, .tilemapTop = 15, .width = 30, .height = 5,
         .paletteNum = PAL_TEXT, .baseBlock = 61,
-    },
-    [WIN_SHINIES] = { // Below the large picture
-        .bg = 0, .tilemapLeft = 21, .tilemapTop = 13, .width = 9, .height = 2,
-        .paletteNum = PAL_TEXT, .baseBlock = 211,
     },
     DUMMY_WIN_TEMPLATE,
 };
@@ -3254,9 +3246,9 @@ static bool32 IsUnlocked(u16 species)
     return (sSave.unlocked[species / 8] >> (species % 8)) & 1;
 }
 
-// Sometimes a Pokémon that was bought in the Pokédex becomes the starter of the type, if the rules allow it.
-// Caught shinies are left out, they are always there.
-static void AddUnlockedStarter(u32 kit, u16 *pool)
+// Sometimes a caught shiny, or a Pokémon that was bought in the Pokédex, becomes the starter of the type,
+// if the rules allow it.
+static void AddSpecialStarter(u32 kit, const u8 *bits, u16 *pool)
 {
     struct StarterMoves moves;
     u32 i;
@@ -3266,13 +3258,12 @@ static void AddUnlockedStarter(u32 kit, u16 *pool)
         return;
     for (i = 1; i < MON_COUNT; i++)
     {
-        if (i % 8 == 0 && sSave.unlocked[i / 8] == 0)
+        if (i % 8 == 0 && bits[i / 8] == 0)
             i += 7; // Quickly skips most of them
-        else if (IsUnlocked(i) && HasType(i, sKits[kit].type) && IsAllowedStarter(i)
-              && !IsInDex(DEX_SHINY, i) && !IsStarterTaken(i))
+        else if ((bits[i / 8] >> (i % 8)) & 1 && HasType(i, sKits[kit].type) && IsAllowedStarter(i) && !IsStarterTaken(i))
             pool[count++] = i;
     }
-    if (count == 0 || RandomForStarters() % UNLOCKED_CHANCE != 0)
+    if (count == 0 || RandomForStarters() % SPECIAL_STARTER_CHANCE != 0)
         return;
     while (count != 0)
     {
@@ -3304,7 +3295,10 @@ static void GenerateStarters(void)
     if (sRun.challengeType != 0)
     {
         for (i = 0; i < 3; i++)
-            AddUnlockedStarter(sRun.challengeType - 1, pool);
+        {
+            AddSpecialStarter(sRun.challengeType - 1, sSave.dex[DEX_SHINY], pool);
+            AddSpecialStarter(sRun.challengeType - 1, sSave.unlocked, pool);
+        }
         for (i = 0; i < ARRAY_COUNT(sStarterStatTotals); i++)
             AddStarters(sRun.challengeType - 1, i, sMonoTypeLimits[i], pool);
     }
@@ -3313,7 +3307,9 @@ static void GenerateStarters(void)
         for (i = 0; i < ARRAY_COUNT(sKits); i++)
         {
             j = sStarterCount + 1;
-            AddUnlockedStarter(i, pool);
+            AddSpecialStarter(i, sSave.dex[DEX_SHINY], pool);
+            if (sStarterCount < j)
+                AddSpecialStarter(i, sSave.unlocked, pool);
             AddStarters(i, 0, j, pool);
             AddStarters(i, 1, j, pool);
         }
@@ -3321,59 +3317,11 @@ static void GenerateStarters(void)
     Free(pool);
 }
 
-// The caught shiny Pokémon in the order of their numbers. The rules of a challenge do not apply to them.
-// MON_NONE if there are not as many.
-static u16 GetCaughtShiny(u32 index)
-{
-    u32 i;
-
-    for (i = 1; i < MON_COUNT; i++)
-    {
-        if (i % 8 == 0 && sSave.dex[DEX_SHINY][i / 8] == 0)
-            i += 7; // Quickly skips most of them
-        else if (IsInDex(DEX_SHINY, i) && index-- == 0)
-            return i;
-    }
-    return MON_NONE;
-}
-
-static u16 GetStarterChoice(u32 pos)
-{
-    return pos < sStarterCount ? sStarters[pos] : GetCaughtShiny(pos - sStarterCount);
-}
-
 // Returns FALSE for a Pokémon without fitting attacks.
 static bool32 FindStarterKit(u32 pos, u8 *kit, struct StarterMoves *moves)
 {
-    u16 species = GetStarterChoice(pos);
-
-    if (pos < sStarterCount)
-    {
-        *kit = sStarterKits[pos];
-        return FindStarterMoves(species, sKits[*kit].type, sEvolutionSeed, moves);
-    }
-    if (sRun.challengeType != 0)
-    {
-        *kit = sRun.challengeType - 1;
-        if (FindStarterMoves(species, sKits[*kit].type, sEvolutionSeed, moves))
-            return TRUE;
-    }
-    return FindDexKit(species, kit) && FindStarterMoves(species, sKits[*kit].type, sEvolutionSeed, moves);
-}
-
-// The number of caught shiny Pokémon, and whether there is more to see above or below
-static void PrintShinyCount(void)
-{
-    if (sShinyCount == 0)
-        return;
-    FillWindowPixelBuffer(WIN_SHINIES, PIXEL_FILL(COL_CLEAR));
-    ConvertIntToDecimalStringN(StringCopy(gStringVar4, sText_Shinies), sShinyCount, STR_CONV_MODE_LEFT_ALIGN, 4);
-    Print(WIN_SHINIES, 22, 1, sTextYellow, gStringVar4);
-    if (sStarterTop != 0)
-        Print(WIN_SHINIES, 2, 1, sTextYellow, sText_ArrowUp);
-    if (sStarterTop + MAX_STARTERS < sStarterCount + sShinyCount)
-        Print(WIN_SHINIES, 11, 1, sTextYellow, sText_ArrowDown);
-    CopyWindowToVram(WIN_SHINIES, COPYWIN_GFX);
+    *kit = sStarterKits[pos];
+    return FindStarterMoves(sStarters[pos], sKits[*kit].type, sEvolutionSeed, moves);
 }
 
 // The last evolution that the seed leads to
@@ -3444,12 +3392,11 @@ static void DrawStarterInfo(void)
     u8 kitId;
     u8 *str;
     bool32 canPlay = FindStarterKit(sCursorPos, &kitId, &moves);
-    u32 tier = GetCaughtTier(GetStarterChoice(sCursorPos));
+    u32 tier = GetCaughtTier(sStarters[sCursorPos]);
 
     kit = &sKits[kitId];
     CopyToWindowPixelBuffer(WIN_BOTTOM, sHudInfoGfx, sizeof(sHudInfoGfx), 0);
-    Print(WIN_BOTTOM, 6, 1, sTextYellow, gInfinityMons[GetStarterChoice(sCursorPos)].name);
-    PrintShinyCount();
+    Print(WIN_BOTTOM, 6, 1, sTextYellow, gInfinityMons[sStarters[sCursorPos]].name);
     if (!canPlay)
     {
         Print(WIN_BOTTOM, 6, 13, sTextWhite, sText_DexNoAttacks);
@@ -3472,8 +3419,8 @@ static void DrawStarterInfo(void)
     }
     DrawButtonIcon(WIN_BOTTOM, 1, 6, 26);
     Print(WIN_BOTTOM, 21, 26, sTextGray, sText_FromLevel);
-    if (!PrintFinalForm(GetStarterChoice(sCursorPos), 148, 26)
-     && GetMegaForm(GetStarterChoice(sCursorPos), sEvolutionSeed) != MON_NONE)
+    if (!PrintFinalForm(sStarters[sCursorPos], 148, 26)
+     && GetMegaForm(sStarters[sCursorPos], sEvolutionSeed) != MON_NONE)
         Print(WIN_BOTTOM, 148, 26, sTextGreen, sText_CanMega);
     CopyWindowToVram(WIN_BOTTOM, COPYWIN_GFX);
 }
@@ -3491,7 +3438,7 @@ static void MoveStarterCursor(void)
     struct Sprite *sprite = &gSprites[sCursorSpriteId];
 
     sprite->x = ICONS_LEFT + (sCursorPos % STARTER_COLUMNS) * ICONS_WIDTH;
-    sprite->y = 34 + ((sCursorPos - sStarterTop) / STARTER_COLUMNS) * 32;
+    sprite->y = 34 + (sCursorPos / STARTER_COLUMNS) * 32;
 }
 
 static void CreateStarterIcons(void)
@@ -3504,9 +3451,9 @@ static void CreateStarterIcons(void)
     {
         sStarterSpriteIds[i] = MAX_SPRITES;
         sDexStarIds[i] = MAX_SPRITES;
-        if (sStarterTop + i >= sStarterCount + sShinyCount)
+        if (i >= sStarterCount)
             continue;
-        species = GetStarterChoice(sStarterTop + i);
+        species = sStarters[i];
         x = ICONS_LEFT + (i % STARTER_COLUMNS) * ICONS_WIDTH;
         y = 32 + (i / STARTER_COLUMNS) * 32;
         sStarterSpriteIds[i] = CreateDexIcon(species, x, y);
@@ -3516,18 +3463,6 @@ static void CreateStarterIcons(void)
             gSprites[sDexStarIds[i]].oam.tileNum += ICON_SHINY + GetCaughtTier(species) - 1;
         }
     }
-}
-
-// Scrolls so that the cursor is in view. Returns whether other Pokémon are shown now.
-static bool32 ScrollStarters(void)
-{
-    u32 oldTop = sStarterTop;
-
-    if (sCursorPos < sStarterTop)
-        sStarterTop = sCursorPos / STARTER_COLUMNS * STARTER_COLUMNS;
-    else if (sCursorPos >= sStarterTop + MAX_STARTERS)
-        sStarterTop = (sCursorPos / STARTER_COLUMNS + 1) * STARTER_COLUMNS - MAX_STARTERS;
-    return sStarterTop != oldTop;
 }
 
 static bool32 IsChallenge(void)
@@ -3732,16 +3667,12 @@ static void CB2_InitStarterSelect(void)
     if (!sKeepStarters)
         GenerateStarters();
     sKeepStarters = FALSE;
-    for (sShinyCount = 0; GetCaughtShiny(sShinyCount) != MON_NONE; sShinyCount++)
-        ;
-    if (sCursorPos >= sStarterCount + sShinyCount)
+    if (sCursorPos >= sStarterCount)
         sCursorPos = 0;
-    sStarterTop = 0;
     sRun.starter = MON_NONE; // For the record in the header
-    ScrollStarters();
 
     FreeDungeonPalettes();
-    CreateFront(GetStarterChoice(sCursorPos));
+    CreateFront(sStarters[sCursorPos]);
     CreateStarterIcons();
     sCursorSpriteId = CreateSprite(&sCursorTemplate, 0, 0, 0);
     MoveStarterCursor();
@@ -3761,8 +3692,6 @@ static void CB2_InitStarterSelect(void)
     PutWindowTilemap(WIN_TOP);
     PutWindowTilemap(WIN_BOTTOM);
     CopyWindowToVram(WIN_TOP, COPYWIN_GFX);
-    if (sShinyCount != 0)
-        PutWindowTilemap(WIN_SHINIES);
     DrawStarterInfo();
     CopyBgTilemapBufferToVram(0);
 
@@ -3857,22 +3786,17 @@ static void CB2_StarterSelect(void)
         else if (JOY_REPEAT(DPAD_DOWN))
             pos += STARTER_COLUMNS;
 
-        if (pos != sCursorPos && pos >= 0 && pos < sStarterCount + sShinyCount)
+        if (pos != sCursorPos && pos >= 0 && pos < sStarterCount)
         {
             sCursorPos = pos;
             PlayInfinitySE(SE_SELECT);
-            if (ScrollStarters())
-            {
-                DestroyDexIcons();
-                CreateStarterIcons();
-            }
             MoveStarterCursor();
-            ShowFront(GetStarterChoice(sCursorPos));
+            ShowFront(sStarters[sCursorPos]);
             DrawStarterInfo();
         }
         else if (JOY_NEW(SELECT_BUTTON))
         {
-            if (ChangeFinalForm(GetStarterChoice(sCursorPos), CanPlayStarterChoice))
+            if (ChangeFinalForm(sStarters[sCursorPos], CanPlayStarterChoice))
             {
                 PlayInfinitySE(SE_SELECT);
                 DrawStarterInfo();
@@ -3882,8 +3806,8 @@ static void CB2_StarterSelect(void)
         {
             if (FindStarterKit(sCursorPos, &kit, &moves))
             {
-                PlayInfinityCry(GetStarterChoice(sCursorPos));
-                StartRun(GetStarterChoice(sCursorPos), kit);
+                PlayInfinityCry(sStarters[sCursorPos]);
+                StartRun(sStarters[sCursorPos], kit);
                 LeaveScreenTo(CB2_InitFloor);
             }
             else
@@ -3897,7 +3821,7 @@ static void CB2_StarterSelect(void)
             LeaveScreenTo(IsChallenge() ? CB2_InitChallengeSelect : CB2_InitInfinityMenu);
         }
     }
-    UpdateMonIconFrame(&gSprites[sStarterSpriteIds[sCursorPos - sStarterTop]]);
+    UpdateMonIconFrame(&gSprites[sStarterSpriteIds[sCursorPos]]);
     RunScreen();
 }
 
