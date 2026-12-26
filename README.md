@@ -4,6 +4,8 @@ Ein Dungeon-Crawler im Weltraum für den Game Boy Advance, gebaut auf Basis von 
 
 ![Titelbild](docs/images/titel.png)
 
+**[Neueste Version herunterladen](https://github.com/johannespurk-byte/Pokemon-Infinity-dungeon/releases/latest)** · **[Spielanleitung lesen](docs/ANLEITUNG.md)**
+
 Du wählst einen zufällig ausgewürfelten Starter und kämpfst dich in Echtzeit durch zehn verschiedene Höhlen, die jedes Mal anders aussehen.
 
 | Starterwahl | Bosskampf | Mega-Entwicklung |
@@ -35,6 +37,22 @@ In jedem Modus läuft ein Timer mit, und die Rekorde zeigen deine besten Zeiten.
 - **Dauerhafter Fortschritt** mit Sternenstaub, Sternenshop und 32 Erfolgen
 - **Zehn Höhlen** mit eigenem Wetter und dreizehn eigenen Musikstücken
 
+## Installieren
+
+Der Download enthält nur einen Patch, keine ROM. Du brauchst eine eigene **englische** ROM von Pokémon Smaragd (USA, Europe).
+
+1. Lade die ZIP-Datei [der neuesten Version](https://github.com/johannespurk-byte/Pokemon-Infinity-dungeon/releases/latest) herunter und entpacke sie.
+2. Öffne ein Programm für BPS-Patches, zum Beispiel Floating IPS (Flips) oder Rom Patcher JS.
+3. Wähle die `.bps`-Datei als Patch und deine Smaragd-ROM als Original.
+4. Öffne das Ergebnis in einem GBA-Emulator. Getestet ist es mit mGBA.
+
+| Datei | MD5 |
+| --- | --- |
+| Original, Pokémon Smaragd (USA, Europe) | `605b89b67018abcea91e693a4dd25be3` |
+| Fertiges Spiel v1.0 | `af086749c04255d9d813936c01e6e5f6` |
+
+**Klappt es nicht?** Meist ist es die falsche ROM: Mit der deutschen Version funktioniert der Patch nicht. Fang außerdem mit einem neuen Spielstand an. Fragt der Emulator nach dem Speichertyp, nimm Flash mit 128 KB.
+
 ## Doku
 
 | Seite | Inhalt |
@@ -43,7 +61,7 @@ In jedem Modus läuft ein Timer mit, und die Rekorde zeigen deine besten Zeiten.
 | [Entwicklung](docs/ENTWICKLUNG.md) | Aufbau des Codes, Werte anpassen, Pokémon, Grafik und Musik |
 | [INSTALL.md](INSTALL.md) | Werkzeuge einrichten (auf Englisch, vom Originalprojekt) |
 
-## ROM bauen
+## ROM selbst bauen
 
 Wenn die Werkzeuge aus [INSTALL.md](INSTALL.md) eingerichtet sind:
 
@@ -55,6 +73,6 @@ Danach liegt `Pokemon-Infinity-dungeon.gba` im Projektordner. Die ROM selbst wir
 
 ## Hinweis
 
-Dies ist ein privates Fanprojekt. Pokémon gehört Nintendo, Creatures und GAME FREAK. Die Grundlage stammt vom Projekt [pret](https://pret.github.io/).
+Dies ist ein kostenloses Fanprojekt und darf nicht verkauft werden. Pokémon gehört Nintendo, Creatures und GAME FREAK, sie haben mit diesem Projekt nichts zu tun. Die Grundlage stammt vom Projekt [pret](https://pret.github.io/).
 
 Werte, Bilder und Rufe der Pokémon stammen aus Pokémon Gangster Outbreak (mit der Balance von Pokémon Tribunal Arma) und damit aus der pokeemerald-expansion: "Based off RHH's pokeemerald-expansion 1.17.2 https://github.com/rh-hideout/pokeemerald-expansion/"
